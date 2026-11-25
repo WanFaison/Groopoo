@@ -19,6 +19,7 @@ class Jour extends AbstractEntity
     #[ORM\ManyToOne(inversedBy: 'jours')]
     private ?Liste $liste = null;
 
+
     /**
      * @var Collection<int, Absence>
      */
@@ -41,6 +42,7 @@ class Jour extends AbstractEntity
 
         return $this;
     }
+
 
     public function getListe(): ?Liste
     {

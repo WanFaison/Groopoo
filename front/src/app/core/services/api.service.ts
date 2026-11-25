@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment.development';
+import { environment } from '../../../environments/environment';
 import { ReturnResponse } from '../models/return.model';
 
 @Injectable({
@@ -40,8 +40,9 @@ export class ApiService {
     return this.http.post(`${environment.APIURL}/modif-user`, data, {headers});
   }
 
-  getExcelSheet(liste:number, motif:string = ''): Observable<any> {
-    return this.http.get(`${this.apiUrlXls}?liste=${liste}&motif=${motif}`, { responseType: 'blob' });
+  /** coach : seulement les groupes de ce coach (« Exporter ses groupes »). */
+  getExcelSheet(liste:number, motif:string = '', coach = 0): Observable<any> {
+    return this.http.get(`${this.apiUrlXls}?liste=${liste}&motif=${motif}${coach ? '&coach=' + coach : ''}`, { responseType: 'blob' });
   }
 
   getPdf(liste: number, options?: { observe: 'response', responseType: 'blob' }): Observable<any> {

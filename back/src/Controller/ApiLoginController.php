@@ -17,18 +17,21 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 class ApiLoginController extends AbstractController
 {
     #[Route('/api/login', name: 'api_login', methods: ['POST'])]
-    public function login(Request $request, JWTTokenManagerInterface $JWTManager, UserRepository $userRepository, UserPasswordHasherInterface $passwordHasher): JsonResponse
+    public function login(Request $request, JWTTokenManagerInterface $JWTManager, UserRepository $userRepository, UserPasswordHasherInterface $passwordHasher, \App\Service\PermissionResolver $permissions): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
+        $data = $request->toArray();
         $username = $data['username'] ?? '';
         $password = $data['password'] ?? '';
+        if (!is_string($username) || !is_string($password) || trim($username) === '' || $password === '') {
+            return new JsonResponse(['error' => 'Invalid credentials'], JsonResponse::HTTP_UNAUTHORIZED);
+        }
 
         $user = $userRepository->findOneBy(['username' => $username]);
         if (!$user) {
             $user = $userRepository->findOneBy(['email' => $username]);
         }
         if ((!$user) || ($user->isArchived())) {
-            return new JsonResponse(['error' => 'User not found'], JsonResponse::HTTP_UNAUTHORIZED);
+            return new JsonResponse(['error' => 'Invalid credentials'], JsonResponse::HTTP_UNAUTHORIZED);
         }
 
         if (!$passwordHasher->isPasswordValid($user, $password)) {
@@ -39,7 +42,7 @@ class ApiLoginController extends AbstractController
             $token = $JWTManager->create($user);
             //dump($token);
         } catch (\Exception $e) {
-            return new JsonResponse(['error' => 'Token creation failed: ' . $e->getMessage()], JsonResponse::HTTP_INTERNAL_SERVER_ERROR);
+            return new JsonResponse(['error' => 'Token creation failed'], JsonResponse::HTTP_INTERNAL_SERVER_ERROR);
         }
 
         $roles = [];
@@ -53,7 +56,8 @@ class ApiLoginController extends AbstractController
             'username'=>$dto->getUsername(),
             'role'=>$dto->getRoles()[0],
             'ecole'=>$dto->getEcole(),
-            'ecoleT'=>$dto->getEcoleT()
+            'ecoleT'=>$dto->getEcoleT(),
+            'permissions'=>$permissions->codesOf($user),
         ];
         // Return a response, typically with a JWT or session token in real applications
         return new JsonResponse(['message' => 'Authentication successful',

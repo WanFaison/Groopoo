@@ -2,6 +2,8 @@
 
 namespace App\Controller;
 
+use App\Entity\User;
+
 use App\Controller\Dto\Request\CoachRequestDto;
 use App\Controller\Dto\Response\CoachResponseDto;
 use App\Controller\Dto\RestResponse;
@@ -184,7 +186,7 @@ class CoachController extends AbstractController
     // #[Route('/api/add-coach', name: 'api_add_coach', methods: ['POST'])]
     // public function addCoach(Request $request): JsonResponse
     // {
-    //     $data = json_decode($request->getContent(), true);
+    //     $data = $request->toArray();
     //     $id = $data['coachId'] ?? 0;
     //     $nom = $data['coach']['nom'] ?? null;
     //     $prenom = $data['coach']['prenom'] ?? null;
@@ -238,11 +240,16 @@ class CoachController extends AbstractController
     {
         $listeId = $request->query->getInt('liste', 0);
         $liste = $this->listeRepository->find($listeId);
+        if (!$liste) throw $this->createNotFoundException('Liste introuvable.');
 
         $coachs = [];
-        foreach($liste->getGroupes() as $grp){
-            $cc=$grp->getCoach();
-            in_array($cc, $coachs, true)? null:$coachs[] = $cc;
+        $roomsByCoach = [];
+        foreach ($this->groupeRepository->findAllByListe($liste) as $grp) {
+            $coach = $grp->getCoach();
+            if (!$coach) continue;
+            $coachs[$coach->getId()] = $coach;
+            $room = $grp->getSalle();
+            if ($room && !$room->isArchived()) $roomsByCoach[$coach->getId()][$room->getId()] = ['id'=>$room->getId(), 'libelle'=>$room->getLibelle()];
         }
         $dtos = [];
         foreach ($coachs as $coach) {
@@ -257,7 +264,8 @@ class CoachController extends AbstractController
                 'tel' => $r->getTel(),
                 'email' => $r->getEmail(),
                 'etat' => $r->getEtat(),
-                'ecole' => $r->getEcole()
+                'ecole' => $r->getEcole(),
+                'salles' => array_values($roomsByCoach[$r->getId()] ?? [])
             ];
         }
 
@@ -269,43 +277,87 @@ class CoachController extends AbstractController
     #[Route('/api/assign-coach', name: 'api_assign_coach', methods: ['POST'])]
     public function assignCoach(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-        $coachs = $data['coachs'] ?? [];
-        $salles = $data['salles'] ?? [];
-        $listeId = $data['liste'] ?? 0;
-
-        $liste = $this->listeRepository->find($listeId);
-        $groups = $this->groupeRepository->findAllByListe($liste);
-
-        count($coachs) > 0 ? $numGP = intdiv(count($groups) + count($coachs) - 1, count($coachs)) : null;
-        if(count($coachs) > count($salles)){
-            return RestResponse::requestResponse('More coaches than salles', 1, JsonResponse::HTTP_OK);
+        $data = $request->toArray();
+        $liste = $this->listeRepository->find($data['liste'] ?? 0);
+        if (!$liste) throw $this->createNotFoundException('Liste introuvable.');
+        if ($liste->isArchived() || $liste->isComplete()) {
+            throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Cette liste est verrouillée ou archivée.');
         }
-
-        $sch = 0;
-        $cnt = 0;
-        $coachs = $this->coachService->convertJsonDataToCoachArray($coachs);
-        foreach ($coachs as $coach) {
-            $this->coachService->checkCoachInListe($coach, $liste);
-            $coach->addListe($liste);
-            while((isset($groups[$cnt])) && ($cnt < $numGP*($sch + 1))){
-                $cnt++;
-                $grp = $groups[$cnt - 1];
-                $coach->addGroupe($grp);
-                $salle = $this->salleRepository->find($salles[$sch]['id']);
-                $salle ? $salle->addGroupe($grp) : null;
-                $this->groupeRepository->addOrUpdate($grp);
+        $rows = $data['coachs'] ?? [];
+        if (!is_array($rows) || !$rows) throw new \InvalidArgumentException('Sélectionnez au moins un coach.');
+        $assignments = []; $seenCoaches = []; $seenRooms = [];
+        foreach (array_values($rows) as $index => $row) {
+            if (!is_array($row)) throw new \InvalidArgumentException('Affectation invalide.');
+            $coachId = filter_var($row['id'] ?? null, FILTER_VALIDATE_INT);
+            // Accept the previous positional payload for older clients only.
+            $roomId = filter_var($row['salleId'] ?? ($data['salles'][$index]['id'] ?? null), FILTER_VALIDATE_INT);
+            if (!$coachId || !$roomId || isset($seenCoaches[$coachId]) || isset($seenRooms[$roomId])) {
+                throw new \InvalidArgumentException('Choisissez une salle distincte pour chaque coach, sans doublon.');
             }
-
-            $this->entityManager->persist($coach);
-            $this->entityManager->persist($salle);
-            $this->entityManager->flush();
-            $sch++;
+            $coach = $this->userRepository->find($coachId);
+            $room = $this->salleRepository->find($roomId);
+            $school = $room?->getEtage()?->getEcole() ?? $room?->getEcole();
+            if (!$coach || $coach->isArchived() || !$coach->getEcoles()->contains($liste->getEcole())) {
+                throw new \InvalidArgumentException('Ce coach ne fait pas partie de cette organisation.');
+            }
+            if (!$room || $room->isArchived() || $school !== $liste->getEcole()) {
+                throw new \InvalidArgumentException('Cette salle n’est pas disponible dans cette organisation.');
+            }
+            $seenCoaches[$coachId] = true; $seenRooms[$roomId] = true;
+            $assignments[] = ['coach'=>$coach, 'room'=>$room];
         }
+        $this->coachService->assignCoachRooms($liste, $assignments, ($data['aleatoire'] ?? false) === true);
+        return RestResponse::requestResponse('Coachs, salles et jurys mis à jour.', 0, JsonResponse::HTTP_OK);
+    }
 
-        $this->coachService->makeJury($liste, $coachs);
+    /** Coachs de l'école avec leur salle et leur nombre de groupes dans la liste (remplacement de coach). */
+    #[Route('/api/coachs-liste', name: 'api_coachs_liste', methods: ['GET'])]
+    public function coachsDeListe(Request $request): JsonResponse
+    {
+        $liste = $this->listeRepository->find($request->query->getInt('liste', 0)) ?? throw $this->createNotFoundException('Liste introuvable.');
+        $rooms = []; $counts = [];
+        foreach ($this->groupeRepository->findAllByListe($liste) as $groupe) {
+            $id = $groupe->getCoach()?->getId();
+            if (!$id) continue;
+            $counts[$id] = ($counts[$id] ?? 0) + 1;
+            if ($groupe->getSalle()) $rooms[$id][$groupe->getSalle()->getId()] = ['id' => $groupe->getSalle()->getId(), 'libelle' => $groupe->getSalle()->getLibelle()];
+        }
+        $results = array_map(static fn (User $c) => [
+            'id' => $c->getId(), 'nom' => $c->getNom(), 'prenom' => $c->getPrenom(),
+            'salles' => array_values($rooms[$c->getId()] ?? []), 'nbGroupes' => $counts[$c->getId()] ?? 0,
+        ], $this->userRepository->findAllByEcoleOrRole($liste->getEcole(), Role::COACH->value));
+        usort($results, static fn ($a, $b) => strnatcasecmp($a['nom'].' '.$a['prenom'], $b['nom'].' '.$b['prenom']));
+        return RestResponse::linearResponse($results, count($results), JsonResponse::HTTP_OK);
+    }
 
-        return RestResponse::requestResponse('Data received and used', 0, JsonResponse::HTTP_OK);
+    /** Ajoute un 2e coach dans une salle : il reprend les groupes cochés de cette salle. */
+    #[Route('/api/ajouter-coach-salle', name: 'api_ajouter_coach_salle', methods: ['POST'])]
+    public function ajouterCoachSalle(Request $request): JsonResponse
+    {
+        $data = $request->toArray();
+        $liste = $this->listeRepository->find(filter_var($data['liste'] ?? null, FILTER_VALIDATE_INT) ?: 0) ?? throw $this->createNotFoundException('Liste introuvable.');
+        $salle = $this->salleRepository->find(filter_var($data['salle'] ?? null, FILTER_VALIDATE_INT) ?: 0) ?? throw $this->createNotFoundException('Salle introuvable.');
+        $coach = $this->userRepository->find(filter_var($data['coach'] ?? null, FILTER_VALIDATE_INT) ?: 0) ?? throw $this->createNotFoundException('Coach introuvable.');
+        $ids = $data['groupes'] ?? null;
+        if (!is_array($ids)) throw new \InvalidArgumentException('Groupes invalides.');
+        $groupes = [];
+        foreach (array_unique($ids) as $id) {
+            $groupes[] = $this->groupeRepository->find(filter_var($id, FILTER_VALIDATE_INT) ?: 0) ?? throw new \InvalidArgumentException('Groupe introuvable.');
+        }
+        $n = $this->coachService->addCoachToRoom($liste, $salle, $coach, $groupes);
+        return RestResponse::requestResponse($n.' groupe(s) confiés à '.trim($coach->getNom().' '.$coach->getPrenom()).' dans la salle '.$salle->getLibelle().'.', $n, JsonResponse::HTTP_OK);
+    }
+
+    /** Remplace le coach d'une salle par un coach libre : ses groupes, sa salle et sa place dans les jurys. */
+    #[Route('/api/remplacer-coach', name: 'api_remplacer_coach', methods: ['PATCH'])]
+    public function remplacerCoach(Request $request): JsonResponse
+    {
+        $data = $request->toArray();
+        $liste = $this->listeRepository->find(filter_var($data['liste'] ?? null, FILTER_VALIDATE_INT) ?: 0) ?? throw $this->createNotFoundException('Liste introuvable.');
+        $ancien = $this->userRepository->find(filter_var($data['ancien'] ?? null, FILTER_VALIDATE_INT) ?: 0) ?? throw $this->createNotFoundException('Coach introuvable.');
+        $nouveau = $this->userRepository->find(filter_var($data['nouveau'] ?? null, FILTER_VALIDATE_INT) ?: 0) ?? throw $this->createNotFoundException('Coach introuvable.');
+        $n = $this->coachService->replaceCoach($liste, $ancien, $nouveau);
+        return RestResponse::requestResponse("$n groupe(s) confiés à ".trim($nouveau->getNom().' '.$nouveau->getPrenom()).', dans la même salle.', $n, JsonResponse::HTTP_OK);
     }
 
     #[Route('/api/except-one-coach', name: 'app_coach_except_one', methods: ['GET'])]
@@ -313,11 +365,21 @@ class CoachController extends AbstractController
     {
         $groupeId = $request->query->getInt('groupe', 0);
         $groupe = $this->groupeRepository->find($groupeId);
-        $coachs = $this->userRepository->findAllCoachExceptOneById($groupe->getCoach()->getId());
+        $coachs = $this->userRepository->findAllByEcoleOrRole($groupe->getListe()->getEcole(), Role::COACH->value);
 
+        $roomsByCoach = [];
+        $groupsByCoach = [];
+        foreach ($this->groupeRepository->findAllByListe($groupe->getListe()) as $assigned) {
+            $coachId = $assigned->getCoach()?->getId();
+            if ($coachId) $groupsByCoach[$coachId] = ($groupsByCoach[$coachId] ?? 0) + 1;
+            $room = $assigned->getSalle();
+            if ($coachId && $room && !$room->isArchived()) {
+                $roomsByCoach[$coachId][$room->getId()] = ['id' => $room->getId(), 'libelle' => $room->getLibelle()];
+            }
+        }
         $dtos = [];
         foreach ($coachs as $coach) {
-            $coach ? $dtos[] = (new CoachRequestDto())->toDto($coach) : null;
+            $coach && $coach !== $groupe->getCoach() ? $dtos[] = (new CoachRequestDto())->toDto($coach) : null;
         }
 
         $results = [];
@@ -325,7 +387,10 @@ class CoachController extends AbstractController
             $results[] = [
                 'id' => $r->getId(),
                 'nom' => $r->getNom(),
-                'prenom' => $r->getPrenom()
+                'prenom' => $r->getPrenom(),
+                'salles' => array_values($roomsByCoach[$r->getId()] ?? []),
+                // Groupes déjà confiés à ce coach dans la liste (pour choisir à qui transférer un groupe).
+                'nbGroupes' => $groupsByCoach[$r->getId()] ?? 0,
             ];
         }
         $totalItems = count($coachs);

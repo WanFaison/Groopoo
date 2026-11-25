@@ -1,0 +1,36 @@
+DirectoryIndex index.html
+ErrorDocument 403 default
+Options -Indexes -MultiViews
+
+RewriteEngine On
+
+# Preserve the existing hosting HTTPS redirect (including o2switch's proxy).
+RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+RewriteCond %{HTTPS} !on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,END]
+
+# Symfony's source, configuration and dependencies are never served by Apache.
+RewriteRule ^(?:back|_groopoo_api)(?:/|$) - [F,END,NC]
+RewriteRule ^\.well-known(?:/|$) - [END]
+RewriteRule (^|/)\. - [F,END]
+
+# Preserve Bearer authentication when PHP is executed through CGI/FastCGI.
+RewriteCond %{HTTP:Authorization} ^(.+)$
+RewriteRule ^ - [E=HTTP_AUTHORIZATION:%1]
+
+# The API must be handled before the Angular fallback, including API errors.
+RewriteRule ^api(?:/|$) api.php [END]
+
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [END]
+
+# Missing assets should return 404 rather than the Angular HTML document.
+RewriteRule \.(?:js|css|map|png|jpe?g|gif|svg|ico|woff2?|ttf|xlsx?|pdf)$ - [R=404,END,NC]
+RewriteRule ^ index.html [END]
+
+<IfModule mod_headers.c>
+    <Files "index.html">
+        Header always set Cache-Control "no-cache"
+    </Files>
+</IfModule>

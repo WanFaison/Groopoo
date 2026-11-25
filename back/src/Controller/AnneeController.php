@@ -69,7 +69,7 @@ class AnneeController extends AbstractController
     #[Route('/api/add-annee', name: 'api_add_annee', methods: ['POST'])]
     public function addEcole(Request $request, AnneeRepository $anneeRepository): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
+        $data = $request->toArray();
         $libelle = $data['data'] ?? null;
 
         if($anneeRepository->findByLibelle($libelle)){
@@ -87,7 +87,7 @@ class AnneeController extends AbstractController
         return RestResponse::requestResponse('failed to create', $libelle, JsonResponse::HTTP_BAD_REQUEST);
     }
 
-    #[Route('/api/annee-modif', name: 'api_annee_modif', methods: ['GET'])]
+    #[Route('/api/annee-modif', name: 'api_annee_modif', methods: ['PATCH'])]
     public function archiveList(Request $request, AnneeRepository $anneeRepository, ListeRepository $listeRepository): JsonResponse
     {
         $anneeId = $request->query->getInt('annee', 0);

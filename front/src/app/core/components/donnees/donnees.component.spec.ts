@@ -1,3 +1,4 @@
+import { applicationTestProviders } from '../../../../testing/providers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { DonneesComponent } from './donnees.component';
@@ -7,7 +8,9 @@ describe('DonneesComponent', () => {
   let fixture: ComponentFixture<DonneesComponent>;
 
   beforeEach(async () => {
+    localStorage.clear();
     await TestBed.configureTestingModule({
+      providers: applicationTestProviders(),
       imports: [DonneesComponent]
     })
     .compileComponents();

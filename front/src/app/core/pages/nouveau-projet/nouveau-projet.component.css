@@ -1,0 +1,126 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.nouveau {
+  flex: 1;
+  padding-top: 0.75rem;
+}
+.nouveau .page-header-info h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.start {
+  margin: 0 0 1.5rem;
+  padding: 0;
+  border: 0;
+}
+.start legend {
+  float: none;
+  margin-bottom: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.start-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.start-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.start-card:hover {
+  border-color: var(--color-accent-soft);
+}
+.start-card.selected {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+.start-card input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.start-card:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.start-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--color-accent-light);
+  color: var(--color-accent);
+  font-size: 1.25rem;
+}
+.start-card.selected .start-icon {
+  background: var(--color-accent);
+  color: #fff;
+}
+.start-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.start-text strong {
+  font-size: 0.9375rem;
+}
+.start-text small {
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+
+/* Les pages intégrées gardent leur contenu mais pas leur marge de page. */
+.nouveau ::ng-deep app-membres > main,
+.nouveau ::ng-deep app-selectlist .page-content {
+  padding: 0;
+  max-width: none;
+}
+
+@media (max-width: 767px) {
+  .nouveau .page-header-info h1 {
+    font-size: 1.625rem;
+  }
+  /* Mobile : segment Générer / Importer */
+  .start-cards {
+    gap: 4px;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--brand-surface-2);
+  }
+  .start-card {
+    justify-content: center;
+    padding: 10px 8px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    box-shadow: none !important;
+  }
+  .start-card.selected {
+    background: var(--brand-petrol);
+    color: #fff;
+  }
+  .start-icon,
+  .start-text small {
+    display: none;
+  }
+  .start-text strong {
+    font-size: 0.875rem;
+    text-align: center;
+  }
+}

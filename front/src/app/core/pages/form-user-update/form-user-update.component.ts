@@ -1,9 +1,9 @@
+import { NotifyService } from '../../services/notify.service';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { FootComponent } from '../../components/foot/foot.component';
-import { NavComponent } from '../../components/nav/nav.component';
 import { HttpClient } from '@angular/common/http';
 import { ApiService } from '../../services/api.service';
 import { AuthServiceImpl } from '../../services/impl/auth.service.impl';
@@ -13,11 +13,12 @@ import { RequestResponse } from '../../models/rest.response';
 
 @Component({
     selector: 'app-form-user-update',
-    imports: [FootComponent, NavComponent, CommonModule, FormsModule, ReactiveFormsModule],
+    imports: [FootComponent, CommonModule, FormsModule, ReactiveFormsModule, RouterLink],
     templateUrl: './form-user-update.component.html',
     styleUrl: './form-user-update.component.css'
 })
 export class FormUserUpdateComponent implements OnInit{
+  private notify = inject(NotifyService);
   updateForm:FormGroup;
   usrnm:string = ''
   passwd1:string = ''
@@ -37,10 +38,8 @@ export class FormUserUpdateComponent implements OnInit{
 
   ngOnInit(): void {
     this.user = this.authService.getUser();
+    localStorage.removeItem('updateForm');
     this.updateForm.valueChanges.subscribe(value =>{
-      if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem('updateForm', JSON.stringify(this.updateForm.value));
-      }
       this.usrnm = this.updateForm.get('username')?.value;
       this.passwd1 = this.updateForm.get('pswd1')?.value;
       this.passwd2 = this.updateForm.get('pswd2')?.value;
@@ -48,16 +47,17 @@ export class FormUserUpdateComponent implements OnInit{
   }
 
   onSubmit() {
-    //console.log(this.updateForm.value);
 
     if (typeof window !== 'undefined' && localStorage){
-      const updateForm = localStorage.getItem('updateForm');
-      const returnResponse = updateForm? JSON.parse(updateForm) : []
+      if (this.updateForm.invalid) {
+        this.updateForm.markAllAsTouched();
+        return;
+      }
+      const returnResponse = this.updateForm.value;
 
       if(this.user){
         this.apiService.sendModifUserToBack(this.user?.id, returnResponse).subscribe(
           (response:RequestResponse) =>{
-            console.log(response);
             if(response.data != 0){
               this.error = true
               this.errorMsg = response.message
@@ -68,8 +68,9 @@ export class FormUserUpdateComponent implements OnInit{
             }
           },
           error => {
-            console.error('Error sending data', error);
+            this.notify.error(error);
             this.error = true;
+            this.errorMsg = error.error?.message || error.error?.error || 'Impossible de modifier le compte';
           }
         )
       }

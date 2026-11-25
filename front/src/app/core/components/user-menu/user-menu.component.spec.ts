@@ -1,3 +1,4 @@
+import { applicationTestProviders } from '../../../../testing/providers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { UserMenuComponent } from './user-menu.component';
@@ -7,7 +8,9 @@ describe('UserMenuComponent', () => {
   let fixture: ComponentFixture<UserMenuComponent>;
 
   beforeEach(async () => {
+    localStorage.clear();
     await TestBed.configureTestingModule({
+      providers: applicationTestProviders(),
       imports: [UserMenuComponent]
     })
     .compileComponents();

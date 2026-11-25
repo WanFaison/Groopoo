@@ -1,169 +1,189 @@
-<div class="mt-5 row justify-content-center align-items-center h-100">
-    <div class="flex-center my-3">
-        <h4 class="underline-bold">Gérer les coachs</h4>
+<div class="page-content-wide">
+
+  <!-- Filtres -->
+  <div class="filter-bar">
+    <div class="search-input-wrapper">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="text" [(ngModel)]="keyword" class="form-control" placeholder="Rechercher un coach…">
     </div>
+    <select [(ngModel)]="ecole" class="form-select" style="max-width: 220px;" aria-label="Organisation">
+      <option value="0">Toutes les organisations</option>
+      <option *ngFor="let item of ecoleResponse?.results" [value]="item.id">{{ item.libelle }}</option>
+    </select>
+    <button class="btn btn-primary" (click)="filter(0, keyword, ecole)">
+      <i class="bi bi-search" aria-hidden="true"></i> Rechercher
+    </button>
+    <button class="btn btn-secondary" (click)="refresh(); keyword = ''; ecole = 0">
+      <i class="bi bi-x-circle" aria-hidden="true"></i> Réinitialiser
+    </button>
+    <button type="button" class="btn btn-outline-secondary ms-auto" (click)="excelImport.downloadTemplate()"
+      [disabled]="excelImport.templateLoading" title="Télécharger le modèle Excel à remplir">
+      <i class="bi bi-download me-1" aria-hidden="true"></i>Modèle
+    </button>
+    <button type="button" class="btn btn-outline-success" (click)="excelImport.toggle()"
+      [attr.aria-expanded]="excelImport.open">
+      <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Importer Excel
+    </button>
+    <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addCoachModal">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i> Ajouter un coach
+    </button>
+  </div>
 
-    <div class="flex-center my-3">
-        <input type="text" [(ngModel)]="keyword" class="form-control input-black-border col-md-2 me-2" placeholder="Recherche...">
-        <select [(ngModel)]="ecole" 
-        class="form-select col-md-3 me-2" aria-label=".form-select-sm example">
-          <option selected value="0">organisation...</option>
-          <option *ngFor="let item of ecoleResponse?.results" [value]="item.id">{{ item.libelle }}</option>
-        </select>
-        <a id="orange-btn" class="btn btn-success col-md-1 me-4" (click)="filter(0, keyword, ecole)" role="button" style="color: white;">
-            Rechercher</a>
-        <a class="btn btn-secondary col-md-1 me-2" (click)="refresh(); keyword = ''; ecole =0 " 
-        role="button" style="color: white;">
-            Réinitialiser</a>    
-            
-        <a class="btn btn-info col-md-1" [routerLink]="['/app/form-user']" routerLinkActive="active" 
-              role="button" style="color: white;">
-              Ajouter</a>
-    </div>
+  <app-excel-import #excelImport kind="coach" (imported)="refresh()"></app-excel-import>
 
-    <div class="flex-center">
-      <table class="table col-md-10">
-          <thead class="thead-dark">
-            <tr>
-              <th scope="col">Noms</th>
-              <th scope="col">Tel</th>
-              <th scope="col">Email</th>
-              <th scope="col">Etat</th>
-              <th scope="col">Organisation</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (item of coachResponse?.results; track $index){
-             <tr>
-                <th scope="row">{{item.nom}} {{item.prenom}}</th>
-                <td>{{item.tel}}</td>
-                <td>{{item.email}}</td>
-                
-                <td>{{item.ecole}}</td>
-                <td>
-                  <a (click)="setCoachModif(item.id)"
-                  class="btn btn-secondary col-md-4 me-2" 
-                  data-bs-toggle="modal" data-bs-target="#addCoachModal" 
-                  role="button" style="color: white;">
-                      Modifier</a>
-                  <a (click)="changeEnt(item.id)" class="btn btn-danger" 
-                  data-bs-toggle="modal" data-bs-target="#ynModal"
-                  role="button" style="color: white;">
-                    Supprimer</a>
-                </td>
-             </tr> 
-            }
-          </tbody>
-      </table>
-    </div>
+  <!-- État vide -->
+  <div *ngIf="!coachResponse?.results?.length" class="empty-state">
+    <div class="empty-state-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></div>
+    <p class="empty-state-title">Aucun coach trouvé</p>
+    <p class="empty-state-desc">Ajoutez un coach pour commencer.</p>
+  </div>
 
-    <div class="pagination-div" style="margin-bottom: 10rem;">
-      <nav aria-label="Page navigation example">
-        <ul class="pagination">
-          <li *ngIf="coachResponse && coachResponse.currentPage !== undefined" class="page-item" [ngClass]="{'disabled': coachResponse.currentPage === 0}">
-            <a class="page-link" (click)="paginate(coachResponse.currentPage - 1)" aria-label="Previous">
-              <span aria-hidden="true">&laquo;</span>
-              <span class="sr-only">Previous</span>
-            </a>
-          </li>
-
-          @for (item of getPageRange(coachResponse?.currentPage, coachResponse?.totalPages); track $index){
-            <li class="page-item" [ngClass]="{'active':item-1==coachResponse?.currentPage}">
-              <a (click)="paginate(item - 1)" class="page-link">{{item}}</a>
-            </li>
-          }
-              
-          <li *ngIf="coachResponse && coachResponse.currentPage !== undefined" class="page-item" [ngClass]="{'disabled': coachResponse.currentPage +1 === coachResponse.totalPages}">
-            <a class="page-link" (click)="paginate(coachResponse.currentPage + 1)" aria-label="Next">
-              <span aria-hidden="true">&raquo;</span>
-              <span class="sr-only">Next</span>
-            </a>
-          </li>
-        </ul>
-      </nav>
-    </div> 
-
-    <!-- Modal coach-add-->
-    <div class="modal fade" id="addCoachModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-      <div class="modal-dialog">
-      <div class="modal-content row">
-          <div class="modal-header">
-              <h5 class="modal-title" id="exampleModalLabel">Ajouter/Modifier un Coach</h5>
-              <button (click)="reloadPage()" type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body">
-              <form [formGroup]="coachForm" class="col-md-10">
-                <div data-mdb-input-init class="form-outline mb-4">
-                  <label class="form-label custom-label" for="nom">Nom</label>
-                  <input required id="nom" formControlName="nom"
-                  name="nom" class="form-control form-control-lg custom-input" placeholder="Entrez le nom..." />
-                  <div *ngIf="nomControl?.invalid && nomControl?.touched && !ajout" class="text-danger">
-                      Le nom est requis.
-                  </div>
-                </div>
-                <div data-mdb-input-init class="form-outline mb-4">
-                  <label class="form-label custom-label" for="prenom">Prenom</label>
-                  <input required id="prenom" formControlName="prenom"
-                  name="prenom" class="form-control form-control-lg custom-input" placeholder="Entrez le prenom..." />
-                  <div *ngIf="prenomControl?.invalid && prenomControl?.touched && !ajout" class="text-danger">
-                      Le prenom est requis.
-                  </div>
-                </div>
-                <div data-mdb-input-init class="form-outline mb-4" style="width: 100%; max-width: 22rem">
-                  <label class="form-label" for="tel">Tel:</label>
-                  <input type="tel" id="tel" class="form-control"
-                  formControlName="tel" placeholder="+221 77-000-00-00"
-                  data-mdb-input-mask-init data-mdb-input-mask="+221 77-000-00-00" />
-                </div>
-                <div data-mdb-input-init class="form-outline mb-4">
-                    <label class="form-label" for="email">Adresse email:</label>
-                    <input formControlName="email" type="email" id="email" 
-                        class="form-control" />
-                    <div *ngIf="emailControl?.touched && emailControl?.errors?.['required']" class="text-danger">
-                        L'email est requis.
-                    </div>
-                </div>
-                <div class="mb-4">
-                    <label class="form-label">Organisation:</label>
-                    <select formControlName="ecole" class=" form-select form-select-sm me-2" aria-label=".form-select-sm example">
-                        <option [value]="0" selected>choisir l'organisation...</option>
-                        <option *ngFor="let item of ecoleResponse?.results" [value]="item.id">{{ item.libelle }}</option>
-                    </select>
-                </div>
-  
-              </form>
-
-              <div *ngIf="ajout" class="text-success">
-                  L'ajout/modification a été fait
+  <!-- Tableau -->
+  <div *ngIf="coachResponse?.results?.length" class="card mx-3 mt-3 overflow-hidden">
+    <div class="table-responsive"><table class="table mb-0">
+      <thead>
+        <tr>
+          <th>Nom</th>
+          <th>Téléphone</th>
+          <th>Email</th>
+          <th>Organisation</th>
+          <th style="width: 1%;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of coachResponse?.results; track $index) {
+          <tr>
+            <td class="fw-500">{{ item.nom }} {{ item.prenom }}</td>
+            <td class="text-secondary-custom">{{ item.tel }}</td>
+            <td class="text-secondary-custom">{{ item.email }}</td>
+            <td>
+              <span class="badge badge-neutral">{{ item.ecole }}</span>
+            </td>
+            <td>
+              <div class="action-cell">
+                <button class="btn btn-sm btn-secondary"
+                  (click)="setCoachModif(item.id)"
+                  data-bs-toggle="modal" data-bs-target="#addCoachModal">
+                  <i class="bi bi-pencil" aria-hidden="true"></i> Modifier
+                </button>
+                <button class="btn btn-sm btn-danger"
+                  (click)="changeEnt(item.id)"
+                  data-bs-toggle="modal" data-bs-target="#ynModal">
+                  <i class="bi bi-trash3" aria-hidden="true"></i> Supprimer
+                </button>
               </div>
-              <div *ngIf="error" class="text-danger">{{msg}}</div>
-          </div>
-          <div class="modal-footer d-flex">
-              <button (click)="checkCorrect()" type="button" class="btn btn-success">Confirmer</button>
-              <button (click)="reloadPage()" type="button" class="btn btn-secondary" data-bs-dismiss="modal">Quitter</button>
-          </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table></div>
+  </div>
+
+  <!-- Pagination -->
+  <div class="pagination-wrapper" *ngIf="coachResponse && (coachResponse.totalPages ?? 0) > 1">
+    <nav aria-label="Navigation">
+      <ul class="pagination">
+        <li class="page-item" [ngClass]="{'disabled': (coachResponse.currentPage ?? 0) === 0}">
+          <a class="page-link" (click)="paginate((coachResponse.currentPage ?? 0) - 1)"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+        </li>
+        @for (item of getPageRange(coachResponse?.currentPage, coachResponse?.totalPages); track $index) {
+          <li class="page-item" [ngClass]="{'active': item-1 == coachResponse?.currentPage}">
+            <a class="page-link" (click)="paginate(item - 1)">{{ item }}</a>
+          </li>
+        }
+        <li class="page-item" [ngClass]="{'disabled': (coachResponse.currentPage ?? 0) + 1 === (coachResponse.totalPages ?? 0)}">
+          <a class="page-link" (click)="paginate((coachResponse.currentPage ?? 0) + 1)"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+
+</div>
+
+
+<!-- Modale Ajouter/Modifier Coach -->
+<div class="modal fade" id="addCoachModal" tabindex="-1" aria-labelledby="coachModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="coachModalLabel">
+          <i class="bi bi-person-badge me-2" aria-hidden="true"></i>
+          Ajouter / Modifier un coach
+        </h5>
+        <button (click)="reloadPage()" type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
       </div>
+      <div class="modal-body">
+        <form [formGroup]="coachForm">
+          <div class="mb-3">
+            <label class="form-label" for="nom">Nom</label>
+            <input id="nom" formControlName="nom" type="text" class="form-control" placeholder="Nom…">
+            <div *ngIf="nomControl?.invalid && nomControl?.touched && !ajout" class="form-text text-danger-custom">Le nom est requis.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="prenom">Prénom</label>
+            <input id="prenom" formControlName="prenom" type="text" class="form-control" placeholder="Prénom…">
+            <div *ngIf="prenomControl?.invalid && prenomControl?.touched && !ajout" class="form-text text-danger-custom">Le prénom est requis.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="tel">Téléphone</label>
+            <input id="tel" formControlName="tel" type="tel" class="form-control" placeholder="+221 77-000-00-00">
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="email">Email</label>
+            <input id="email" formControlName="email" type="email" class="form-control" placeholder="email@exemple.com">
+            <div *ngIf="emailControl?.touched && emailControl?.errors?.['required']" class="form-text text-danger-custom">L'email est requis.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Organisation</label>
+            <select formControlName="ecole" class="form-select">
+              <option [value]="0">Choisir l'organisation…</option>
+              <option *ngFor="let item of ecoleResponse?.results" [value]="item.id">{{ item.libelle }}</option>
+            </select>
+          </div>
+        </form>
+        <div *ngIf="ajout" class="alert alert-success mt-2">
+          <i class="bi bi-check-circle-fill" aria-hidden="true"></i> L'ajout / la modification a été effectué.
+        </div>
+        <div *ngIf="created" class="alert alert-warning mt-2" role="status">
+          <strong>Identifiants du coach (affichés une seule fois) :</strong><br>
+          Identifiant : <code>{{ created.username }}</code><br>
+          Mot de passe initial : <code>{{ created.initialPassword }}</code><br>
+          <small>Notez-les et transmettez-les au coach avant de fermer cette fenêtre.</small>
+        </div>
+        <div *ngIf="error" class="alert alert-danger mt-2">
+          <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> {{ msg }}
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button (click)="reloadPage()" type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button (click)="checkCorrect()" type="button" class="btn btn-success">
+          <i class="bi bi-check-lg" aria-hidden="true"></i> Confirmer
+        </button>
       </div>
     </div>
+  </div>
+</div>
 
-    <!-- Modal yn-->
-    <div class="modal fade" id="ynModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-        <div class="modal-dialog">
-        <div class="modal-content row">
-            <div class="modal-header">
-                <h5 class="modal-title" id="exampleModalLabel">Suppression</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <h4 class="form-label custom-label">Voulez-vous supprimer ce coach?</h4>
-            </div>
-            <div class="modal-footer d-flex">
-                <button (click)="modifEnt(entity, libelle)" type="button" class="btn btn-success">Oui</button>
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Non</button>
-            </div>
-        </div>
-        </div>
+<!-- Modale Supprimer -->
+<div class="modal fade" id="ynModal" tabindex="-1" aria-labelledby="deleteCoachLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="deleteCoachLabel">
+          <i class="bi bi-trash3 text-danger-custom me-2" aria-hidden="true"></i>
+          Supprimer le coach
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body">
+        <p>Voulez-vous supprimer ce coach ? Cette action est irréversible.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button (click)="modifEnt(entity, libelle)" type="button" class="btn btn-danger">
+          <i class="bi bi-trash3" aria-hidden="true"></i> Supprimer
+        </button>
+      </div>
     </div>
-
+  </div>
 </div>

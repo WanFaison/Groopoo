@@ -11,7 +11,7 @@ export const expiredTokenInterceptor: HttpInterceptorFn = (req, next) => {
   
     return next(req).pipe(
       catchError((error: HttpErrorResponse) => {
-        if (error.status === 401 && error.error.message === 'Expired JWT Token') {
+        if (error.status === 401 && authService.getToken()) {
           authService.logout();
           router.navigate(['/authentification/login'])
         }

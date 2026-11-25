@@ -1,0 +1,4 @@
+
+.pointage-detail { margin-top: 0.3rem; font-size: 0.8rem; }
+.pointage-detail summary { cursor: pointer; color: var(--color-text-secondary); }
+.pointage-detail ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }

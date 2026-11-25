@@ -1,96 +1,192 @@
-<div class="container-fluid min-vh-100">
-    <app-nav></app-nav>
-
-    <div class="mt-5 row justify-content-center align-items-center h-100">
-        <div class="flex-center my-3">
-            <h4 class="underline-bold">Definir les critères</h4>
-        </div>
-
-        <div>
-            <form [formGroup]="form" (ngSubmit)="onSubmit()">
-                <div class="mx-auto w-50 mt-2">
-                    <p class="me-3 fs-5">Filière</p>
-                </div>
-                <div formArrayName="filiere">
-                    <div *ngFor="let pair of filiere.controls; let i = index" [formGroupName]="i" class="flex-center mt-2 parent-filiere">
-                        <div class="d-flex col-md-4">
-                            <select formControlName="choix" class=" form-select form-select-sm  me-2" aria-label=".form-select-sm example">
-                                <option value="-1">Tous</option>
-                                <option *ngFor="let item of filResponse?.results" [value]="item.id">{{ item.libelle }}</option>
-                            </select>
-                            <select formControlName="taille" (ngModelChange)="addNivPair(i, 'change')" class=" form-select form-select-sm me-2" aria-label=".form-select-sm example">
-                                <option *ngFor="let option of getRange('filiere', i)" [value]="option">{{ option }}</option>
-                            </select>
-                            <a (click)="removePair('filiere', i)" class="btn btn-danger text-white" role="button">X</a>
-                        </div>
-                        
-                        <div formArrayName="niveau" *ngIf="pair.get('niveau').controls?.length > 0" class="col-md-2">
-                            <div *ngFor="let niveau of pair.get('niveau').controls; let j = index" [formGroupName]="j" class="d-flex mt-1">
-                                <div class="d-flex ">
-                                    <select formControlName="choix" class="form-select form-select-sm me-2" aria-label="Choix select">
-                                        <option *ngFor="let item of nivResponse?.results" [value]="item.id">{{ item.libelle }}</option>
-                                    </select>
-                                    <select formControlName="taille" class="form-select form-select-sm me-2" aria-label="Taille select">
-                                        <option *ngFor="let option of getRange('niv', i, getTailleFiliere(pair, j))" [value]="option">{{ option }}</option>
-                                    </select>
-                                </div>
-                                <a (click)="addNivPair(i)" class="btn btn-success text-white" role="button">+</a>
-                                <a (click)="removeNivPair(i,j)" class="btn btn-danger text-white" role="button">x</a>
-                            </div>
-                        </div>
-                        
-                    </div>
-                    <div class="mt-2 w-50 mx-auto">
-                        <a (click)="addPair('filiere')" class="btn btn-success text-white me-3" role="button">Ajouter une ligne</a>
-                    </div>
-                </div> 
-
-                <div class="mx-auto w-50 mt-2">
-                    <p class="me-3 fs-5">Classe</p>
-                </div>
-                <div formArrayName="classe">
-                    <div *ngFor="let pair of classe.controls; let i = index" [formGroupName]="i" class="flex-center mt-2">
-                        <select formControlName="choix" class=" form-select form-select-sm col-md-2 me-2" aria-label=".form-select-sm example">
-                            <option value="-1">Tous</option>
-                            <option *ngFor="let item of classeResponse?.results" [value]="item.id">{{ item.libelle }}</option>
-                        </select>
-                        <select formControlName="taille" class=" form-select form-select-sm col-md-2 me-2" aria-label=".form-select-sm example">
-                            <option *ngFor="let option of getRange('classe')" [value]="option">{{ option }}</option>
-                        </select>
-                        <a (click)="removePair('classe', i)" class="btn btn-danger text-white" role="button">X</a>
-                    </div>
-                    <div class="mt-2 w-50 mx-auto">
-                        <a (click)="addPair('classe')" class="btn btn-success text-white me-3" role="button">Ajouter une ligne</a>
-                    </div>
-                </div> 
-
-                <div class="mx-auto w-50">
-                    <p class="me-3 fs-5">Niveau</p>
-                </div>
-                <div formArrayName="niveau">
-                    <div *ngFor="let pair of niveau.controls; let i = index" [formGroupName]="i" class="flex-center mt-2">
-                        <select formControlName="choix" class=" form-select form-select-sm col-md-2 me-2" aria-label=".form-select-sm example">
-                            <option *ngIf="numNiv <= tailleGrp" value="-1">Tous</option>
-                            <option *ngFor="let item of nivResponse?.results" [value]="item.id">{{ item.libelle }}</option>
-                        </select>
-                        <select formControlName="taille" class=" form-select form-select-sm col-md-2 me-2" aria-label=".form-select-sm example">
-                            <option *ngFor="let option of getRange('niveau')" [value]="option">{{ option }}</option>
-                        </select>
-                        <a (click)="removePair('niveau', i)" class="btn btn-danger text-white" role="button">X</a>
-                    </div>
-                    <div class="mt-2 w-50 mx-auto">
-                        <a (click)="addPair('niveau')" class="btn btn-success text-white me-3" role="button">Ajouter une ligne</a>
-                    </div>
-                </div> 
-
-                <div class="flex-center mt-2 w-50 mx-auto mb-5">
-                    <button type="submit" class="btn btn-info mb-5">Confirmer</button>
-                </div>
-            </form>
-        </div>
-        
+<main class="page-content-wide criteres">
+  <header class="page-header">
+    <div class="page-header-info">
+      <h1>Définir les critères</h1>
+      <p>
+        @if (nomProjet) { <strong>{{ nomProjet }}</strong> · }{{ nbMembres }} membres · groupes de {{ tailleGrp }}.
+        Choisissez la méthode qui vous convient.
+      </p>
     </div>
+  </header>
 
-    <app-foot></app-foot>
-</div>
+  @if (tailleGrp < 2 || !nbMembres) {
+    <div class="card empty-state">
+      <div class="empty-state-icon"><i class="bi bi-sliders" aria-hidden="true"></i></div>
+      <p class="empty-state-title">Complétez d’abord la configuration</p>
+      <p class="empty-state-desc">Importez un fichier de membres et indiquez le nombre de membres par groupe avant de définir des critères.</p>
+      <a routerLink="/app/projets/nouveau" class="btn btn-primary">Retour à Nouveau projet</a>
+    </div>
+  } @else {
+    <div class="mode-tabs" role="tablist" aria-label="Méthode">
+      <button type="button" role="tab" [class.active]="mode === 'precis'" [attr.aria-selected]="mode === 'precis'" (click)="changerMode('precis')">
+        Effectifs par groupe <span>(précis)</span>
+      </button>
+      <button type="button" role="tab" [class.active]="mode === 'rapide'" [attr.aria-selected]="mode === 'rapide'" (click)="changerMode('rapide')">
+        Mélanger ou regrouper <span>(rapide)</span>
+      </button>
+    </div>
+  }
+  @if (tailleGrp >= 2 && nbMembres && mode === 'rapide') {
+    <section class="card rapide-card">
+      <app-mode-rapide />
+    </section>
+  } @else if (tailleGrp >= 2 && nbMembres) {
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="criteres-layout">
+      <div class="sections">
+        @for (s of sections; track s) {
+          <section class="card section" [formArrayName]="s" [attr.aria-labelledby]="'titre-' + s">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title-h" [id]="'titre-' + s">{{ noms[s].titre }}</h2>
+                @if (s !== 'sexe' || utilisees('sexe') > 0) {
+                  @let c = compteur(s);
+                  <div class="meter" [class.plein]="c.etat === 'plein'" [class.depasse]="c.etat === 'depasse'">
+                    <span class="meter-bar"><span [style.width.%]="c.pct"></span></span>
+                    <span class="meter-text">{{ c.texte }}</span>
+                  </div>
+                }
+              </div>
+              <span class="tip" [attr.data-tip]="raisonAjout(s) || null">
+                <button type="button" class="btn btn-secondary btn-sm" (click)="addPair(s)" [disabled]="!!raisonAjout(s)">
+                  <i class="bi bi-plus-lg" aria-hidden="true"></i> Ajouter un critère
+                </button>
+              </span>
+            </div>
 
+            @if (!arr(s).length) {
+              <p class="none">Aucune contrainte.</p>
+            }
+            @for (pair of arr(s).controls; track $index; let i = $index) {
+              <div class="ligne-bloc" [formGroupName]="i">
+                <div class="ligne">
+                  <select formControlName="choix" class="form-select" [attr.aria-label]="noms[s].titre + ', ligne ' + (i + 1)"
+                          [attr.aria-invalid]="erreursLigne[s + '-' + i] ? true : null">
+                    <option value="">Choisir une valeur</option>
+                    @if (s === 'sexe') {
+                      @for (sx of ['F', 'M']; track sx) { <option [value]="sx">{{ sexes[sx] }}</option> }
+                    } @else {
+                      <option [value]="diversifier">Diversifier les {{ noms[s].pluriel }}</option>
+                      @if (s === 'filiere') { @for (item of filResponse?.results; track item.id) { <option [value]="item.id">{{ item.libelle }}</option> } }
+                      @if (s === 'classe') { @for (item of classeResponse?.results; track item.id) { <option [value]="item.id">{{ item.libelle }}</option> } }
+                      @if (s === 'niveau') { @for (item of nivResponse?.results; track item.id) { <option [value]="item.id">{{ item.libelle }}</option> } }
+                    }
+                  </select>
+                  <select formControlName="taille" class="form-select select-effectif" [attr.aria-label]="'Effectif, ligne ' + (i + 1)">
+                    <option value="">Effectif</option>
+                    <!-- Une filière ne peut pas descendre sous la somme de ses niveaux. -->
+                    @for (n of effectifs(s, tailleGrp, s === 'filiere' ? sommeNiveaux(i) : 0); track n) { <option [value]="n">{{ n }} membre(s)</option> }
+                  </select>
+                  <button type="button" class="btn-trash" (click)="removePair(s, i)" [attr.aria-label]="'Retirer la ligne ' + (i + 1)">
+                    <i class="bi bi-trash3" aria-hidden="true"></i>
+                  </button>
+                </div>
+                @if (erreursLigne[s + '-' + i]) { <p class="field-error">{{ erreursLigne[s + '-' + i] }}</p> }
+
+                <!-- Affiner par niveau (filières, hors « Diversifier ») -->
+                @if (s === 'filiere' && pair.value.choix && pair.value.choix !== diversifier) {
+                  <div class="affiner" formArrayName="niveau">
+                    @if (sousLignes(i).length) {
+                      <p class="affiner-compteur">{{ sommeNiveaux(i) }} / {{ pair.value.taille || 0 }} précisé(s)</p>
+                    }
+                    @for (n of sousLignes(i).controls; track $index; let j = $index) {
+                      <div [formGroupName]="j">
+                        <div class="ligne sous-ligne">
+                          <select formControlName="choix" class="form-select" [attr.aria-label]="'Niveau ' + (j + 1) + ' de la ligne ' + (i + 1)">
+                            <option value="">Choisir un niveau</option>
+                            @for (item of nivResponse?.results; track item.id) { <option [value]="item.id">{{ item.libelle }}</option> }
+                          </select>
+                          <select formControlName="taille" class="form-select select-effectif" [attr.aria-label]="'Effectif du niveau ' + (j + 1)">
+                            <option value="">Effectif</option>
+                            <!-- Limité aux places restantes de la filière : impossible de dépasser son effectif. -->
+                            @for (k of effectifs('sous', restantFiliere(i, j)); track k) { <option [value]="k">{{ k }} membre(s)</option> }
+                          </select>
+                          <button type="button" class="btn-trash" (click)="removeNivPair(i, j)" [attr.aria-label]="'Retirer le niveau ' + (j + 1)">
+                            <i class="bi bi-x-lg" aria-hidden="true"></i>
+                          </button>
+                        </div>
+                        @if (erreursLigne['filiere-' + i + '-' + j]) { <p class="field-error">{{ erreursLigne['filiere-' + i + '-' + j] }}</p> }
+                      </div>
+                    }
+                    @if (erreursLigne['filiere-' + i + '-somme']) { <p class="field-error">{{ erreursLigne['filiere-' + i + '-somme'] }}</p> }
+                    @if (sousLignes(i).length < maxSousLignes) {
+                      <span class="tip" [attr.data-tip]="raisonAffiner(i) || null">
+                        <button type="button" class="btn-link-action" (click)="addNivPair(i)" [disabled]="!!raisonAffiner(i)">
+                          <i class="bi bi-plus" aria-hidden="true"></i> Affiner par niveau <span class="facultatif">(facultatif)</span>
+                        </button>
+                      </span>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
+            @if (erreursSection[s]) { <p class="field-error" role="alert">{{ erreursSection[s] }}</p> }
+            @if (s === 'sexe' && sexe.length) {
+              <p class="note">Si vous indiquez un seul sexe, les places restantes sont réservées à l’autre. Le dernier groupe peut être incomplet.</p>
+            }
+            @if (s !== 'sexe' && arr(s).value.some(isDiv)) {
+              <p class="note">« Diversifier les {{ noms[s].pluriel }} » : ces places sont réparties entre des {{ noms[s].pluriel }} toutes différentes.</p>
+            }
+          </section>
+        }
+      </div>
+
+      <!-- Résumé permanent -->
+      <aside class="card resume">
+        <h2 class="resume-title">Chaque groupe de {{ tailleGrp }} contiendra :</h2>
+        @if (resume.length) {
+          <ul class="resume-list">
+            @for (r of resume; track $index) { <li>{{ r }}</li> }
+          </ul>
+          <p class="resume-note">Les places non contraintes sont complétées automatiquement.</p>
+        } @else {
+          <p class="resume-note">Aucune contrainte : Groopoo répartit librement.</p>
+        }
+
+        <div class="resume-check" aria-live="polite">
+          @if (points.length) {
+            <p class="check-title warn"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> {{ points.length }} point(s) à corriger</p>
+            <ul class="points">
+              @for (p of points; track $index) { <li>{{ p }}</li> }
+            </ul>
+          } @else {
+            <p class="check-title ok"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Les critères sont cohérents.</p>
+          }
+        </div>
+        <button type="submit" class="btn btn-primary btn-save" [disabled]="!pretAEnregistrer"
+                [attr.aria-describedby]="points.length ? 'nb-points' : null">
+          <i class="bi bi-check2" aria-hidden="true"></i> Enregistrer les critères
+        </button>
+        @if (points.length) { <p class="reason" id="nb-points">Corrigez {{ points.length }} point(s) pour enregistrer.</p> }
+        <a routerLink="/app/projets/nouveau" class="btn-link-action back">Annuler</a>
+      </aside>
+    </form>
+  }
+</main>
+<app-foot />
+
+<app-dialog [open]="pretOuvert" title="Vos critères sont prêts" icon="bi-check2-circle" (closed)="pretOuvert = false">
+  <p class="mb-2">Chaque groupe de {{ tailleGrp }} contiendra :</p>
+  @if (resume.length) {
+    <ul class="dialog-resume">@for (r of resume; track $index) { <li>{{ r }}</li> }</ul>
+  } @else {
+    <p>Aucune contrainte : Groopoo répartit librement.</p>
+  }
+  <label class="form-label" for="nom-nouveau">Nom du nouveau projet</label>
+  <input id="nom-nouveau" class="form-control" [(ngModel)]="nomNouveau" [ngModelOptions]="{ standalone: true }" autocomplete="off" />
+  @if (homonyme) {
+    <div class="alert alert-warning mt-2 mb-0">
+      <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+      Un projet porte déjà le nom « {{ nomProjet }} ». Gardez « (copie) » ou choisissez un autre nom pour éviter deux projets homonymes.
+    </div>
+  }
+  @if (erreurCreation) {
+    <div class="alert alert-danger mt-2 mb-0" role="alert">{{ erreurCreation }}</div>
+  }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="pretOuvert = false">Modifier les critères</button>
+    <button type="button" class="btn btn-primary" (click)="appliquer()" [disabled]="enCreation || !nomNouveau.trim()">
+      {{ enCreation ? 'Création en cours…' : 'Appliquer les critères' }}
+    </button>
+  </div>
+</app-dialog>

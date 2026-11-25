@@ -1,0 +1,576 @@
+:host {
+  display: block;
+}
+.signin {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #fff;
+  padding: 18px;
+  gap: 18px;
+}
+.signin-story {
+  background: #103d3f;
+  color: #fff;
+  border-radius: 24px;
+  padding: 34px 44px 28px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+.signin-story::before {
+  content: "";
+  position: absolute;
+  width: 680px;
+  height: 680px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #1f6e7166, transparent 68%);
+  bottom: -240px;
+  left: -240px;
+  pointer-events: none;
+}
+.signin-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 23px;
+  font-weight: 650;
+  letter-spacing: -0.7px;
+  position: relative;
+}
+.signin-logo {
+  background: #fff;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 44px;
+}
+.signin-logo img {
+  object-fit: contain;
+  width: 48px;
+  height: auto;
+}
+.brand-dot {
+  color: #f3b700;
+}
+.signin-story-content {
+  margin: auto 0;
+  padding: 52px 0 16px;
+  position: relative;
+}
+.signin-overline {
+  font-size: 10px;
+  font-weight: 550;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: #cfe1e1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+.signin-overline > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f3b700;
+  box-shadow: 0 0 0 4px #f3b70024;
+}
+.signin-story h1 {
+  color: #fff;
+  font-size: clamp(34px, 3.8vw, 56px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -2.2px;
+  margin: 0 0 22px;
+}
+.signin-story h1 em {
+  font-style: normal;
+  color: #f3b700;
+}
+.signin-intro {
+  max-width: 370px;
+  color: #cfe1e1;
+  font-size: 14px;
+  line-height: 1.8;
+  margin: 0;
+}
+.team-scene {
+  position: relative;
+  max-width: 430px;
+  height: 300px;
+  margin: 26px auto 0;
+}
+
+.scene-spark {
+  position: absolute;
+  color: #f3b700;
+  font-size: 24px;
+}
+.spark-one {
+  right: 2%;
+  top: 25px;
+}
+
+.team-card {
+  border-radius: 14px;
+  position: absolute;
+}
+.team-back {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #ffffff0d;
+  border: 1px solid #ffffff24;
+  padding: 13px 16px;
+  width: 78%;
+  top: 14px;
+  left: 3%;
+  font-size: 11px;
+  color: #e7f0f0;
+  transform: rotate(-5deg);
+}
+.mini-symbol,
+.mini-check {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: #ffffff12;
+}
+.mini-check {
+  margin-left: auto;
+  border-radius: 50%;
+  background: #f3b70024;
+  color: #f3b700;
+  width: 20px;
+  height: 20px;
+}
+.team-front {
+  background: #fff;
+  color: #202a2b;
+  padding: 20px 22px;
+  width: 91%;
+  top: 75px;
+  left: 5%;
+  box-shadow: 0 18px 48px #0b2e3040;
+  transform: rotate(2deg);
+}
+.team-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #8a9697;
+  font-size: 15px;
+}
+.team-card-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10px;
+  font-weight: 500;
+  color: #5b6869;
+}
+.team-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e63462;
+}
+.team-avatars {
+  display: flex;
+  align-items: center;
+  margin: 20px 0;
+  padding-left: 2px;
+}
+.avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid white;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  margin-left: -3px;
+}
+.peach {
+  background: #fde6ec;
+  color: #b8264d;
+}
+.lilac {
+  background: #cfe1e1;
+  color: #103d3f;
+}
+.sage {
+  background: #e7f0f0;
+  color: #103d3f;
+}
+.cream {
+  background: #fdf1cc;
+  color: #8a6800;
+}
+.avatar-add {
+  margin-left: 8px;
+  background: #f5f7f7;
+  color: #8a9697;
+  border: 1px dashed #cfe1e1;
+  width: 36px;
+  height: 36px;
+  font-weight: 400;
+}
+.team-card-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #edf1f1;
+  padding-top: 14px;
+}
+.team-card-bottom strong,
+.team-card-bottom div > span {
+  display: block;
+}
+.team-card-bottom strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.team-card-bottom div > span {
+  font-size: 10px;
+  margin-top: 4px;
+  color: #5b6869;
+}
+.team-link {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #fde6ec;
+  color: #e63462;
+}
+.team-caption {
+  bottom: 0;
+  right: 3%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #0b2e30;
+  border: 1px solid #ffffff24;
+  padding: 10px 16px;
+  color: #e7f0f0;
+  font-size: 11px;
+  transform: rotate(-3deg);
+}
+.caption-icon {
+  color: #f3b700;
+  font-size: 16px;
+}
+.signin-story-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  color: #a9c4c4;
+  font-size: 10px;
+  position: relative;
+  padding-top: 24px;
+}
+.story-dots {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.story-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #3d6b6d;
+}
+.story-dots i:first-child {
+  width: 18px;
+  border-radius: 6px;
+  background: #f3b700;
+}
+.signin-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 22px 36px 12px;
+}
+.signin-topline {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  color: #5b6869;
+  font-size: 10px;
+}
+.signin-form-wrap {
+  width: 100%;
+  max-width: 380px;
+  margin: auto;
+  padding: 56px 0;
+}
+.signin-welcome-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid #cfe1e1;
+  border-radius: 13px;
+  background: #e7f0f0;
+  color: #103d3f;
+  font-size: 22px;
+  margin-bottom: 26px;
+}
+.signin-form-eyebrow {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1.6px;
+  color: #103d3f;
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+.signin-form-wrap h2 {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -1px;
+  color: #202a2b;
+  margin: 0 0 14px;
+}
+.signin-form-wrap h2 > span {
+  color: #e63462;
+}
+.signin-form-intro {
+  font-size: 14px;
+  line-height: 1.8;
+  color: #5b6869;
+  margin: 0 0 34px;
+}
+.signin-field {
+  margin-bottom: 21px;
+}
+.signin-field label {
+  display: block;
+  margin-bottom: 9px;
+  font-size: 12px;
+  font-weight: 550;
+  color: #202a2b;
+}
+.signin-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.signin-input-wrap > i {
+  position: absolute;
+  left: 15px;
+  color: #8a9697;
+  font-size: 15px;
+  pointer-events: none;
+}
+.signin-input-wrap input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dfe5e5;
+  border-radius: 9px;
+  padding: 14px 42px;
+  height: 49px;
+  background: #fff;
+  color: #202a2b;
+  font-size: 14px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+  outline: none;
+}
+.signin-input-wrap input::placeholder {
+  color: #8a9697;
+}
+.signin-input-wrap input:focus {
+  border-color: #103d3f;
+  box-shadow: 0 0 0 3px #103d3f26;
+}
+.signin-input-wrap input[aria-invalid="true"] {
+  border-color: #cf7c7c;
+}
+.signin-password-toggle {
+  position: absolute;
+  right: 5px;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: #8a9697;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.signin-password-toggle:hover {
+  color: #103d3f;
+  background: #e7f0f0;
+}
+.signin-submit {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 28px;
+  height: 49px;
+  border: 1px solid #103d3f;
+  border-radius: 9px;
+  background: #103d3f;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: 0 3px 7px #103d3f26;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.signin-submit:hover:not(:disabled) {
+  background: #0b2e30;
+}
+.signin-submit:disabled {
+  cursor: not-allowed;
+  background: #6f9192;
+  border-color: #6f9192;
+}
+.signin-submit i {
+  font-size: 15px;
+}
+.signin-help {
+  margin-top: 27px;
+  padding-top: 23px;
+  border-top: 1px solid #edf1f1;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: #8a9697;
+}
+.signin-help > i {
+  font-size: 13px;
+  margin-top: 2px;
+}
+.signin-help p {
+  margin: 0;
+  font-size: 12px;
+  color: #202a2b;
+  line-height: 1.8;
+}
+.signin-help p span {
+  color: #5b6869;
+  font-size: 11px;
+}
+.signin-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 10px;
+  color: #8a9697;
+  flex-wrap: wrap;
+}
+.signin-footer strong {
+  font-weight: 550;
+  color: #5b6869;
+}
+.signin-field-error {
+  font-size: 11px;
+  color: #b54444;
+  margin: 7px 0 0;
+}
+.signin-error {
+  background: #fff4f2;
+  border: 1px solid #f1d9d4;
+  color: #a13b32;
+  border-radius: 9px;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px;
+  font-size: 12px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 767px) {
+  .signin {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .signin-story {
+    border-radius: 0;
+    padding: 24px;
+    flex-shrink: 0;
+  }
+  .signin-brand {
+    font-size: 20px;
+  }
+  .signin-logo {
+    width: 56px;
+    height: 38px;
+  }
+  .signin-story-content {
+    padding: 30px 0 6px;
+  }
+  .signin-overline {
+    display: none;
+  }
+  .signin-story h1 {
+    font-size: 30px;
+    letter-spacing: -1px;
+    line-height: 1.15;
+    margin-bottom: 12px;
+  }
+  .signin-intro {
+    font-size: 12px;
+    line-height: 1.7;
+    max-width: 420px;
+  }
+  .team-scene,
+  .signin-story-footer,
+  .signin-topline {
+    display: none;
+  }
+  .signin-main {
+    flex: 1;
+    padding: 32px 24px 20px;
+  }
+  .signin-form-wrap {
+    padding: 0 0 36px;
+    max-width: 420px;
+  }
+  .signin-welcome-icon,
+  .signin-form-eyebrow {
+    display: none;
+  }
+  .signin-form-wrap h2 {
+    font-size: 25px;
+  }
+  .signin-form-intro {
+    margin-bottom: 25px;
+  }
+  .signin-footer {
+    max-width: 420px;
+    width: 100%;
+    margin: auto auto 0;
+    font-size: 10px;
+  }
+  .desktop-break {
+    display: none;
+  }
+  .signin-input-wrap input {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signin-submit,
+  .signin-input-wrap input {
+    transition: none;
+  }
+}

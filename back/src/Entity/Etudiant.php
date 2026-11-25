@@ -46,6 +46,10 @@ class Etudiant extends AbstractEntity
     #[ORM\Column(nullable: true)]
     private ?float $noteFinal = 0;
 
+    /** Émargements manqués importés restant à cocher « absent » dans les prochaines journées créées. */
+    #[ORM\Column(nullable: true)]
+    private ?int $absencesImportees = null;
+
     public function __construct()
     {
         $this->absences = new ArrayCollection();
@@ -187,6 +191,18 @@ class Etudiant extends AbstractEntity
     public function setNoteFinal(?float $noteFinal): static
     {
         $this->noteFinal = $noteFinal;
+
+        return $this;
+    }
+
+    public function getAbsencesImportees(): ?int
+    {
+        return $this->absencesImportees;
+    }
+
+    public function setAbsencesImportees(?int $absencesImportees): static
+    {
+        $this->absencesImportees = $absencesImportees;
 
         return $this;
     }

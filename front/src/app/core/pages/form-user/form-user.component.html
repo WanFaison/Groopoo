@@ -1,104 +1,198 @@
-<div class="container-fluid min-vh-100">
-    <app-nav></app-nav>
-
-    <div class="mt-2 row justify-content-center align-items-center h-100">
-        <div class="flex-center my-3">
-            <h4 class="underline-bold">Créer un utilisateur</h4>
-        </div>
-        <div *ngIf="error" class="flex-center align-items-center">
-            <p class="fw-bold text-danger">Une erreur s'est produite </p>
-        </div>
-
-        <div class="flex-center my-3">
-            <form [formGroup]="profileForm" (ngSubmit)="onSubmit()" style="width: 22rem;">
-                <div data-mdb-input-init class="form-outline mb-2">
-                    <label class="form-label" for="nom">Nom:</label>
-                    <input formControlName="nom" type="text" id="nom" 
-                        class="form-control" />
-                    <div *ngIf="nomControl?.touched && nomControl?.errors?.['required']" class="text-danger">
-                        Nom est requis.
-                    </div>
-                </div>
-                <div data-mdb-input-init class="form-outline mb-2">
-                    <label class="form-label" for="prenom">Prenom:</label>
-                    <input formControlName="prenom" type="text" id="prenom" 
-                        class="form-control" />
-                    <div *ngIf="prenomControl?.touched && prenomControl?.errors?.['required']" class="text-danger">
-                        Prenom est requis.
-                    </div>
-                </div>
-                <div data-mdb-input-init class="form-outline mb-4">
-                    <label class="form-label" for="email">Adresse email:</label>
-                    <input formControlName="email" type="email" id="email" 
-                        class="form-control" />
-                    <div *ngIf="emailControl?.touched && emailControl?.errors?.['required']" class="text-danger">
-                        L'email est requis.
-                    </div>
-                </div>
-                
-                <div class="mb-4">
-                    <label class="form-label me-3">Profil: </label>
-
-                    <div class="form-check form-check-inline">
-                        <input class="form-check-input"
-                            type="radio"
-                            name="profil"
-                            value="ADMIN"
-                            formControlName="profil"
-                            id="admin">
-                        <label class="form-check-label" for="admin">Admin</label>
-                    </div>
-
-                    <div class="form-check form-check-inline">
-                        <input class="form-check-input"
-                            type="radio"
-                            name="profil"
-                            value="ECOLE_ADMIN"
-                            formControlName="profil"
-                            id="ecoleAdmin">
-                        <label class="form-check-label" for="ecoleAdmin">Ecole-admin</label>
-                    </div>
-
-                    <div class="form-check form-check-inline">
-                        <input class="form-check-input"
-                            type="radio"
-                            name="profil"
-                            value="COACH"
-                            formControlName="profil"
-                            id="coach">
-                        <label class="form-check-label" for="coach">Coach</label>
-                    </div>
-
-                    <div class="form-check form-check-inline">
-                        <input class="form-check-input"
-                            type="radio"
-                            name="profil"
-                            value="VISITEUR"
-                            formControlName="profil"
-                            id="visiteur">
-                        <label class="form-check-label" for="visiteur">Visiteur</label>
-                    </div>
-                </div>
-                <div *ngIf="op2" class="text-danger">
-                    En sélectionnant « Ecole-Admin/Coach », assurez-vous de sélectionner une organisation correspondante.
-                </div>
-
-                <div *ngIf="op2" class="mb-4">
-                    <label class="form-label" for="email">Organisation:</label>
-                    <p class="fst-italic"><small>Maintenez le bouton Ctrl/Command(Cmd) enfoncé pour activer la sélection multiple.</small></p>
-                    <select multiple formControlName="ecole" class=" form-select form-select-sm  me-2" aria-label=".form-select-sm example">
-                        <option [value]="0" selected>Tous</option>
-                        <option *ngFor="let item of ecoleResponse?.results" [value]="item.id">{{ item.libelle }}</option>
-                    </select>
-                </div>
-
-                <button (click)="onSubmit()" data-mdb-ripple-init type="button" 
-                [class.disabled]="ecoleId.length <1 && op2"
-                class="btn btn-primary btn-block mb-4">Ajouter</button>
-            </form>   
-        </div>
-        
+<div class="page-wrapper">
+  <main class="page-content form-page">
+    <a routerLink="/app/users" class="back-link"
+      ><i class="bi bi-arrow-left" aria-hidden="true"></i> Utilisateurs</a
+    >
+    <div class="page-header">
+      <div class="page-header-info">
+        <p class="eyebrow">Gestion des accès</p>
+        <h1>Créer un utilisateur</h1>
+        <p>Invitez un membre et définissez son rôle dans Groopoo.</p>
+      </div>
+      <span class="page-icon"
+        ><i class="bi bi-person-plus" aria-hidden="true"></i
+      ></span>
     </div>
-
-    <app-foot></app-foot>
+    <div
+      *ngIf="createdCredentials"
+      class="alert alert-success status-panel"
+      role="status"
+    >
+      <strong
+        ><i class="bi bi-check-circle" aria-hidden="true"></i> Utilisateur
+        créé</strong
+      >
+      <p>Transmettez ces identifiants à la personne concernée.</p>
+      <p>
+        Identifiant : <strong>{{ createdCredentials.username }}</strong>
+      </p>
+      <p>
+        Mot de passe initial :
+        <code>{{ createdCredentials.initialPassword }}</code>
+      </p>
+      <a routerLink="/app/users">Retour aux utilisateurs</a>
+    </div>
+    <div *ngIf="error" class="alert alert-danger" role="alert">
+      {{ errorMessage }}
+    </div>
+    <form [formGroup]="profileForm" (ngSubmit)="onSubmit()" class="card">
+      <div class="card-header-clean">
+        <div>
+          <h2 class="card-title">Informations personnelles</h2>
+          <p class="form-text mb-0">Les champs ci-dessous sont obligatoires.</p>
+        </div>
+      </div>
+      <div class="card-body-clean form-stack">
+        <div class="form-grid">
+          <div>
+            <label class="form-label" for="nom">Nom</label
+            ><input
+              formControlName="nom"
+              type="text"
+              id="nom"
+              autocomplete="family-name"
+              class="form-control"
+              placeholder="Nom de famille"
+            />
+            <p
+              *ngIf="nomControl?.touched && nomControl?.errors?.['required']"
+              class="field-error"
+            >
+              Le nom est requis.
+            </p>
+          </div>
+          <div>
+            <label class="form-label" for="prenom">Prénom</label
+            ><input
+              formControlName="prenom"
+              type="text"
+              id="prenom"
+              autocomplete="given-name"
+              class="form-control"
+              placeholder="Prénom"
+            />
+            <p
+              *ngIf="
+                prenomControl?.touched && prenomControl?.errors?.['required']
+              "
+              class="field-error"
+            >
+              Le prénom est requis.
+            </p>
+          </div>
+        </div>
+        <div>
+          <label class="form-label" for="email">Adresse e-mail</label
+          ><input
+            formControlName="email"
+            type="email"
+            id="email"
+            autocomplete="email"
+            class="form-control"
+            placeholder="prenom.nom@organisation.sn"
+          />
+          <p
+            *ngIf="emailControl?.touched && emailControl?.invalid"
+            class="field-error"
+          >
+            Saisissez une adresse e-mail valide.
+          </p>
+        </div>
+        <fieldset>
+          <legend class="form-label">Rôle</legend>
+          <div class="role-options">
+            <label class="role-option" for="admin"
+              ><input
+                class="form-check-input"
+                type="radio"
+                name="profil"
+                value="ADMIN"
+                formControlName="profil"
+                id="admin"
+              /><span
+                ><strong>Administrateur</strong
+                ><small>Gestion globale de la plateforme</small></span
+              ></label
+            >
+            <label class="role-option" for="ecoleAdmin"
+              ><input
+                class="form-check-input"
+                type="radio"
+                name="profil"
+                value="ECOLE_ADMIN"
+                formControlName="profil"
+                id="ecoleAdmin"
+              /><span
+                ><strong>Responsable d’école</strong
+                ><small>Gestion des organisations attribuées</small></span
+              ></label
+            >
+            <label class="role-option" for="coach"
+              ><input
+                class="form-check-input"
+                type="radio"
+                name="profil"
+                value="COACH"
+                formControlName="profil"
+                id="coach"
+              /><span
+                ><strong>Coach</strong
+                ><small>Accompagnement et évaluation des groupes</small></span
+              ></label
+            >
+            <label class="role-option" for="visiteur"
+              ><input
+                class="form-check-input"
+                type="radio"
+                name="profil"
+                value="VISITEUR"
+                formControlName="profil"
+                id="visiteur"
+              /><span
+                ><strong>Visiteur</strong
+                ><small>Consultation des informations autorisées</small></span
+              ></label
+            >
+          </div>
+        </fieldset>
+        <div *ngIf="op2">
+          <label class="form-label" for="user-schools"
+            >Organisations attribuées</label
+          ><select
+            id="user-schools"
+            multiple
+            formControlName="ecole"
+            class="form-select"
+            size="4"
+            aria-describedby="schools-help"
+          >
+            <option
+              *ngFor="let item of ecoleResponse?.results"
+              [value]="item.id"
+            >
+              {{ item.libelle }}
+            </option>
+          </select>
+          <p id="schools-help" class="form-text">
+            Sélectionnez au moins une organisation. Ctrl ou Cmd permet une
+            sélection multiple.
+          </p>
+        </div>
+      </div>
+      <div class="form-actions">
+        <a routerLink="/app/users" class="btn btn-secondary">Annuler</a
+        ><button
+          type="submit"
+          [disabled]="
+            saving || profileForm.invalid || (ecoleId.length < 1 && op2)
+          "
+          class="btn btn-primary"
+        >
+          <i class="bi bi-person-plus" aria-hidden="true"></i
+          >{{ saving ? "Création en cours…" : "Créer l’utilisateur" }}
+        </button>
+      </div>
+    </form>
+  </main>
+  <app-foot></app-foot>
 </div>

@@ -6,8 +6,7 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test",
-    "serve:ssr:groopoo": "node dist/groopoo/server/server.mjs"
+    "test": "ng test"
   },
   "prettier": {
     "overrides": [
@@ -25,6 +24,7 @@
     "@angular/compiler": "^20.0.0",
     "@angular/core": "^20.0.0",
     "@angular/forms": "^20.0.0",
+    "@angular/localize": "^20.0.0",
     "@angular/platform-browser": "^20.0.0",
     "@angular/platform-server": "^20.0.0",
     "@angular/router": "^20.0.0",
@@ -34,6 +34,7 @@
     "express": "^5.1.0",
     "file-saver": "^2.0.5",
     "rxjs": "~7.8.0",
+    "sweetalert2": "11.26.25",
     "tslib": "^2.3.0",
     "xlsx": "^0.18.5",
     "zone.js": "~0.15.0"

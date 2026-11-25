@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { NotifyService } from '../../services/notify.service';
+import { Component, OnInit, inject } from '@angular/core';
 import { RestResponse } from '../../models/rest.response';
 import { UserModel } from '../../models/user.model';
 import { EcoleModel } from '../../models/ecole.model';
@@ -17,6 +18,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     styleUrl: './arch-prof.component.css'
 })
 export class ArchProfComponent implements OnInit{
+  private notify = inject(NotifyService);
   userResponse?: RestResponse<UserModel[]>;
   ecoleResponse?:RestResponse<EcoleModel[]>;
   keyword:string = '';
@@ -32,11 +34,10 @@ export class ArchProfComponent implements OnInit{
   dearchiveUser(id: number) {
     this.userService.modifUser(id).subscribe(
       response=>{
-            console.log(response.message)
             this.reloadPage(); 
           },        
       error => {
-            console.error('Error sending data', error);
+            this.notify.error(error);
           })
   }
 

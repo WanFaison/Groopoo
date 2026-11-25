@@ -49,15 +49,16 @@ class ListeController extends AbstractController
         $this->ecoleRepository = $ecoleRepository;
     }
 
-    #[Route('/api/liste-transfer', name: 'api_liste_transfer', methods: ['GET'])]
+    #[Route('/api/liste-transfer', name: 'api_liste_transfer', methods: ['PATCH'])]
     public function transferListe(Request $request): JsonResponse
     {
         $ecoleId = $request->query->getInt('ecole', 0);
         $listeId = $request->query->getInt('liste', 0);
         $liste = $this->listeRepository->find($listeId);
-        $ecole = $this->listeRepository->find($ecoleId);
+        $ecole = $this->ecoleRepository->find($ecoleId);
 
         if ($liste && $ecole){
+            $liste->setEcole($ecole);
             $ecole->addListe($liste);
             $this->ecoleRepository->addOrUpdate($ecole);
             $this->listeRepository->addOrUpdate($liste);
@@ -65,15 +66,17 @@ class ListeController extends AbstractController
             return DtoRestResponse::requestResponse('liste transferer', 0, JsonResponse::HTTP_OK);
         } 
         
-        return DtoRestResponse::requestResponse('liste non-transferer', 0, JsonResponse::HTTP_OK);
+        return DtoRestResponse::requestResponse('Liste ou école introuvable', 1, JsonResponse::HTTP_NOT_FOUND);
     }
     
-    #[Route('/api/liste-delete', name: 'api_liste_delete', methods: ['GET'])]
+    #[Route('/api/liste-delete', name: 'api_liste_delete', methods: ['DELETE'])]
     public function deleteListe(Request $request): JsonResponse
     {
         $listeId = $request->query->getInt('liste', 0);
         $liste = $this->listeRepository->find($listeId);
-
+        if (!$liste) {
+            throw $this->createNotFoundException('Liste introuvable');
+        }
         foreach($liste->getGroupes() as $grp){
             foreach($grp->getEtudiant() as $etd){
                 foreach($etd->getAbsences() as $abs){
@@ -166,7 +169,7 @@ class ListeController extends AbstractController
         return DtoRestResponse::linearResponse($dto, 1, JsonResponse::HTTP_OK);
     }
 
-    #[Route('/api/liste-modif', name: 'api_liste_modif', methods: ['GET'])]
+    #[Route('/api/liste-modif', name: 'api_liste_modif', methods: ['PATCH'])]
     public function archiveList(Request $request): JsonResponse
     {
         $listeId = $request->query->getInt('liste', 0);
@@ -206,6 +209,7 @@ class ListeController extends AbstractController
                 ->setCellValue('E'.$row, 'Classe')
                 ->setCellValue('F'.$row, 'Niveau')
                 ->setCellValue('G'.$row, 'Filiere')
+                ->setCellValue('H'.$row, 'Nationalité (facultative)')
 
                 ->setCellValue('A2', 'ISM2223/DK-30820')
                 ->setCellValue('B2', 'LY')
@@ -214,6 +218,7 @@ class ListeController extends AbstractController
                 ->setCellValue('E2', 'L2-CDSD')
                 ->setCellValue('F2', 'LICENCE 2')
                 ->setCellValue('G2', 'CDSD')
+                ->setCellValue('H2', 'Sénégalaise')
 
                 ->setCellValue('A3', 'ISM2223/DK-30805')
                 ->setCellValue('B3', 'DOE')
@@ -221,8 +226,10 @@ class ListeController extends AbstractController
                 ->setCellValue('D3', 'Féminin')
                 ->setCellValue('E3', 'L1-MAIE')
                 ->setCellValue('F3', 'LICENCE 1')
-                ->setCellValue('G3', 'MAIE');
+                ->setCellValue('G3', 'MAIE')
+                ->setCellValue('H3', '');
 
+        $sheet->getColumnDimension('H')->setWidth(30);
         $writer = new Xlsx($spreadsheet);
         $temp_file = tempnam(sys_get_temp_dir(), 'Band-It template.xlsx');
         $writer->save($temp_file);
@@ -236,34 +243,74 @@ class ListeController extends AbstractController
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
                 
-        $sheet->setCellValue('A1', 'Group n')
-                ->setCellValue('B1', '*entrez la note du groupe ici')
-                ->getStyle('B1')->getFont()->setItalic(true);
+        // Ligne du groupe : nom | note | coach (NOM Prénom) | salle facultative.
+        $sheet->setCellValue('A1', 'L3 - Groupe 1')
+                ->setCellValue('B1', 17)
+                ->setCellValue('C1', 'DIOP Awa')
+                ->setCellValue('D1', 'Salle 1');
+        $sheet->getStyle('A1:D1')->getFont()->setBold(true);
         $sheet->setCellValue('A2', 'Matricule')
                 ->setCellValue('B2', 'Nom')
-                ->setCellValue('C2', 'Prenom')
+                ->setCellValue('C2', 'Prénom')
                 ->setCellValue('D2', 'Sexe')
                 ->setCellValue('E2', 'Classe')
                 ->setCellValue('F2', 'Niveau')
-                ->setCellValue('G2', 'Filiere');
+                ->setCellValue('G2', 'Filière')
+                ->setCellValue('H2', 'Nationalité (facultative)')
+                ->setCellValue('I2', 'Absences (facultatif)');
+        $sheet->setCellValue('A3', 'ISM2223/DK-00001')
+                ->setCellValue('B3', 'Doe')
+                ->setCellValue('C3', 'John')
+                ->setCellValue('D3', 'Masculin')
+                ->setCellValue('E3', 'L3-GLRS')
+                ->setCellValue('F3', 'LICENCE 3')
+                ->setCellValue('G3', 'GLRS')
+                ->setCellValue('H3', 'Sénégalaise')
+                ->setCellValue('I3', 1);
+        $sheet->setCellValue('A4', 'ISM2223/DK-00002')
+                ->setCellValue('B4', 'Grace')
+                ->setCellValue('C4', 'Mary')
+                ->setCellValue('D4', 'Féminin')
+                ->setCellValue('E4', 'L2-TTL')
+                ->setCellValue('F4', 'LICENCE 2')
+                ->setCellValue('G4', 'TTL')
+                ->setCellValue('H4', '');
 
-        $sheet->setCellValue('A4', 'Group 1')
-                ->setCellValue('B4', '17');
-        $sheet->setCellValue('A5', 'ISM2223/DK-00001')
-                ->setCellValue('B5', 'John')
-                ->setCellValue('C5', 'Doe')
-                ->setCellValue('D5', 'Masculin')
-                ->setCellValue('E5', 'L3-GLRS ')
-                ->setCellValue('F5', 'LICENCE 3')
-                ->setCellValue('G5', 'GLRS')
-                
-                ->setCellValue('A6', 'ISM2223/DK-00002')
-                ->setCellValue('B6', 'Mary')
-                ->setCellValue('C6', 'Grace')
-                ->setCellValue('D6', 'Féminin')
-                ->setCellValue('E6', 'L2-TTL ')
-                ->setCellValue('F6', 'LICENCE 2')
-                ->setCellValue('G6', 'TTL');
+        $sheet->getColumnDimension('H')->setWidth(30);
+        foreach (['A' => 18, 'C' => 22, 'I' => 22] as $column => $width) {
+            $sheet->getColumnDimension($column)->setWidth($width);
+        }
+        $sheet->setTitle('Groupes');
+
+        // Seule la première feuille est importée : les instructions ne sont jamais lues comme des données.
+        $help = $spreadsheet->createSheet()->setTitle('Instructions');
+        $lines = [
+            'Importer des groupes existants',
+            '',
+            'Pour chaque groupe, une ligne de titre puis la ligne d’en-têtes et les étudiants :',
+            'Colonne A : nom du groupe (ex. « Groupe 12 » ou « L2 - Groupe 31 »).',
+            'Colonne B : note du groupe sur 20 (0 si pas encore notée).',
+            'Colonne C : coach du groupe, « NOM Prénom » tel qu’enregistré dans Groopoo (facultatif).',
+            'Colonne D : salle du coach (facultative). Vide : une salle libre de l’école est attribuée automatiquement.',
+            '',
+            'Le coach doit avoir un compte Coach rattaché à l’organisation choisie lors de l’import.',
+            'Majuscules, accents, tirets et ordre des mots ne comptent pas (« Christ Ferly Ndinga » = « NDINGA Christ-Ferly »).',
+            'Un coach n’a qu’une salle par liste, et une salle n’a qu’un coach.',
+            'Si un coach ou une salle n’est pas reconnu, rien n’est importé et la liste des problèmes s’affiche.',
+            'Les jurys sont créés automatiquement à partir des coachs, comme dans « Coachs & Jurys ».',
+            '',
+            'Colonne « Absences (facultatif) » : nombre d’émargements manqués par l’étudiant (2 émargements par journée : matin et après-midi).',
+            'À chaque journée créée ensuite (Journées > Nouvelle journée), l’étudiant est coché absent à l’émargement 1, puis à l’émargement 2, jusqu’à épuiser ce nombre.',
+            'Aucune note n’est calculée à l’import : les notes s’attribuent ensuite dans Notes, en tenant compte de ces absences.',
+            '',
+            'Remplacez les exemples (DIOP Awa, Salle 1, étudiants) par vos données avant l’import.',
+        ];
+        foreach ($lines as $index => $line) {
+            $help->setCellValue('A'.($index + 1), $line);
+        }
+        $help->getStyle('A1')->getFont()->setBold(true)->setSize(13);
+        $help->getColumnDimension('A')->setWidth(110);
+        $spreadsheet->setActiveSheetIndex(0);
 
         $writer = new Xlsx($spreadsheet);
         $temp_file = tempnam(sys_get_temp_dir(), 'Band-It import template.xlsx');
@@ -280,7 +327,8 @@ class ListeController extends AbstractController
         $liste = $this->listeRepository->find($listeId);
         if($motif == 'classes'){$excelFile = $this->exportService->makeSheetPerClasse($liste);}
         else if($motif == 'alloc'){$excelFile = $this->exportService->makeSheetGrpsPerClasse($liste);}
-        else{$excelFile = $this->exportService->makeSheet($liste, $motif);}
+        // coach : seulement ses groupes (menu « ⋯ » d'un coach, étape Groupes). Le coach est contrôlé par ApiScopeSubscriber.
+        else{$excelFile = $this->exportService->makeSheet($liste, $motif, $request->query->getInt('coach', 0) ?: null);}
 
         return new BinaryFileResponse($excelFile);
     }

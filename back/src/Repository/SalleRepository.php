@@ -40,6 +40,24 @@ class SalleRepository extends ServiceEntityRepository
         ->getOneOrNullResult();
     }
 
+    /**
+     * Salles actives d'une école, rattachées directement ou par leur étage
+     * (même règle que l'affectation des coachs).
+     *
+     * @return list<Salle>
+     */
+    public function findAllForEcole(Ecole $ecole): array
+    {
+        return $this->createQueryBuilder('s')
+            ->leftJoin('s.etage', 'et')
+            ->andWhere('et.ecole = :ecole OR (et.ecole IS NULL AND s.ecole = :ecole)')
+            ->andWhere('s.isArchived = false')
+            ->setParameter('ecole', $ecole)
+            ->orderBy('s.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
     public function findAllByEcoleUnarchived(?Ecole $ecole): array
     {
         $queryBuilder = $this->createQueryBuilder('n');

@@ -3,7 +3,7 @@ import { NiveauModel } from "../../models/niveau.model";
 import { NiveauService } from "../niveau.service";
 import { Observable } from "rxjs";
 import { RestResponse } from "../../models/rest.response";
-import { environment } from "../../../../environments/environment.development";
+import { environment } from "../../../../environments/environment";
 import { HttpClient } from "@angular/common/http";
 
 @Injectable({

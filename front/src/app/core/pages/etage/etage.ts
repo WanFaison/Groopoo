@@ -1,5 +1,7 @@
+import { NotifyService } from '../../services/notify.service';
+import { ExcelImportComponent } from '../../components/excel-import/excel-import.component';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { EcoleModel } from '../../models/ecole.model';
 import { EtageModel } from '../../models/etage.model';
@@ -13,11 +15,12 @@ import { PaginatorService } from '../../services/pagination.service';
 
 @Component({
   selector: 'app-etage',
-  imports: [FormsModule, ReactiveFormsModule, CommonModule],
+  imports: [ExcelImportComponent, FormsModule, ReactiveFormsModule, CommonModule],
   templateUrl: './etage.html',
   styleUrl: './etage.css'
 })
 export class Etage implements OnInit{
+  private notify = inject(NotifyService);
   ecoleResponse?: RestResponse<EcoleModel[]>;
   etageResponse?: RestResponse<EtageModel[]>;
   keyword:string = '';
@@ -48,10 +51,8 @@ export class Etage implements OnInit{
   }
 
   modifEnt(id:any, kw:string = ''){
-    console.log(id, kw)
     this.etageService.modifEtage(id, kw).subscribe(
         response=>{
-              console.log(response.message)
               if(response.data != 0){
                 this.error = true;
                 this.setMsg('Cette étage existe deja dans cette organisation')
@@ -60,7 +61,7 @@ export class Etage implements OnInit{
               } 
             },        
         error => {
-              console.error('Error sending data', error);
+              this.notify.error(error);
             })
   }
 
@@ -68,7 +69,6 @@ export class Etage implements OnInit{
     if(this.libelle != ''){
       this.etageService.addEtage({libelle: this.libelle, ecole: this.ecole})
         .subscribe((response:RequestResponse) =>{
-          console.log('Response from back-end:', response);
           if(response.data != 0){
             this.error = true;
             this.setMsg('Cette étage existe deja dans cette organisation')
@@ -76,11 +76,11 @@ export class Etage implements OnInit{
             this.ajout = true;
           }
         }, error => {
-          console.error('Error:', error);
+          this.notify.error(error);
         });
       this.libelle ='';
     }else{
-      console.log('input is EMPTY!!!');
+      this.notify.warning('Saisissez un libellé avant d’ajouter.');
     }
   }
 

@@ -49,15 +49,35 @@ class AbsenceController extends AbstractController
         if (!$request->getContent()) {
             return new JsonResponse(['error' => 'No content'], 400);
         }
-        $data = json_decode($request->getContent(), true);
+        $data = $request->toArray();
         $jourId = $data['jour'] ?? 0;
         $absences = $data['absences'] ?? [];
 
         if (!is_array($absences)) {
             return new JsonResponse(['error' => 'Invalid absences data format'], JsonResponse::HTTP_BAD_REQUEST);
         }
-        $this->manageAbsences($jourId, $absences);
         $jour = $this->jourRepository->find($jourId);
+        if (!$jour) {
+            throw $this->createNotFoundException('Journée introuvable');
+        }
+        if ($jour->getListe()->isComplete() || $jour->getListe()->isArchived()) {
+            throw $this->createAccessDeniedException('Cette liste est verrouillée ou archivée');
+        }
+        $seen = [];
+        foreach ($absences as $absence) {
+            if (!is_array($absence) || !isset($absence['id'], $absence['emargement1'], $absence['emargement2']) || !is_bool($absence['emargement1']) || !is_bool($absence['emargement2'])) {
+                throw new \InvalidArgumentException('Émargement invalide');
+            }
+            if (isset($seen[$absence['id']])) {
+                throw new \InvalidArgumentException('Un étudiant ne peut apparaître qu’une fois dans cet enregistrement');
+            }
+            $seen[$absence['id']] = true;
+            $etudiant = $this->etudiantRepository->find($absence['id']);
+            if (!$etudiant || $etudiant->getGroupe()?->getListe() !== $jour->getListe()) {
+                throw new \InvalidArgumentException('Étudiant absent de cette liste');
+            }
+        }
+        $this->manageAbsences($jourId, $absences);
         if($jour->getListe()->getNotes()){$rr = $this->noteService->manageNotes($jour->getListe()->getNotes());}
 
         try {

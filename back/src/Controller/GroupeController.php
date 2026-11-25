@@ -56,8 +56,8 @@ class GroupeController extends AbstractController
         $liste = $request->query->getInt('liste', 0);
         $coachId = $request->query->getInt('coach', 0);
 
-        $coach = $this->userRepository->find($coachId);
-        if(in_array(Role::ADMIN, $coach->getRoles()) || in_array(Role::ECOLE_ADMIN, $coach->getRoles())){
+        $coach = $this->getUser();
+        if(in_array(Role::ADMIN->value, $coach->getRoles(), true) || in_array(Role::ECOLE_ADMIN->value, $coach->getRoles(), true)){
             $groupes = $this->groupeRepository->findAllByListe($this->listeRepository->find($liste));
         }else{
             $groupes = $this->groupeRepository->findAllByCoachListe($coach, $this->listeRepository->find($liste));
@@ -86,8 +86,12 @@ class GroupeController extends AbstractController
         $coachId = $request->query->getInt('coach', 0);
 
         $jour = $this->jourRepository->find($jourId);
-        $coach = $this->userRepository->find($coachId);
-        if(in_array(Role::ADMIN, $coach->getRoles()) || in_array(Role::ECOLE_ADMIN, $coach->getRoles())){
+        $coach = $this->getUser();
+        $responsable = in_array(Role::ADMIN->value, $coach->getRoles(), true) || in_array(Role::ECOLE_ADMIN->value, $coach->getRoles(), true);
+        if ($responsable && $coachId && ($choisi = $this->userRepository->find($coachId)) && $choisi->getId() !== $coach->getId()) {
+            // Émargement d'un coach précis (menu « ⋯ » d'un coach, étape Groupes).
+            $groupes = $this->groupeRepository->findAllByCoachListePaginated($page, $limit, $choisi, $jour->getListe(), $this->groupeRepository->find($groupeId));
+        } elseif ($responsable) {
             $groupes = $this->groupeRepository->findAllByListeGroupeSallePaginated($page, $limit, $jour->getListe(), $this->groupeRepository->find($groupeId));
         }else{
             $groupes = $this->groupeRepository->findAllByCoachListePaginated($page, $limit, $coach, $jour->getListe(), $this->groupeRepository->find($groupeId));
@@ -101,13 +105,32 @@ class GroupeController extends AbstractController
     }
 
 
+    /**
+     * Étape Groupes rangée par coach : tous les groupes d'une liste, sans leurs membres (léger, deux requêtes).
+     * keyword : recherche dans le groupe, le coach, la salle, la thématique et les membres.
+     */
+    #[Route('/api/groupes-par-coach', name: 'api_groupes_par_coach', methods: ['GET'])]
+    public function groupesParCoach(Request $request): JsonResponse
+    {
+        $liste = $this->listeRepository->find($request->query->getInt('liste', 0)) ?? throw $this->createNotFoundException('Liste introuvable');
+        $results = $this->groupeService->groupesLegers($liste, $request->query->getString('keyword', ''));
+        return RestResponse::linearResponse($results, count($results), JsonResponse::HTTP_OK);
+    }
+
     #[Route('/api/liste-groupe', name: 'api_groupe_liste', methods: ['GET'])]
     public function listeGroupe(Request $request): JsonResponse
     {
-        $page = $request->query->getInt('page', 0);
-        $limit = $request->query->getInt('limit', 10);
+        $page = max(0, $request->query->getInt('page', 0));
+        $limit = min(200, max(1, $request->query->getInt('limit', 10)));
         $liste = $request->query->getInt('liste', 0);
-        $groupes = $this->groupeRepository->findAllByListeGroupeSallePaginated($page, $limit, $this->listeRepository->find($liste));
+        $keyword = $request->query->getString('keyword', '');
+        $salle = $request->query->getInt('salle', 0);
+        $coach = $request->query->getInt('coach', 0);
+        $groupe = $request->query->getInt('groupe', 0);
+        $listeEntity = $this->listeRepository->find($liste);
+        $groupes = ($keyword !== '' || $salle || $coach || $groupe) && $listeEntity
+            ? $this->groupeRepository->findForListePaginated($page, $limit, $listeEntity, $keyword, $salle, $coach, $groupe)
+            : $this->groupeRepository->findAllByListeGroupeSallePaginated($page, $limit, $listeEntity);
 
         $results = $this->groupeService->grpListeDto($groupes);
         $totalItems = $groupes->count();
@@ -116,7 +139,39 @@ class GroupeController extends AbstractController
         return RestResponse::paginateResponse($results, $page, $totalItems, $totalPages, JsonResponse::HTTP_OK);
     }
 
-    #[Route('/api/remove-empty-groups', name: 'app_remove_empty_groups', methods: ['GET'])]
+    /**
+     * Tous les groupes d'une liste (id, nom, coach) : destinations possibles d'un transfert d'étudiant.
+     * Contrairement à « all-groupe », un coach y voit aussi les groupes des autres coachs (même école, contrôlée par ApiScopeSubscriber).
+     */
+    #[Route('/api/groupes-transfert', name: 'api_groupes_transfert', methods: ['GET'])]
+    public function groupesTransfert(Request $request): JsonResponse
+    {
+        $liste = $this->listeRepository->find($request->query->getInt('liste', 0)) ?? throw $this->createNotFoundException('Liste introuvable');
+        $results = array_map(static fn ($g) => [
+            'id' => $g->getId(),
+            'libelle' => $g->getLibelle(),
+            'coach' => $g->getCoach() ? trim($g->getCoach()->getNom().' '.$g->getCoach()->getPrenom()) : null,
+        ], $this->groupeRepository->findAllByListe($liste));
+        usort($results, static fn ($a, $b) => strnatcasecmp((string) $a['libelle'], (string) $b['libelle']));
+        return RestResponse::linearResponse($results, count($results), JsonResponse::HTTP_OK);
+    }
+
+    /** Coachs et salles des groupes d'une liste, pour les filtres (page Notes). */
+    #[Route('/api/liste-groupe-filtres', name: 'api_groupe_liste_filtres', methods: ['GET'])]
+    public function listeGroupeFiltres(Request $request): JsonResponse
+    {
+        $liste = $this->listeRepository->find($request->query->getInt('liste', 0));
+        $coachs = []; $salles = [];
+        foreach ($liste ? $this->groupeRepository->findAllByListe($liste) : [] as $groupe) {
+            if ($c = $groupe->getCoach()) $coachs[$c->getId()] = ['id' => $c->getId(), 'libelle' => trim($c->getNom().' '.$c->getPrenom())];
+            if ($s = $groupe->getSalle()) $salles[$s->getId()] = ['id' => $s->getId(), 'libelle' => $s->getLibelle()];
+        }
+        $sort = static fn (array $a, array $b) => strnatcasecmp((string) $a['libelle'], (string) $b['libelle']);
+        usort($coachs, $sort); usort($salles, $sort);
+        return new JsonResponse(['results' => ['coachs' => array_values($coachs), 'salles' => array_values($salles)], 'status' => JsonResponse::HTTP_OK]);
+    }
+
+    #[Route('/api/remove-empty-groups', name: 'app_remove_empty_groups', methods: ['DELETE'])]
     public function removeEmptyGroups(): JsonResponse
     {
         $groups = $this->groupeRepository->findGroupesWithoutEtudiants();
@@ -135,7 +190,7 @@ class GroupeController extends AbstractController
         if (!$request->getContent()) {
             return new JsonResponse(['error' => 'No content'], 400);
         }
-        $data = json_decode($request->getContent(), true);
+        $data = $request->toArray();
         $notes = $data['notes'] ?? [];
 
         if (!is_array($notes)) {
@@ -153,11 +208,14 @@ class GroupeController extends AbstractController
     }
 
 
-    #[Route('/api/recreate-groupe', name: 'api_recreate_groupe', methods: ['GET'])]
+    #[Route('/api/recreate-groupe', name: 'api_recreate_groupe', methods: ['POST'])]
     public function reCreateGroups(Request $request): JsonResponse
     {
         $listeId = $request->query->getInt('liste', 0);
         $liste = $this->listeRepository->find($listeId);
+        if (!$liste || $liste->getGroupes()->isEmpty()) {
+            throw new \InvalidArgumentException('Aucun groupe à redistribuer');
+        }
         $egGrp = $liste->getGroupes();
         $etudiants = [];
         foreach($egGrp as $g){
@@ -179,7 +237,7 @@ class GroupeController extends AbstractController
             return new JsonResponse(['error' => 'No content'], 400);
         }
 
-        $data = json_decode($request->getContent(), true);
+        $data = $request->toArray();
 
         if (json_last_error() !== JSON_ERROR_NONE) {
             return new JsonResponse(['error' => 'Invalid JSON'], 400);
@@ -193,17 +251,11 @@ class GroupeController extends AbstractController
         $etudiants = $data['etudiants'] ?? [];
         $criteres = $data['criteres'] ?? [];
         $state = $data['state'] ?? 0;
-        $status = $data['status'] ?? 500;
-
-        if($status != 500){
-            $newListe = $this->groupeService->manageData($ecole, $annee, $taille, $nom, $etudiants, $criteres, $state);
+        if (!is_array($criteres) || !in_array($state, [0, 1, '0', '1'], true) || !is_string($nom) || trim($nom) === '') {
+            throw new \InvalidArgumentException('Paramètres de répartition invalides');
         }
-
-        try {
-            return RestResponse::requestResponse('Data received and list created', $newListe->getId(), JsonResponse::HTTP_OK);
-        } catch (\Exception $e) {
-            return new JsonResponse(['error' => $e->getMessage()], 500);
-        }
+        $newListe = $this->groupeService->manageData($ecole, $annee, $taille, $nom, $etudiants, $criteres, $state, $data['nombreGroupes'] ?? null);
+        return RestResponse::requestResponse('Liste créée', $newListe->getId(), JsonResponse::HTTP_CREATED);
         
     }
 
@@ -215,7 +267,7 @@ class GroupeController extends AbstractController
             return new JsonResponse(['error' => 'No content'], 400);
         }
 
-        $data = json_decode($request->getContent(), true);
+        $data = $request->toArray();
 
         if (json_last_error() !== JSON_ERROR_NONE) {
             return new JsonResponse(['error' => 'Invalid JSON'], 400);
@@ -227,20 +279,18 @@ class GroupeController extends AbstractController
         $etudiantGroups = $data['etudiantGroups'] ?? [];
 
         $nEcole = $this->ecoleRepository->find($ecole);
+        if (!$nEcole || !is_array($etudiantGroups) || !$etudiantGroups || !is_string($fileName) || trim($fileName) === '') {
+            throw new \InvalidArgumentException('Import invalide');
+        }
         $newListe = $this->groupeService->setListe($nEcole, $annee, $fileName, []);
         $newListe->setImported(true);
         $this->listeRepository->addOrUpdate($newListe);
         
-        try {
-            $this->groupeService->manageImports($etudiantGroups, $newListe, $nEcole);
-            return RestResponse::requestResponse('Data received and list created', $newListe->getId(), JsonResponse::HTTP_OK);
-        } catch (\Exception $e) {
-            //$this->cleanWhenError($newListe);
-            return new JsonResponse(['error' => $e->getMessage()], 500);
-        }
+        $this->groupeService->manageImports($etudiantGroups, $newListe, $nEcole);
+        return RestResponse::requestResponse('Liste importée', $newListe->getId(), JsonResponse::HTTP_CREATED);
     }
 
-    #[Route('/api/change-groupe-coach', name: 'api_change_groupe_coach', methods: ['GET'])]
+    #[Route('/api/change-groupe-coach', name: 'api_change_groupe_coach', methods: ['PATCH'])]
     public function changeCoachGroups(Request $request): JsonResponse 
     {
         $coachId = $request->query->getInt('coach', 0);
@@ -248,13 +298,27 @@ class GroupeController extends AbstractController
         $coach = $this->userRepository->find($coachId);
         $group = $this->groupeRepository->find($groupId);
 
-        $group->getCoach()->removeGroupe($group);
-        $coach->addGroupe($group);
+        if (!$coach || !$group) {
+            throw $this->createNotFoundException('Coach ou groupe introuvable');
+        }
+        $room = $this->coachService->changeGroupCoach($group, $coach, $request->query->has('salle') ? $request->query->getInt('salle') : null);
         $this->entityManager->persist($group);
         $this->entityManager->persist($coach);
         $this->entityManager->flush();
 
-        return RestResponse::requestResponse('Coach has been updated', $group->getId(), JsonResponse::HTTP_OK);
+        return new JsonResponse([
+            'message' => 'Coach et salle mis à jour.',
+            'data' => $group->getId(),
+            'status' => JsonResponse::HTTP_OK,
+            'group' => [
+                'id' => $group->getId(),
+                'coach' => trim($coach->getNom().' '.$coach->getPrenom()),
+                'salle' => $room->getLibelle(),
+            ],
+            'roomGroups' => array_map(static fn ($assigned) => [
+                'id' => $assigned->getId(), 'salle' => $assigned->getSalle()?->getLibelle(),
+            ], $this->groupeRepository->findAllByCoachListe($coach, $group->getListe())),
+        ]);
     }
 
     #[Route('/api/top-100', name: 'api_top_100', methods: ['GET'])]
@@ -295,6 +359,31 @@ class GroupeController extends AbstractController
         }
 
         return RestResponse::linearResponse($results, count($results), JsonResponse::HTTP_OK);
+    }
+
+    /**
+     * Classement selon une rubrique : global (top N), coach, theme, jury (top N de chacun) ou final (finalistes retenus).
+     */
+    #[Route('/api/classement', name: 'api_classement', methods: ['GET'])]
+    public function classement(Request $request, \App\Service\FinalisteService $finalistes): JsonResponse
+    {
+        $liste = $this->listeRepository->find($request->query->getInt('liste', 0)) ?? throw $this->createNotFoundException('Liste introuvable');
+        $items = $finalistes->classement($liste, $request->query->getString('rubrique', 'global'), $request->query->getInt('n', 10));
+        $results = array_map([\App\Service\FinalisteService::class, 'row'], $items);
+        return RestResponse::linearResponse($results, count($results), JsonResponse::HTTP_OK);
+    }
+
+    /** Choix manuel des finalistes : la sélection envoyée remplace l'ancienne. */
+    #[Route('/api/finalistes', name: 'api_finalistes', methods: ['PUT'])]
+    public function definirFinalistes(Request $request, \App\Service\FinalisteService $finalistes): JsonResponse
+    {
+        $data = $request->toArray();
+        $liste = $this->listeRepository->find(filter_var($data['liste'] ?? null, FILTER_VALIDATE_INT) ?: 0) ?? throw $this->createNotFoundException('Liste introuvable');
+        if (!is_array($data['groupes'] ?? null)) {
+            throw new \InvalidArgumentException('Sélection de groupes invalide.');
+        }
+        $count = $finalistes->definirFinalistes($liste, array_values($data['groupes']));
+        return RestResponse::requestResponse($count.' finaliste(s) enregistré(s)', $count, JsonResponse::HTTP_OK);
     }
 
     #[Route('/api/finaliste-export', name: 'api_finaliste_export', methods: ['GET'])]

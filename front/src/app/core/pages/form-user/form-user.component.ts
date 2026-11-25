@@ -3,7 +3,6 @@ import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { FootComponent } from '../../components/foot/foot.component';
-import { NavComponent } from '../../components/nav/nav.component';
 import { HttpClient } from '@angular/common/http';
 import { RestResponse } from '../../models/rest.response';
 import { ApiService } from '../../services/api.service';
@@ -14,7 +13,7 @@ import { AuthServiceImpl } from '../../services/impl/auth.service.impl';
 
 @Component({
     selector: 'app-form-user',
-    imports: [FootComponent, NavComponent, CommonModule, FormsModule, ReactiveFormsModule],
+    imports: [FootComponent, CommonModule, FormsModule, ReactiveFormsModule, RouterLink],
     templateUrl: './form-user.component.html',
     styleUrl: './form-user.component.css'
 })
@@ -22,8 +21,11 @@ export class FormUserComponent implements OnInit{
   profileForm:FormGroup;
   ecoleResponse?:RestResponse<EcoleModel[]>;
   addReturnResponse:any;
+  createdCredentials?: { username: string; initialPassword: string };
+  saving = false;
   profiles:number = 0;
   error:boolean = false;
+  errorMessage = '';
   op2:boolean = false;
   user?:LogUser
   constructor(private router:Router, private http:HttpClient, private authService:AuthServiceImpl, private formBuilder: FormBuilder, private apiService:ApiService, private ecoleService:EcoleServiceImpl) 
@@ -32,8 +34,8 @@ export class FormUserComponent implements OnInit{
       nom: ['', [Validators.required]],
       prenom: ['', [Validators.required]],
       email: ['', [Validators.required, Validators.email]],
-      ecole: [[], Validators.required],
-      profil: ''
+      ecole: [[]],
+      profil: ['', Validators.required]
     });
   }
   
@@ -45,14 +47,10 @@ export class FormUserComponent implements OnInit{
 
     this.ecoleService.findAll().subscribe(data=>this.ecoleResponse = data); 
     this.profileForm.valueChanges.subscribe(value => {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem('profileForm', JSON.stringify(this.profileForm.value));
-      }
       const profil = this.profileForm.get('profil')?.value;
       this.op2 = profil === "ECOLE_ADMIN" || profil === "COACH";
     });
     
-    console.log(this.profileForm.value);
   }
 
   get nomControl() {
@@ -69,26 +67,29 @@ export class FormUserComponent implements OnInit{
   }
 
   onSubmit() {
-    //console.log(this.profileForm.value);
-
-    if (typeof window !== 'undefined' && localStorage){
-      const profileForm = localStorage.getItem('profileForm');
-      this.addReturnResponse = profileForm? JSON.parse(profileForm) : []
-
-      this.apiService.sendNewUserToBack(this.addReturnResponse).subscribe(
-        response => {
-          console.log('Data successfully sent', response);
-          this.clearData();
-          this.user?.role == 'ROLE_ADMIN'? this.router.navigate(['/app/users']) : this.router.navigate(['/app/donnees']);
-        },
-        error => {
-          console.error('Error sending data', error);
-          this.error = true;
-        }
-      )
-    }else{
-      this.error = true;
+    if (this.saving || this.profileForm.invalid || (this.op2 && !this.ecoleId.length)) {
+      this.profileForm.markAllAsTouched();
+      return;
     }
+    this.saving = true;
+    this.error = false;
+    this.errorMessage = '';
+    this.apiService.sendNewUserToBack(this.profileForm.value).subscribe({
+      next: response => {
+        this.createdCredentials = response.data;
+        this.saving = false;
+        this.profileForm.reset({ nom: '', prenom: '', email: '', ecole: [], profil: '' });
+        this.clearData();
+      },
+      error: error => {
+        this.saving = false;
+        this.error = true;
+        const message = error.error?.error || error.error?.message;
+        this.errorMessage = typeof message === 'string' ? message :
+          error.status === 0 ? 'Impossible de joindre le serveur. Vérifie que le backend est démarré.' :
+          'Impossible de créer cet utilisateur. Réessaie dans quelques instants.';
+      }
+    });
   }
 
   clearData(){

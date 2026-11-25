@@ -11,6 +11,7 @@ class EtudiantResponseDto
     private string $nom;
     private string $prenom;
     private string $sexe;
+    private ?string $nationalite = null;
     private string $classe;
     private string $niveau;
     private string $filiere;
@@ -75,6 +76,16 @@ class EtudiantResponseDto
     public function getClasse(): ?string
     {
         return $this->classe;
+    }
+    public function getNationalite(): ?string
+    {
+        return $this->nationalite;
+    }
+
+    public function setNationalite(?string $nationalite): static
+    {
+        $this->nationalite = $nationalite;
+        return $this;
     }
     public function setClasse(string $classe): static
     {
@@ -144,6 +155,7 @@ class EtudiantResponseDto
         $dto->setPrenom($etudiant->getPrenom());
         $dto->setMatricule($etudiant->getMatricule());
         $dto->setSexe($etudiant->getSexe());
+        $dto->setNationalite($etudiant->getNationalite());
         $dto->setClasse($etudiant->getClasse()->getLibelle());
         $dto->setNiveau($etudiant->getClasse()->getNiveau()->getLibelle());
         $dto->setFiliere($etudiant->getClasse()->getFiliere()->getLibelle());

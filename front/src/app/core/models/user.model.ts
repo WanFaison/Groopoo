@@ -5,7 +5,18 @@ export type UserModel = {
     email: string,
     ecole:number,
     ecoleT: string,
-    roles: []
+    roles: string[]
+}
+
+export type UserDetails = {
+    id: number,
+    username: string,
+    nom: string | null,
+    prenom: string | null,
+    email: string | null,
+    telephone: string | null,
+    role: string | null,
+    ecoles: number[]
 }
 
 export type LogUser ={
@@ -13,5 +24,6 @@ export type LogUser ={
     username: string,
     role: any,
     ecole: any,
-    ecoleT: any
+    ecoleT: any,
+    permissions?: string[]
 }

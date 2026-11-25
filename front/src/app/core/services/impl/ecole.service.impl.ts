@@ -4,7 +4,7 @@ import { Observable } from "rxjs";
 import { EcoleModel } from "../../models/ecole.model";
 import { RestResponse } from "../../models/rest.response";
 import { HttpClient, HttpHeaders } from "@angular/common/http";
-import { environment } from "../../../../environments/environment.development";
+import { environment } from "../../../../environments/environment";
 
 @Injectable({
     providedIn: 'root'
@@ -22,7 +22,7 @@ export class EcoleServiceImpl implements EcoleService{
     }
 
     modifEcole(ecole: number, keyword:string=''): Observable<any> {
-        return this.http.get<any>(`${this.apiUrlModif}?ecole=${ecole}&keyword=${encodeURIComponent(keyword)}`);
+        return this.http.patch<any>(`${this.apiUrlModif}?ecole=${ecole}&keyword=${encodeURIComponent(keyword)}`, null);
     }
 
     getAddUrl(){

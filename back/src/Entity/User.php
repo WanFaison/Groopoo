@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Enums\Permission;
 use App\Enums\Role;
 use App\Enums\Etat;
 use App\Repository\UserRepository;
@@ -42,6 +43,15 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, JWTUser
      */
     #[ORM\Column(type: Types::JSON)]
     private array $roles = [];
+
+    /**
+     * Permissions personnalisées par un administrateur.
+     * null : le compte utilise les droits par défaut de son rôle.
+     *
+     * @var list<string>|null
+     */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $permissions = null;
 
     /**
      * @var string The hashed password
@@ -163,17 +173,20 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, JWTUser
     }
 
     /**
-     * @return list<Role> The user roles as Role enum
+     * @return list<string> Symfony expects role names, including after JSON hydration.
      */
     public function getRoles(): array
     {
-        return $this->roles;
+        return array_values(array_unique(array_map(
+            static fn (Role|string $role): string => $role instanceof Role ? $role->value : $role,
+            $this->roles
+        )));
     }
 
     public function addRole(Role $role): self
     {
-        if (!in_array($role, $this->roles, true)) {
-            $this->roles[] = $role;
+        if (!in_array($role->value, $this->getRoles(), true)) {
+            $this->roles[] = $role->value;
         }
 
         return $this;
@@ -185,6 +198,61 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, JWTUser
     public function setRoles(array $roles): self
     {
         $this->roles = $roles;
+
+        return $this;
+    }
+
+    public function isGlobalAdmin(): bool
+    {
+        return in_array(Role::ADMIN->value, $this->getRoles(), true);
+    }
+
+    /** @return list<string>|null codes enregistrés pour cet utilisateur (exception), null s'il suit son rôle */
+    public function getStoredPermissionCodes(): ?array
+    {
+        return $this->permissions;
+    }
+
+    /** Vrai si un administrateur a remplacé les droits par défaut du rôle. */
+    public function hasCustomPermissions(): bool
+    {
+        return $this->permissions !== null;
+    }
+
+    /**
+     * @return list<Permission> Permissions effectives du compte.
+     */
+    public function getPermissions(): array
+    {
+        if ($this->isGlobalAdmin()) {
+            return Permission::cases();
+        }
+        return $this->permissions === null
+            ? Permission::defaultsFor($this->getRoles())
+            : Permission::fromCodes($this->permissions);
+    }
+
+    /** @return list<string> */
+    public function getPermissionCodes(): array
+    {
+        return array_map(static fn (Permission $p) => $p->value, $this->getPermissions());
+    }
+
+    public function hasPermission(Permission $permission): bool
+    {
+        return in_array($permission, $this->getPermissions(), true);
+    }
+
+    /**
+     * @param list<Permission>|null $permissions null rétablit les droits du rôle.
+     */
+    public function setPermissions(?array $permissions): static
+    {
+        // Ordre du catalogue, sans doublon.
+        $this->permissions = $permissions === null ? null : array_values(array_map(
+            static fn (Permission $p) => $p->value,
+            array_filter(Permission::cases(), static fn (Permission $p) => in_array($p, $permissions, true))
+        ));
 
         return $this;
     }

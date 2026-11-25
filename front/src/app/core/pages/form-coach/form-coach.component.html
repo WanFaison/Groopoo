@@ -1,95 +1,251 @@
-<div class="mt-5 row justify-content-center align-items-center h-100">
-    <div class="flex-center my-3 flex-column">
-        <div class="d-flex flex-column align-items-center">
-          <h4 *ngIf="listeResponse" class="underline-bold">Liste des coachs: {{ listeResponse.results.libelle }}</h4>
-          <p class="w-50 fst-italic text-center flex-center">Le nombre de salles sélectionnées doit être supérieur ou égal à celui des coachs sélectionnés.</p>
-        </div>
-        <div class="flex-center">
-            <div *ngFor="let item of coachForm" class="bg-black d-flex me-2 align-items-center border-black thick-border rounded">
-                <div *ngIf="item.add" class="d-flex">
-                    <p class="text-white mb-0 me-4">{{ item.nom }}</p>
-                    <a class="btn btn-success text-white" role="button">O</a>
-                </div>
-            </div>
-        </div>
-
-        <div *ngIf="msg.length >1" class="flex-center align-items-center">
-            <p class="fw-bold text-danger">{{ msg }} </p>
-        </div>
-
-        <div class="flex-center my-3">
-            <a id="orange-btn" class="btn btn-success col-md-6 me-3" 
-            [class.disabled] = "listeResponse?.results?.isComplet || listeResponse?.results?.isArchived || !checkValidForm()"
-            (click)="assignCoaches()" role="button" style="color: white;">
-                Valider</a>
-            <button class="btn btn-secondary col-md-4 me-2"
-            *ngIf="!listeResponse?.results?.isArchived"
-            (click)="changeState(7);"
-            >Choisir les salles</button>
-            <button class="btn btn-success col-md-4"
-            *ngIf="!listeResponse?.results?.isArchived"
-            (click)="changeState(5);"
-            >Consulter les jurys</button>
-        </div>
+<main class="page-content-wide coachs">
+  <!-- Encadré + bouton principal de l'étape -->
+  <div class="top">
+    <div class="encadre" role="status">
+      <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+      <p>
+        <strong>{{ selectedRoomCount }} affectation(s) complète(s) pour {{ selectedCoachCount }} coach(s) sélectionné(s).</strong>
+        Sélectionnez les coachs, puis choisissez une salle unique pour chacun : tous les groupes d’un coach partagent sa salle.
+        Les choix sont conservés jusqu’à validation.
+      </p>
     </div>
+    @if (!readOnly) {
+      <div class="valider">
+        <span class="tip" [attr.data-tip]="raisonValider || null">
+          <button type="button" class="btn btn-primary btn-main" (click)="valider()" [disabled]="!!raisonValider"
+                  [attr.aria-describedby]="raisonValider ? 'raison-valider' : null">
+            <i class="bi bi-check2" aria-hidden="true"></i> Valider la répartition
+          </button>
+        </span>
+        @if (raisonValider && !loading) { <p class="reason" id="raison-valider">{{ raisonValider }}</p> }
+      </div>
+    }
+  </div>
 
-    <div class="flex-center my-3">
-        <input type="text" [(ngModel)]="keyword" class="form-control input-black-border col-md-3 me-2" placeholder="Recherche...">
-        <a class="btn btn-info col-md-1 me-4" (click)="filter()" role="button" style="color: white;">
-            Rechercher
-        </a>
-        <a class="btn btn-secondary col-md-1 me-2" (click)="refresh(); keyword = ''; ecole =0 " 
-        role="button" style="color: white;">
-            Réinitialiser
-        </a>
+  @if (loading) { <p role="status" class="muted">Chargement des salles et des affectations…</p> }
+  @if (!loading && !rooms.length) {
+    <div class="alert alert-info">Aucune salle dans cette organisation. Ajoutez-en dans Paramètres › Lieux.</div>
+  }
+  @if (msg.length > 1) {
+    <div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> {{ msg }}</div>
+  }
+
+  <!-- Barre -->
+  <div class="toolbar">
+    <div class="search-input-wrapper search">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" class="form-control" [(ngModel)]="keyword" (ngModelChange)="rechercher()" placeholder="Rechercher un coach…" aria-label="Rechercher un coach" />
     </div>
-    
-    <div class="d-flex flex-column justify-content-center align-items-center">
-        <table class="table col-md-9 mb-5">
-            <thead class="thead-dark">
-                <tr>
-                    <th scope="col">Noms</th>
-                    <th scope="col">Tel</th>
-                    <th scope="col">Email</th>
-                    <th scope="col">Etat</th>
-                    <th scope="col">Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr *ngFor="let item of coachResponse?.results; let i = index">
-                    <th scope="row">{{item.nom}} {{item.prenom}}</th>
-                    <td>{{item.tel}}</td>
-                    <td>{{item.email}}</td>
-                    
-                    <td class="text-center justify-content-center align-items-center">
-                        <input class="form-check-input" 
-                        [checked]="checkAdded(item.id)"
-                        (change)="onFormChange(item.id, item.nom, $event)"
-                        type="checkbox" role="switch" id="flexSwitchCheckChecked">
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+    <div class="segment" role="tablist" aria-label="Coachs affichés">
+      <button type="button" role="tab" [class.active]="vue === 'tous'" [attr.aria-selected]="vue === 'tous'" (click)="vue = 'tous'">Tous</button>
+      <button type="button" role="tab" [class.active]="vue === 'selectionnes'" [attr.aria-selected]="vue === 'selectionnes'" (click)="vue = 'selectionnes'">
+        Sélectionnés <span class="count">{{ selectedCoachCount }}</span>
+      </button>
+      <button type="button" role="tab" [class.active]="vue === 'sansSalle'" [attr.aria-selected]="vue === 'sansSalle'" (click)="vue = 'sansSalle'">
+        Sans salle <span class="count" [class.warn]="sansSalleCount > 0">{{ sansSalleCount }}</span>
+      </button>
     </div>
+    <div class="toolbar-actions">
+      @if (!listeResponse?.results?.isArchived) {
+        <button type="button" class="btn btn-secondary btn-sm" (click)="changeState(5)"><i class="bi bi-people" aria-hidden="true"></i> Consulter les jurys</button>
+      }
+      @if (!readOnly) {
+        <button type="button" class="btn btn-secondary btn-sm" (click)="actions.ouvrir('ajouter')"><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter un coach à une salle</button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="actions.ouvrir('changer')"><i class="bi bi-person-gear" aria-hidden="true"></i> Changer de coach</button>
+      }
+    </div>
+  </div>
 
-    <div class="pagination-div" style="margin-bottom: 8rem;">
-      <nav aria-label="Page navigation example">
-        <ul class="pagination">
-          <li *ngIf="coachResponse && coachResponse.currentPage !== undefined" class="page-item" [ngClass]="{'disabled': coachResponse.currentPage === 0}">
-            <a class="page-link" (click)="paginate(coachResponse.currentPage - 1)" aria-label="Previous">
-              <span aria-hidden="true">&laquo;</span>
-              <span class="sr-only">Previous</span>
-            </a>
-          </li>
-          
-          <li *ngIf="coachResponse && coachResponse.currentPage !== undefined" class="page-item" [ngClass]="{'disabled': coachResponse.currentPage +1 === coachResponse.totalPages}">
-            <a class="page-link" (click)="paginate(coachResponse.currentPage + 1)" aria-label="Next">
-              <span aria-hidden="true">&raquo;</span>
-              <span class="sr-only">Next</span>
-            </a>
-          </li>
-        </ul>
-      </nav>
-    </div>    
-</div>
+  <!-- Réglages de la répartition -->
+  @if (!readOnly) {
+    <details class="card reglages">
+      <summary>
+        <span class="reglages-titre"><i class="bi bi-sliders" aria-hidden="true"></i> Réglages de la répartition</span>
+        <span class="reglages-resume">
+          {{ availableRooms.length }}/{{ rooms.length }} salles disponibles · norme {{ minParCoach }}–{{ maxParCoach }} groupes par {{ uniteLabel }}
+          @switch (norme.etat) {
+            @case ('ok') { <span class="badge badge-success">Conforme</span> }
+            @case ('vide') { }
+            @default { <span class="badge badge-warning">À vérifier</span> }
+          }
+        </span>
+      </summary>
+      <div class="reglages-corps">
+        <!-- Salles disponibles -->
+        <section>
+          <h3 class="r-titre">Salles disponibles pour ce projet</h3>
+          <div class="r-actions">
+            <button type="button" class="btn btn-secondary btn-sm" (click)="setAllAvailable(true)">Tout cocher</button>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="setAllAvailable(false)">Tout décocher</button>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="randomRooms()" [disabled]="loading || saving || !selectedCoachCount || !availableRooms.length">
+              <i class="bi bi-shuffle" aria-hidden="true"></i> Tirer les salles au hasard
+            </button>
+          </div>
+          @for (floor of roomsByFloor; track floor.etage) {
+            <fieldset class="dispo-floor">
+              <legend>{{ floor.etage }} <button type="button" class="btn-link-action" (click)="setAllAvailable(true, floor.rooms)">tout l’étage</button></legend>
+              @for (room of floor.rooms; track room.id) {
+                <label class="dispo-room">
+                  <input class="form-check-input" type="checkbox" [checked]="availableIds.has(room.id)" (change)="setAvailable(room.id, $any($event.target).checked)" />
+                  {{ room.libelle }}
+                </label>
+              }
+            </fieldset>
+          }
+        </section>
 
+        <!-- Norme -->
+        <section>
+          <h3 class="r-titre">Norme de groupes</h3>
+          <div class="norme">
+            <label for="norme-min">Entre</label>
+            <input id="norme-min" type="number" min="1" max="50" class="form-control form-control-sm" [(ngModel)]="minParCoach" (change)="saveNorm()" aria-label="Minimum de groupes" />
+            <label for="norme-max">et</label>
+            <input id="norme-max" type="number" min="1" max="50" class="form-control form-control-sm" [(ngModel)]="maxParCoach" (change)="saveNorm()" aria-label="Maximum de groupes" />
+            <label for="norme-unite">groupes par</label>
+            <select id="norme-unite" class="form-select form-select-sm norme-unite" [(ngModel)]="normeUnite" (ngModelChange)="saveNorm()">
+              <option value="coach">coach</option>
+              <option value="salle">salle</option>
+            </select>
+          </div>
+          @switch (norme.etat) {
+            @case ('ok') {
+              <p class="norme-etat ok"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                Conforme : chaque {{ uniteLabel }} aura {{ norme.parCoachMin === norme.parCoachMax ? norme.parCoachMin : norme.parCoachMin + ' à ' + norme.parCoachMax }} groupes.</p>
+            }
+            @case ('trop') {
+              <p class="norme-etat alerte"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                Trop de {{ uniteLabel }}s : avec {{ selectedCoachCount }} {{ uniteLabel }}s, chacun{{ normeUnite === 'salle' ? 'e' : '' }} n’aurait que {{ norme.parCoachMin === norme.parCoachMax ? norme.parCoachMin : norme.parCoachMin + ' à ' + norme.parCoachMax }} groupes.
+                @if (normeUnite === 'salle') { Il faut entre <strong>{{ norme.coachsMin }} et {{ norme.coachsMax }} salles</strong>, et autant de coachs. }
+                @else { Sélectionnez entre <strong>{{ norme.coachsMin }} et {{ norme.coachsMax }} coachs</strong>. }
+                <button type="button" class="btn btn-secondary btn-sm ms-1" (click)="adjustSelection()" [disabled]="saving">Ajuster la sélection</button></p>
+            }
+            @case ('pas-assez') {
+              <p class="norme-etat alerte"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                Pas assez de {{ uniteLabel }}s : avec {{ selectedCoachCount }} {{ uniteLabel }}s, chacun{{ normeUnite === 'salle' ? 'e' : '' }} aurait {{ norme.parCoachMin === norme.parCoachMax ? norme.parCoachMin : norme.parCoachMin + ' à ' + norme.parCoachMax }} groupes.
+                @if (normeUnite === 'salle') { Il faut entre <strong>{{ norme.coachsMin }} et {{ norme.coachsMax }} salles</strong>, et autant de coachs. }
+                @else { Sélectionnez entre <strong>{{ norme.coachsMin }} et {{ norme.coachsMax }} coachs</strong>. }</p>
+            }
+            @case ('impossible') {
+              <p class="norme-etat alerte"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                Avec {{ groupCount }} groupes, aucune répartition égale ne tombe entre {{ minParCoach }} et {{ maxParCoach }} groupes par {{ uniteLabel }} : élargissez la norme.</p>
+            }
+          }
+          @if (normeUnite === 'salle' && sallesInsuffisantes && norme.etat !== 'impossible') {
+            <p class="norme-etat alerte"><i class="bi bi-door-closed" aria-hidden="true"></i>
+              Seulement {{ availableRooms.length }} salle(s) disponible(s) : il en faut au moins {{ norme.coachsMin }} pour {{ groupCount }} groupes.</p>
+          }
+        </section>
+
+        <!-- Ordre -->
+        <section>
+          <h3 class="r-titre">Répartition des groupes</h3>
+          <div class="ordre" role="radiogroup" aria-label="Ordre de répartition des groupes">
+            <label class="form-check"><input class="form-check-input" type="radio" name="ordre" value="aleatoire" [(ngModel)]="ordre" (ngModelChange)="saveOrdre()" />
+              <span class="form-check-label">Au hasard</span></label>
+            <label class="form-check"><input class="form-check-input" type="radio" name="ordre" value="ordre" [(ngModel)]="ordre" (ngModelChange)="saveOrdre()" />
+              <span class="form-check-label">Dans l’ordre des groupes</span></label>
+          </div>
+          <p class="muted small">{{ groupCount ? groupCount + ' groupes' : 'Les groupes' }} sont répartis à parts égales entre les paires coach–salle.</p>
+        </section>
+      </div>
+    </details>
+  }
+
+  <!-- Sélection -->
+  @if (!readOnly) {
+    <div class="selection">
+      <button type="button" class="btn-link-action" (click)="selectAll()" [disabled]="loading || saving || selectingAll">
+        <i class="bi bi-check2-all" aria-hidden="true"></i> {{ selectingAll ? 'Sélection…' : 'Tout sélectionner' }}
+      </button>
+      <button type="button" class="btn-link-action" (click)="deselectAll()" [disabled]="loading || saving || !selectedCoachCount">Tout désélectionner</button>
+    </div>
+  }
+
+  <!-- Tableau -->
+  <div class="card table-card">
+    <table class="table coachs-table mb-0">
+      <thead>
+        <tr>
+          <th scope="col" class="col-check"><span class="visually-hidden">Sélection</span></th>
+          <th scope="col">Coach</th>
+          <th scope="col">Salle</th>
+          <th scope="col">Groupes</th>
+          <th scope="col">Affectation</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (vue === 'tous') {
+          @for (item of coachResponse?.results; track item.id) {
+            <ng-container *ngTemplateOutlet="ligne; context: { id: item.id, nom: item.nom + ' ' + item.prenom, tel: item.tel }" />
+          }
+          @if (!coachResponse?.results?.length) {
+            <tr><td colspan="5"><div class="empty-state"><div class="empty-state-icon"><i class="bi bi-person-x" aria-hidden="true"></i></div>
+              <p class="empty-state-title">Aucun coach trouvé</p><p class="empty-state-desc">Modifiez ou effacez le texte saisi.</p></div></td></tr>
+          }
+        } @else {
+          @for (item of lignesSelection; track item.id) {
+            <ng-container *ngTemplateOutlet="ligne; context: { id: item.id, nom: item.nom, tel: '' }" />
+          }
+          @if (!lignesSelection.length) {
+            <tr><td colspan="5"><div class="empty-state"><div class="empty-state-icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></div>
+              <p class="empty-state-title">{{ vue === 'sansSalle' ? 'Aucun coach sans salle' : 'Aucun coach sélectionné' }}</p>
+              <p class="empty-state-desc">{{ vue === 'sansSalle' ? 'Chaque coach sélectionné a une salle.' : 'Cochez des coachs dans « Tous ».' }}</p></div></td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (vue === 'tous' && (coachResponse?.totalPages ?? 0) > 1) {
+    <nav class="pagination-wrapper" aria-label="Pages">
+      <ul class="pagination">
+        <li class="page-item" [class.disabled]="(coachResponse?.currentPage ?? 0) === 0">
+          <button type="button" class="page-link" (click)="paginate((coachResponse?.currentPage ?? 0) - 1)" aria-label="Page précédente"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+        </li>
+        <li class="page-item disabled"><span class="page-link">{{ (coachResponse?.currentPage ?? 0) + 1 }} / {{ coachResponse?.totalPages }}</span></li>
+        <li class="page-item" [class.disabled]="(coachResponse?.currentPage ?? 0) + 1 >= (coachResponse?.totalPages ?? 0)">
+          <button type="button" class="page-link" (click)="paginate((coachResponse?.currentPage ?? 0) + 1)" aria-label="Page suivante"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+        </li>
+      </ul>
+    </nav>
+  }
+</main>
+
+<ng-template #ligne let-id="id" let-nom="nom" let-tel="tel">
+  <tr [class.selected]="checkAdded(id)">
+    <td class="col-check">
+      <input class="form-check-input" type="checkbox" [checked]="checkAdded(id)" (change)="onFormChange(id, nom, $event)"
+             [disabled]="loading || saving || readOnly" [attr.aria-label]="'Sélectionner ' + nom" />
+    </td>
+    <td class="col-coach"><span class="nom">{{ nom }}</span>@if (tel) { <small>{{ tel }}</small> }</td>
+    <td class="col-salle">
+      <select class="form-select form-select-sm" [attr.aria-label]="'Salle de ' + nom" [ngModel]="roomFor(id)" (ngModelChange)="onRoomChange(id, $event)"
+              [disabled]="loading || saving || readOnly || !checkAdded(id)">
+        <option [ngValue]="null">{{ checkAdded(id) ? 'Choisir une salle…' : '—' }}</option>
+        @for (room of availableRooms; track room.id) {
+          <option [ngValue]="room.id" [disabled]="roomTaken(room.id, id)">{{ room.libelle }}{{ room.etage ? ' — ' + room.etage : '' }}{{ roomTaken(room.id, id) ? ' (déjà attribuée)' : '' }}</option>
+        }
+      </select>
+    </td>
+    <td class="col-groupes">{{ groupesParCoach.get(id) ?? 0 }}</td>
+    <td class="col-aff">
+      @switch (affectation(id)) {
+        @case ('complete') { <span class="badge badge-success">Complète</span> }
+        @case ('sans-salle') { <span class="badge badge-warning">Sans salle</span> }
+        @default { <span class="muted">—</span> }
+      }
+    </td>
+  </tr>
+</ng-template>
+
+<app-coach-salle-actions #actions [liste]="liste" (changed)="apresChangement()" />
+
+<app-dialog [open]="confirmationOuverte" title="Valider la répartition ?" icon="bi-diagram-3" (closed)="confirmationOuverte = false">
+  <p>Groopoo répartit les groupes entre les {{ selectedCoachCount }} coachs sélectionnés ({{ ordre === 'aleatoire' ? 'au hasard' : 'dans l’ordre des groupes' }})
+    et génère leurs jurys. Les jurys existants seront recalculés.</p>
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="confirmationOuverte = false">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="confirmerRepartition()" [disabled]="saving">Valider la répartition</button>
+  </div>
+</app-dialog>

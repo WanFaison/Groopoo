@@ -82,7 +82,8 @@ class JuryService{
             foreach($grps as $group){
                 $groups[] = [
                     'id' => $group->getId(),
-                    'libelle' => $group->getLibelle()
+                    'libelle' => $group->getLibelle(),
+                    'theme' => $group->getTheme()
                 ];
             }
 

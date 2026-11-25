@@ -1,0 +1,145 @@
+<main class="page-content-wide rotation">
+  <header class="r-head">
+    <h2 class="r-titre">Rotation sans répétition <span class="badge badge-highlight">Pass Projet</span></h2>
+    <p class="r-sous">Des sous-groupes temporaires pour chaque séance de la journée, formés avec les membres des groupes d’un coach, sans que les mêmes personnes se retrouvent ensemble.</p>
+  </header>
+
+  <!-- Réglages -->
+  <section class="card reglages">
+    <div class="champ">
+      <label class="form-label" for="r-coach">Coach</label>
+      <select id="r-coach" class="form-select" [(ngModel)]="coach" (ngModelChange)="changerCoach()" [disabled]="estCoach">
+        @if (!coachs.length) { <option [ngValue]="0">Aucun coach avec des groupes</option> }
+        @for (c of coachs; track c.id) {
+          <option [ngValue]="c.id">{{ c.nom }} {{ c.prenom }} — {{ c.salles?.[0]?.libelle ? 'Salle ' + c.salles![0].libelle : 'sans salle' }}</option>
+        }
+      </select>
+    </div>
+    <div class="champ">
+      <label class="form-label" for="r-jour">Journée</label>
+      <select id="r-jour" class="form-select" [(ngModel)]="jour" (ngModelChange)="changerJour()">
+        @if (!jours.length) { <option [ngValue]="0">Aucune journée : créez-en une à l’étape Journées</option> }
+        @for (j of jours; track j.id) { <option [ngValue]="j.id">{{ j.libelle }} ({{ dateCourte(j.date) }})</option> }
+      </select>
+    </div>
+    <div class="champ petit">
+      <label class="form-label" for="r-seances">Séances dans la journée</label>
+      <select id="r-seances" class="form-select" [(ngModel)]="nbSeances" (ngModelChange)="calculer()">
+        @for (n of [2, 3, 4, 5, 6]; track n) { <option [ngValue]="n">{{ n }}</option> }
+      </select>
+    </div>
+    <div class="champ">
+      <span class="form-label" id="lbl-taille">Taille des groupes de séance</span>
+      <div class="segment" role="radiogroup" aria-labelledby="lbl-taille">
+        @for (t of [3, 4]; track t) {
+          <button type="button" role="radio" [attr.aria-checked]="taille === t" [class.active]="taille === t" (click)="taille = $any(t); calculer()">{{ t }} membres</button>
+        }
+      </div>
+    </div>
+    <div class="champ regle">
+      <span class="form-label" id="lbl-regle">Règle</span>
+      <div class="segment" role="radiogroup" aria-labelledby="lbl-regle">
+        <button type="button" role="radio" [attr.aria-checked]="regle === 'strict'" [class.active]="regle === 'strict'" (click)="regle = 'strict'; calculer()">Jamais deux fois ensemble</button>
+        <button type="button" role="radio" [attr.aria-checked]="regle === 'moins'" [class.active]="regle === 'moins'" (click)="regle = 'moins'; calculer()">Le moins possible</button>
+      </div>
+    </div>
+    <div class="champ separes">
+      <span class="form-label" id="lbl-sep">Garder séparés <small>(facultatif)</small></span>
+      <div class="sep-row" role="group" aria-labelledby="lbl-sep">
+        <select class="form-select" [(ngModel)]="separeA" (ngModelChange)="calculer()" aria-label="Premier membre">
+          <option [ngValue]="0">Membre…</option>
+          @for (m of membres; track m.id) { <option [ngValue]="m.id">{{ m.nom }}</option> }
+        </select>
+        <span aria-hidden="true">et</span>
+        <select class="form-select" [(ngModel)]="separeB" (ngModelChange)="calculer()" aria-label="Second membre">
+          <option [ngValue]="0">Membre…</option>
+          @for (m of membres; track m.id) { <option [ngValue]="m.id" [disabled]="m.id === separeA">{{ m.nom }}</option> }
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- Encadré permanent -->
+  <div class="encadre" role="note">
+    <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+    <p>Les groupes officiels ne changent pas. La rotation produit des listes de séance pour
+      <strong>{{ coachNom || '…' }}</strong>{{ salle ? ' (' + salle + ')' : '' }}, {{ jourLabel || '…' }}, utilisées uniquement pendant cette journée.</p>
+  </div>
+
+  @if (chargementMembres) {
+    <p class="muted" role="status">Chargement des membres du coach…</p>
+  } @else if (coach && membres.length < 2) {
+    <div class="empty-state"><div class="empty-state-icon"><i class="bi bi-people" aria-hidden="true"></i></div>
+      <p class="empty-state-title">Pas assez de membres</p><p class="empty-state-desc">Ce coach doit avoir au moins deux membres dans ses groupes.</p></div>
+  } @else if (planning) {
+    <!-- Indicateurs -->
+    <div class="indicateurs" aria-live="polite">
+      @if (calcul) {
+        <span class="ind neutre"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Calcul en cours…</span>
+      } @else {
+        @if (planning.repetitions === 0) {
+          <span class="ind ok"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Aucune paire ne se répète</span>
+        } @else {
+          <span class="ind warn"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> {{ planning.repetitions }} rencontre(s) répétée(s) : le moins possible trouvé</span>
+        }
+        <span class="ind neutre">{{ planning.moyenneRencontres | number: '1.0-1' }} personnes différentes rencontrées en moyenne</span>
+        <span class="ind neutre">{{ membres.length }} membres · {{ planning.seances[0].length }} sous-groupes par séance</span>
+        @if (planning.separesReunis) {
+          <span class="ind warn"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Les deux membres à garder séparés se retrouvent ensemble : aucune solution ne l’évite</span>
+        }
+      }
+    </div>
+    @if (strictImpossible) {
+      <p class="alerte"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        Avec cette taille de groupe, la règle stricte ne peut pas tenir au-delà de {{ maxStrict }} séance(s). Groopoo réduit alors les répétitions autant que possible.</p>
+    }
+
+    <!-- Actions -->
+    <div class="actions">
+      <button type="button" class="btn btn-secondary btn-sm" (click)="calculer()" [disabled]="calcul"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Autre proposition</button>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="exporter()" [disabled]="calcul"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Exporter (Excel)</button>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="imprimer()" [disabled]="calcul"><i class="bi bi-printer" aria-hidden="true"></i> Imprimer les listes de séance</button>
+      @if (peutEnregistrer) {
+        <button type="button" class="btn btn-primary btn-main" (click)="enregistrer()" [disabled]="calcul || enregistrement || !jour">
+          <i class="bi bi-check2" aria-hidden="true"></i> Enregistrer pour ce coach et cette journée
+        </button>
+      }
+    </div>
+    @if (existante) { <p class="muted small">Une rotation est déjà enregistrée pour ce coach et cette journée : l’enregistrer à nouveau la remplace.</p> }
+
+    <!-- Une colonne par séance -->
+    <div class="seances" [class.attenue]="calcul">
+      @for (s of planning.seances; track $index; let si = $index) {
+        <section class="card seance">
+          <h3>{{ titreSeance(si) }}</h3>
+          @for (g of s; track $index; let gi = $index) {
+            <div class="sous-groupe">
+              <span class="sg-num">{{ gi + 1 }}</span>
+              <ul>@for (i of g; track i) { <li>{{ nomDe(i) }}</li> }</ul>
+            </div>
+          }
+        </section>
+      }
+    </div>
+  }
+
+  <!-- Rotations enregistrées -->
+  <section class="card enregistrees">
+    <h3>Rotations enregistrées</h3>
+    @if (!enregistrees.length) {
+      <p class="muted mb-0">Aucune rotation enregistrée pour ce projet.</p>
+    } @else {
+      <ul>
+        @for (r of enregistrees; track r.id) {
+          <li [class.courante]="r.coachId === coach && r.jourId === jour">
+            <span>{{ r.coach }}@if (r.salle) { · {{ r.salle }} } · {{ r.jour }} · {{ r.seances.length }} séances</span>
+            <span class="li-actions">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="ouvrir(r)">Ouvrir</button>
+              @if (peutEnregistrer) { <button type="button" class="btn btn-ghost btn-sm danger" (click)="supprimer(r)">Supprimer</button> }
+            </span>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</main>

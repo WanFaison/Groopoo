@@ -1,40 +1,96 @@
-<div class="container-fluid min-vh-100">
-    <app-nav></app-nav>
-
-    <div class="mt-5 row justify-content-center align-items-center h-100">
-        <div class="d-flex flex-column align-items-center my-3">
-            <h4 class="underline-bold">Modifier votre profil</h4>
-            <p class="fst-italic">Modifier les champs que vous souhaitez actualiser</p>
-        </div>
-
-        <div class="flex-center my-3">
-            <form [formGroup]="updateForm" (ngSubmit)="onSubmit()" style="width: 22rem;">
-                <div *ngIf="error" class="text-danger">{{errorMsg}}</div>
-
-                <div data-mdb-input-init class="form-outline mb-4">
-                    <label class="form-label" for="username">Nom d'utilisateur:</label>
-                    <input formControlName="username" id="username" 
-                        class="form-control" />
-                </div>
-                <div class="mb-2">
-                    <label class="form-label" for="pswd1">Mot de passe actuel:</label>
-                    <input formControlName="pswd1" id="pswd1" 
-                        class="form-control" />
-                </div>
-                <div class="mb-4">
-                    <label class="form-label" for="pswd2">Nouveau mot de passe:</label>
-                    <input formControlName="pswd2" id="pswd2" placeholder="Min. 6 caracteres" 
-                        class="form-control" type="password" minlength="6"/>
-                </div>
-                <div *ngIf="updateForm.get('pswd2')?.errors?.['minlength'] && updateForm.get('pswd2')?.touched" class="text-danger">
-                    Au moins 6 caractères requis.
-                </div>
-                
-                <button (click)="onSubmit()" data-mdb-ripple-init type="button" 
-                class="btn btn-primary btn-block mb-4">Confirmer</button>
-            </form>   
-        </div>
+<div class="page-wrapper">
+  <main class="page-content form-page">
+    <a
+      routerLink="/app/projets"
+      [queryParams]="{ view: 'listes' }"
+      class="back-link"
+      ><i class="bi bi-arrow-left" aria-hidden="true"></i> Retour aux listes</a
+    >
+    <div class="page-header">
+      <div class="page-header-info">
+        <p class="eyebrow">Mon compte</p>
+        <h1>Modifier mon profil</h1>
+        <p>Mettez à jour votre identifiant et votre mot de passe.</p>
+      </div>
+      <span class="page-icon"
+        ><i class="bi bi-person-gear" aria-hidden="true"></i
+      ></span>
     </div>
-
-    <app-foot></app-foot>
+    <form [formGroup]="updateForm" (ngSubmit)="onSubmit()" class="card">
+      <div class="card-header-clean">
+        <h2 class="card-title">Identifiants de connexion</h2>
+      </div>
+      <div class="card-body-clean form-stack">
+        <div *ngIf="error" class="alert alert-danger" role="alert">
+          {{ errorMsg || "Impossible de modifier le compte. Réessayez." }}
+        </div>
+        <div>
+          <label class="form-label" for="username">Nom d’utilisateur</label
+          ><input
+            formControlName="username"
+            id="username"
+            class="form-control"
+            autocomplete="username"
+          />
+        </div>
+        <div>
+          <label class="form-label" for="pswd1">Mot de passe actuel</label
+          ><input
+            formControlName="pswd1"
+            id="pswd1"
+            type="password"
+            autocomplete="current-password"
+            class="form-control"
+          />
+          <p class="form-text">
+            Confirmez votre identité pour modifier votre compte.
+          </p>
+        </div>
+        <div>
+          <label class="form-label" for="pswd2">Nouveau mot de passe</label
+          ><input
+            formControlName="pswd2"
+            id="pswd2"
+            class="form-control"
+            type="password"
+            minlength="6"
+            autocomplete="new-password"
+            placeholder="Au moins 6 caractères"
+          />
+          <p
+            *ngIf="
+              updateForm.get('pswd2')?.errors?.['minlength'] &&
+              updateForm.get('pswd2')?.touched
+            "
+            class="field-error"
+          >
+            Au moins 6 caractères sont requis.
+          </p>
+        </div>
+        <div class="inline-notice">
+          <i class="bi bi-shield-check" aria-hidden="true"></i>
+          <p>
+            Après la modification, reconnectez-vous avec vos nouveaux
+            identifiants.
+          </p>
+        </div>
+      </div>
+      <div class="form-actions">
+        <a
+          routerLink="/app/projets"
+          [queryParams]="{ view: 'listes' }"
+          class="btn btn-secondary"
+          >Annuler</a
+        ><button
+          type="submit"
+          [disabled]="updateForm.invalid"
+          class="btn btn-primary"
+        >
+          <i class="bi bi-check2" aria-hidden="true"></i> Enregistrer les
+          modifications
+        </button>
+      </div>
+    </form>
+  </main>
+  <app-foot></app-foot>
 </div>

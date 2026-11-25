@@ -1,5 +1,7 @@
+import { NotifyService } from '../../services/notify.service';
+import { ExcelImportComponent } from '../../components/excel-import/excel-import.component';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { AuthServiceImpl } from '../../services/impl/auth.service.impl';
 import { PaginatorService } from '../../services/pagination.service';
@@ -11,11 +13,12 @@ import { ThemeModel } from '../../models/theme.model';
 
 @Component({
   selector: 'app-theme',
-  imports: [FormsModule, ReactiveFormsModule, CommonModule],
+  imports: [ExcelImportComponent, FormsModule, ReactiveFormsModule, CommonModule],
   templateUrl: './theme.html',
   styleUrl: './theme.css'
 })
 export class Theme implements OnInit{
+  private notify = inject(NotifyService);
   themeResponse?:RestResponse<ThemeModel[]>;
   keyword:string = '';
   libelle:string = '';
@@ -38,7 +41,6 @@ export class Theme implements OnInit{
   addObj(){
     if(this.libelle != ''){
       this.themeService.addTheme({ data: this.libelle }).subscribe((response:RequestResponse) => {
-              console.log('Response from back-end:', response);
               if(response.data != 0){
                 this.error = true;
                 this.setMsg('Cette thematique existe deja')
@@ -46,19 +48,17 @@ export class Theme implements OnInit{
                 this.ajout = true;
               }
             }, error => {
-              console.error('Error:', error);
+              this.notify.error(error);
             });
       this.libelle ='';
     }else{
-      console.log('input is EMPTY!!!');
+      this.notify.warning('Saisissez un libellé avant d’ajouter.');
     }
   }
 
   modifEnt(id:any, kw:string = ''){
-    console.log(id, kw)
     this.themeService.modifTheme(id, kw).subscribe(
       response=>{
-            console.log(response.message)
             if(response.data != 0){
               this.error = true;
               this.setMsg('Cette thematique existe deja')
@@ -67,7 +67,7 @@ export class Theme implements OnInit{
             } 
           },        
       error => {
-            console.error('Error sending data', error);
+            this.notify.error(error);
           })
   }
 

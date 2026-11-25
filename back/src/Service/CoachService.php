@@ -7,6 +7,7 @@ use App\Entity\Liste;
 use App\Entity\Groupe;
 use App\Entity\Jury;
 use App\Entity\User;
+use App\Entity\Salle;
 use App\Enums\Role;
 use App\Repository\CoachRepository;
 use App\Repository\GroupeRepository;
@@ -50,46 +51,203 @@ class CoachService{
         return $coachArray;
     }
 
+    public function changeGroupCoach(Groupe $group, User $coach, ?int $roomId = null): Salle
+    {
+        $liste = $group->getListe();
+        if (!$liste || $liste->isArchived() || $liste->isComplete() || $group->isArchived()) {
+            throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Ce groupe appartient à une liste verrouillée ou archivée.');
+        }
+        if ($coach->isArchived()) {
+            throw new \InvalidArgumentException('Ce coach est archivé.');
+        }
+        // A coach's room is defined by their active groups in this list only.
+        $rooms = [];
+        $assignedGroups = $this->groupeRepository->findAllByCoachListe($coach, $liste);
+        foreach ($assignedGroups as $other) {
+            $room = $other->getSalle();
+            if ($room && !$room->isArchived()) $rooms[$room->getId()] = $room;
+        }
+        if (!$rooms) {
+            throw new \InvalidArgumentException('Ce coach n’a pas encore de salle dans cette liste. Affectez-lui une salle dans Coachs & Jurys avant de transférer le groupe.');
+        }
+        if ($roomId !== null && !isset($rooms[$roomId])) {
+            throw new \InvalidArgumentException('Cette salle n’est pas affectée à ce coach dans cette liste.');
+        }
+        if ($roomId === null && count($rooms) !== 1) {
+            throw new \InvalidArgumentException('Choisissez la salle unique de ce coach pour tous ses groupes dans cette liste.');
+        }
+        $room = $roomId !== null ? $rooms[$roomId] : reset($rooms);
+        // Repair legacy inconsistent assignments: one room per coach in this list.
+        foreach ($assignedGroups as $other) {
+            if ($other->getSalle() !== $room) {
+                $other->getSalle()?->removeGroupe($other);
+                $other->setSalle($room);
+                $room->addGroupe($other);
+                $this->entityManager->persist($other);
+            }
+        }
+        // Keep both sides consistent, including when Doctrine collections are loaded.
+        $group->getCoach()?->removeGroupe($group);
+        $group->getSalle()?->removeGroupe($group);
+        $group->setCoach($coach)->setSalle($room);
+        $coach->addGroupe($group);
+        $room->addGroupe($group);
+        return $room;
+    }
+
+    /**
+     * Répartit les groupes de la liste entre les paires coach–salle, à parts égales.
+     * $aleatoire : groupes mélangés avant la répartition (sinon dans l'ordre de création).
+     *
+     * @param array<array{coach: User, room: Salle}> $assignments
+     */
+    public function assignCoachRooms(Liste $liste, array $assignments, bool $aleatoire = false): void
+    {
+        $groups = $this->groupeRepository->findAllByListe($liste);
+        if ($aleatoire) {
+            shuffle($groups);
+        }
+        if (!$assignments || count($assignments) > count($groups)) {
+            throw new \InvalidArgumentException('Il faut au moins un groupe par coach sélectionné.');
+        }
+        // Detach all old associations before redistributing, including loaded collections.
+        foreach ($groups as $group) {
+            $group->getCoach()?->removeGroupe($group);
+            $group->getSalle()?->removeGroupe($group);
+        }
+        $base = intdiv(count($groups), count($assignments));
+        $remainder = count($groups) % count($assignments);
+        $offset = 0;
+        foreach ($assignments as $index => $assignment) {
+            $coach = $assignment['coach']; $room = $assignment['room'];
+            $coach->addListe($liste);
+            $size = $base + ($index < $remainder ? 1 : 0);
+            for ($i = 0; $i < $size; $i++) {
+                $group = $groups[$offset++];
+                $group->setCoach($coach)->setSalle($room);
+                $coach->addGroupe($group); $room->addGroupe($group);
+                $this->entityManager->persist($group);
+            }
+            $this->entityManager->persist($coach);
+        }
+        $this->makeJury($liste, array_column($assignments, 'coach'));
+    }
+
+    /**
+     * Remplace le coach d'une salle : tous les groupes de $ancien dans la liste passent à $nouveau,
+     * qui reprend la même salle, et $nouveau remplace $ancien dans les jurys de la liste.
+     * $nouveau doit être un coach de l'école sans groupe dans cette liste (sinon il aurait deux salles).
+     *
+     * @return int nombre de groupes repris
+     */
+    public function replaceCoach(Liste $liste, User $ancien, User $nouveau): int
+    {
+        if ($liste->isArchived() || $liste->isComplete()) {
+            throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Cette liste est verrouillée ou archivée.');
+        }
+        if ($ancien === $nouveau || $ancien->getId() === $nouveau->getId()) {
+            throw new \InvalidArgumentException('Choisissez un autre coach.');
+        }
+        if ($nouveau->isArchived() || !in_array(Role::COACH->value, $nouveau->getRoles(), true)
+            || ($liste->getEcole() && !$nouveau->getEcoles()->contains($liste->getEcole()))) {
+            throw new \InvalidArgumentException('Le nouveau coach doit être un coach actif de cette organisation.');
+        }
+        if ($this->groupeRepository->findAllByCoachListe($nouveau, $liste)) {
+            throw new \InvalidArgumentException('Ce coach a déjà des groupes dans cette liste : utilisez « Déplacer le groupe » sur chaque groupe.');
+        }
+        $groupes = $this->groupeRepository->findAllByCoachListe($ancien, $liste);
+        if (!$groupes) {
+            throw new \InvalidArgumentException('Le coach à remplacer n’a aucun groupe dans cette liste.');
+        }
+        foreach ($groupes as $groupe) {
+            $ancien->removeGroupe($groupe);
+            $groupe->setCoach($nouveau);
+            $nouveau->addGroupe($groupe);
+            $this->entityManager->persist($groupe);
+        }
+        foreach ($liste->getJuries() as $jury) {
+            if ($jury->getCoaches()->contains($ancien)) {
+                $jury->removeCoach($ancien);
+                if (!$jury->getCoaches()->contains($nouveau)) $jury->addCoach($nouveau);
+                $this->entityManager->persist($jury);
+            }
+        }
+        $ancien->removeListe($liste);
+        $nouveau->addListe($liste);
+        $this->entityManager->persist($ancien);
+        $this->entityManager->persist($nouveau);
+        $this->entityManager->flush();
+        return count($groupes);
+    }
+
+    /**
+     * Ajoute un 2e coach dans une salle déjà occupée : les groupes indiqués (de cette salle) lui sont confiés,
+     * dans la même salle. Le coach ajouté doit être un coach libre de l'école (aucun groupe dans la liste).
+     *
+     * @param list<Groupe> $groupes
+     */
+    public function addCoachToRoom(Liste $liste, Salle $salle, User $coach, array $groupes): int
+    {
+        if ($liste->isArchived() || $liste->isComplete()) {
+            throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Cette liste est verrouillée ou archivée.');
+        }
+        if ($coach->isArchived() || !in_array(Role::COACH->value, $coach->getRoles(), true)
+            || ($liste->getEcole() && !$coach->getEcoles()->contains($liste->getEcole()))) {
+            throw new \InvalidArgumentException('Le coach ajouté doit être un coach actif de cette organisation.');
+        }
+        if ($this->groupeRepository->findAllByCoachListe($coach, $liste)) {
+            throw new \InvalidArgumentException('Ce coach a déjà des groupes dans cette liste : utilisez « Déplacer le groupe ».');
+        }
+        if (!$groupes) {
+            throw new \InvalidArgumentException('Cochez au moins un groupe à confier au coach ajouté.');
+        }
+        foreach ($groupes as $groupe) {
+            if ($groupe->getListe() !== $liste || $groupe->getSalle() !== $salle) {
+                throw new \InvalidArgumentException('Les groupes choisis doivent être dans la salle '.$salle->getLibelle().' de cette liste.');
+            }
+        }
+        foreach ($groupes as $groupe) {
+            $groupe->getCoach()?->removeGroupe($groupe);
+            $groupe->setCoach($coach);
+            $coach->addGroupe($groupe);
+            $this->entityManager->persist($groupe);
+        }
+        $coach->addListe($liste);
+        $this->entityManager->persist($coach);
+        $this->entityManager->flush();
+        return count($groupes);
+    }
+
     public function makeJury(Liste $liste, array $coaches)
     {
-        foreach($liste->getJuries() as $jury){
+        foreach ($liste->getJuries()->toArray() as $jury) {
+            if ($jury->isFinal()) continue;
+            foreach ($jury->getGroupes()->toArray() as $group) $jury->removeGroupe($group);
+            foreach ($jury->getCoaches()->toArray() as $member) $jury->removeCoach($member);
+            $liste->removeJury($jury);
             $this->entityManager->remove($jury);
         }
-        $this->entityManager->flush();
-        $this->listeRepository->addOrUpdate($liste);
-
-        $cces = $this->userRepository->findAllByEcoleOrRole($liste->getEcole(), Role::COACH->value);
-        $coachsEcole = [];
-        foreach($cces as $c){ in_array($c, $coaches, false) ? null : $coachsEcole[]=$c; }
-        shuffle($coachsEcole);
-
-        $p = 0;
-        while($p < count($coaches)){
-            $filteredGrps = array_filter($coaches[$p]->getGroupes()->toArray(), function (Groupe $groupe) use ($liste) {
-                return $groupe->getListe() === $liste;
-                });
-
-            $jury = new Jury();
-            $jury->setArchived(false)
-                ->setListe($liste)
-                ->setEffectif(2);
-            $this->entityManager->persist($jury);
-            isset($coaches[$p+1]) ? $jury->addCoach($coaches[$p+1]) : $jury->addCoach($coaches[0]);
-            isset($coaches[$p+1]) ? $this->entityManager->persist($coaches[$p+1]) : $this->entityManager->persist($coaches[0]);
-
-            isset($coachsEcole[$p]) ? $jury->addCoach($coachsEcole[$p]) : null;
-            isset($coachsEcole[$p]) ? $this->entityManager->persist($coachsEcole[$p]) : null;
-            
-            foreach($filteredGrps as $grp){
-                $jury->addGroupe($grp);
-                $jury->setLibelle('Jury '. $p+1 .' - ' . $grp->getSalle()->getLibelle());
-                $this->entityManager->persist($grp);
+        $available = $this->userRepository->findAllByEcoleOrRole($liste->getEcole(), Role::COACH->value);
+        $extras = array_values(array_filter($available, static fn ($coach) => !in_array($coach, $coaches, true)));
+        shuffle($extras);
+        foreach ($coaches as $index => $coach) {
+            $groups = array_values(array_filter($coach->getGroupes()->toArray(), static fn (Groupe $group) =>
+                $group->getListe() === $liste && $group->getCoach() === $coach && !$group->isArchived()));
+            if (!$groups) continue;
+            $jury = (new Jury())->setArchived(false)->setListe($liste)
+                ->setLibelle('Jury '.($index + 1).' - '.$groups[0]->getSalle()->getLibelle());
+            $liste->addJury($jury);
+            $jury->addCoach($coaches[($index + 1) % count($coaches)]);
+            if (isset($extras[$index])) $jury->addCoach($extras[$index]);
+            $jury->setEffectif($jury->getCoaches()->count());
+            foreach ($groups as $group) {
+                $group->getJury()?->removeGroupe($group);
+                $jury->addGroupe($group);
+                $this->entityManager->persist($group);
             }
             $this->entityManager->persist($jury);
-            $this->entityManager->flush();
-
-            $p++;
         }
+        $this->entityManager->flush();
     }
 
     public function getAllCoachInListe(Liste $liste): array
@@ -97,7 +255,10 @@ class CoachService{
         $coaches = [];
         $groupes = $this->groupeRepository->findAllByListe($liste);
         foreach($groupes as $grp){
-            !in_array($grp->getCoach(), $coaches) ? array_push($coaches, $grp->getCoach()): null;
+            $coach = $grp->getCoach();
+            if ($coach && !in_array($coach, $coaches, true)) {
+                $coaches[] = $coach;
+            }
         }
         
         return $coaches;

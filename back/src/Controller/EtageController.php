@@ -87,7 +87,7 @@ class EtageController extends AbstractController
     #[Route('/api/add-etage', name: 'api_add_etage', methods: ['POST'])]
     public function addEtage(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
+        $data = $request->toArray();
         $libelle = $data['libelle'] ?? null;
         $ecoleId = $data['ecole'] ?? null;
 
@@ -111,7 +111,7 @@ class EtageController extends AbstractController
         return RestResponse::requestResponse('failed to create', $libelle, JsonResponse::HTTP_BAD_REQUEST);
     }
 
-    #[Route('/api/etage-modif', name: 'api_etage_modif', methods: ['GET'])]
+    #[Route('/api/etage-modif', name: 'api_etage_modif', methods: ['PATCH'])]
     public function modifEtage(Request $request): JsonResponse
     {
         $etageId = $request->query->getInt('etage', 0);

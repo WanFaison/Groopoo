@@ -1,0 +1,409 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.projets {
+  flex: 1;
+  padding-top: 0.75rem;
+}
+.projets .page-header-info h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.projets .page-header-info p {
+  font-size: 0.9375rem;
+}
+.btn-main {
+  height: 40px;
+  border-radius: 10px;
+  padding-inline: 1rem;
+}
+
+.org-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 1rem;
+}
+.org-switch label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.org-switch .form-select {
+  max-width: 280px;
+}
+
+/* ---- Barre de filtres ---- */
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 1rem;
+}
+.segment {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--brand-surface-2);
+}
+.segment button {
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.segment button.active {
+  background: var(--brand-petrol);
+  color: #fff;
+}
+.segment button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.segment .count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.segment button.active .count {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.search {
+  flex: 1 1 240px;
+  max-width: 360px;
+}
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.filters .form-select {
+  width: auto;
+  min-width: 180px;
+}
+.filters-toggle {
+  display: none;
+}
+/* Lien discret (spécifications §2.4) */
+.btn-reset {
+  border: 0;
+  background: transparent;
+  padding: 6px 4px;
+  color: var(--color-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.btn-reset:hover {
+  color: var(--color-accent-hover);
+}
+
+/* ---- Tableau ---- */
+.list-card {
+  overflow: visible;
+  border-radius: 14px;
+}
+.list-card.is-loading {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+.projets-table th {
+  font-size: 0.71875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.projets-table th:nth-child(2),
+.projets-table th:nth-child(3),
+.projets-table th:nth-child(4) {
+  width: 1%;
+}
+.projets-table tbody tr {
+  cursor: pointer;
+}
+.projets-table tbody tr:hover {
+  background: var(--color-bg);
+}
+.projets-table td {
+  vertical-align: middle;
+}
+.name-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.projet-name {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.projet-name:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+.cell-date {
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+}
+.cell-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.cell-actions > * {
+  vertical-align: middle;
+}
+.btn-open {
+  height: 32px;
+  border-radius: 8px;
+}
+
+/* ---- Menu « ⋯ » ---- */
+.menu-wrap {
+  position: relative;
+  display: inline-block;
+  margin-left: 6px;
+}
+.btn-dots {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.btn-dots:hover,
+.btn-dots[aria-expanded='true'] {
+  background: var(--brand-surface-2);
+  color: var(--color-text-primary);
+}
+.menu-backdrop {
+  display: none;
+}
+.action-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  min-width: 250px;
+  padding: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  text-align: left;
+  white-space: normal;
+  cursor: default;
+}
+.action-menu-title,
+.menu-cancel {
+  display: none;
+}
+.action-menu button {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+  text-align: left;
+}
+.action-menu button:hover {
+  background: var(--color-bg);
+}
+.action-menu button i {
+  width: 18px;
+  color: var(--color-text-secondary);
+}
+.action-menu button span {
+  display: flex;
+  flex-direction: column;
+}
+.action-menu small {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+.action-menu hr {
+  margin: 4px 0;
+  border-color: var(--color-border);
+  opacity: 1;
+}
+.action-menu .danger,
+.action-menu .danger i {
+  color: var(--color-danger);
+}
+
+/* ---- Chargement ---- */
+.skeleton-row {
+  display: flex;
+  gap: 24px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+.skeleton-row span {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--brand-surface-2) 25%, #f6f8f7 50%, var(--brand-surface-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s infinite linear;
+}
+.skeleton-row span:nth-child(1) { flex: 3; }
+.skeleton-row span:nth-child(2) { flex: 1; }
+.skeleton-row span:nth-child(3) { flex: 1; }
+@keyframes shimmer {
+  to { background-position: -200% 0; }
+}
+
+.confirm-label {
+  margin-top: 6px;
+  color: var(--color-text-primary);
+}
+
+/* ---- Mobile : cartes, feuille d'actions ---- */
+@media (max-width: 767px) {
+  .projets .page-header-info h1 {
+    font-size: 1.625rem;
+  }
+  .page-header-actions {
+    display: none; /* « Nouveau » est dans la barre du bas */
+  }
+  .segment {
+    width: 100%;
+  }
+  .segment button {
+    flex: 1;
+    height: 40px;
+  }
+  .search {
+    max-width: none;
+    flex: 1 1 0;
+  }
+  .filters-toggle {
+    display: inline-flex;
+    height: 40px;
+  }
+  .filters {
+    display: none;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .filters.open {
+    display: flex;
+  }
+  .filters .form-select {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .list-card {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  .projets-table thead {
+    display: none;
+  }
+  .projets-table,
+  .projets-table tbody {
+    display: block;
+  }
+  .projets-table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 10px;
+    margin-bottom: 10px;
+    padding: 14px 8px 14px 16px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+  }
+  .projets-table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .cell-name { grid-column: 1; grid-row: 1; }
+  .cell-date { grid-column: 1; grid-row: 2; font-size: 0.8125rem; }
+  .cell-status { grid-column: 1; grid-row: 3; }
+  .cell-actions { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+  .btn-open {
+    display: none; /* toute la carte ouvre le projet */
+  }
+  .btn-dots {
+    width: 44px;
+    height: 44px;
+  }
+
+  .menu-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1040;
+    background: rgba(23, 36, 38, 0.45);
+  }
+  .action-menu {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    z-index: 1050;
+    min-width: 0;
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+    border-radius: 18px 18px 0 0;
+  }
+  .action-menu-title {
+    display: block;
+    margin: 4px 4px 8px;
+    font-weight: 700;
+    color: var(--color-text-primary);
+  }
+  .action-menu button {
+    min-height: 48px;
+    font-size: 0.9375rem;
+  }
+  .menu-cancel {
+    display: flex !important;
+    justify-content: center;
+    margin-top: 8px;
+    border: 1px solid var(--color-accent-soft) !important;
+    color: var(--color-accent) !important;
+    font-weight: 600;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-row span {
+    animation: none;
+  }
+}

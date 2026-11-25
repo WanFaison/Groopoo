@@ -83,7 +83,7 @@ class JuryController extends AbstractController
         return RestResponse::linearResponse($results, $totalItems, JsonResponse::HTTP_OK);
     }
 
-    #[Route('/api/coach-transfer', name: 'api_coach_transfer', methods: ['GET'])]
+    #[Route('/api/coach-transfer', name: 'api_coach_transfer', methods: ['PATCH'])]
     public function transferCoach(Request $request): JsonResponse
     {
         $coachId = $request->query->getInt('coach', 0);
@@ -114,13 +114,13 @@ class JuryController extends AbstractController
         $jurys = $this->juryRepository->findAllNotFinalByListePaginated($page, $limit, $keyword, $liste);
         $results = $this->juryService->juryCoachesDto($jurys);
 
-        $totalItems = count($results);
+        $totalItems = $jurys->count();
         $totalPages = $totalItems>0 ? ceil($totalItems / $limit):0;
 
         return RestResponse::paginateResponse($results, $page, $totalItems, $totalPages, JsonResponse::HTTP_OK);
     }
 
-    #[Route('/api/remove-coach', name: 'api_remove_coach', methods: ['GET'])]
+    #[Route('/api/remove-coach', name: 'api_remove_coach', methods: ['DELETE'])]
     public function removeCoach(Request $request): JsonResponse
     {
         $coachId = $request->query->getInt('coach', 0);
@@ -137,7 +137,7 @@ class JuryController extends AbstractController
         return RestResponse::requestResponse('coach or jury not found', 1, JsonResponse::HTTP_BAD_REQUEST);
     }
 
-    #[Route('/api/final-jury', name: 'api_final_jury', methods: ['GET'])]
+    #[Route('/api/final-jury', name: 'api_final_jury', methods: ['POST'])]
     public function showFinalJury(Request $request): JsonResponse
     {
         $listeId = $request->query->getInt('liste', 0);
@@ -170,7 +170,11 @@ class JuryController extends AbstractController
     {
         $listeId = $request->query->getInt('liste', 0);
         $liste = $this->listeRepository->find($listeId);
-        $excelFile = $this->exportService->makeFinalJurySheet($liste);
+        $mode = $request->query->getString('mode', '100');
+        if (!in_array($mode, ['100', '2'], true)) {
+            throw new \InvalidArgumentException('Classement invalide');
+        }
+        $excelFile = $this->exportService->makeFinalJurySheet($liste, $mode);
 
         return new BinaryFileResponse($excelFile);
     }

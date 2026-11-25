@@ -1,0 +1,58 @@
+<app-dialog [open]="ouvert === 'ajouter'" title="Ajouter un coach à une salle" icon="bi-person-plus" (closed)="fermer()">
+  <p>Le coach ajouté partage la salle et reprend les groupes cochés. Les autres groupes restent au coach actuel.</p>
+  <label class="form-label" for="add-room">1. Salle</label>
+  <select id="add-room" class="form-select mb-3" [(ngModel)]="addRoom" (ngModelChange)="selectAddRoom()" [disabled]="addSaving">
+    <option [ngValue]="0">Choisir la salle…</option>
+    @for (r of sallesOccupees; track r.id) {
+      <option [ngValue]="r.id">{{ r.libelle }} — {{ r.coachs.join(', ') }} — {{ r.groupes }} groupe(s)</option>
+    }
+  </select>
+  <label class="form-label" for="add-coach">2. Coach ajouté</label>
+  <select id="add-coach" class="form-select mb-3" [(ngModel)]="addCoach" [disabled]="addSaving">
+    <option [ngValue]="0">Choisir un coach libre…</option>
+    @for (c of coachsLibres; track c.id) { <option [ngValue]="c.id">{{ c.nom }} {{ c.prenom }}</option> }
+  </select>
+  @if (addRoomGroups.length) {
+    <div class="groupes-head">
+      <span class="form-label mb-0">3. Groupes confiés au coach ajouté ({{ addChecked.size }}/{{ addRoomGroups.length }})</span>
+      <button type="button" class="btn-link-action" (click)="checkHalf()">Moitié des groupes</button>
+    </div>
+    <div class="groupes">
+      @for (g of addRoomGroups; track g.id) {
+        <label class="form-check">
+          <input class="form-check-input" type="checkbox" [checked]="addChecked.has(g.id)" (change)="toggleAddGroup(g.id, $any($event.target).checked)" />
+          <span class="form-check-label">{{ g.libelle }} <span class="muted">— {{ g.coach }}</span></span>
+        </label>
+      }
+    </div>
+  }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()" [disabled]="addSaving">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="addCoachToRoom()" [disabled]="addSaving || !addRoom || !addCoach || !addChecked.size">
+      {{ addSaving ? 'Ajout…' : 'Ajouter le coach' }}
+    </button>
+  </div>
+</app-dialog>
+
+<app-dialog [open]="ouvert === 'changer'" title="Changer le coach d’une salle" icon="bi-person-gear" (closed)="fermer()">
+  <p>Tous les groupes du coach remplacé passent au nouveau coach, qui reprend la même salle et sa place dans les jurys.</p>
+  <label class="form-label" for="replace-ancien">Coach à remplacer</label>
+  <select id="replace-ancien" class="form-select mb-3" [(ngModel)]="replaceAncien" [disabled]="replaceSaving">
+    <option [ngValue]="0">Choisir le coach…</option>
+    @for (c of coachsEnPlace; track c.id) {
+      <option [ngValue]="c.id">{{ c.nom }} {{ c.prenom }} — {{ c.salles?.[0]?.libelle || 'sans salle' }} — {{ c.nbGroupes }} groupe(s)</option>
+    }
+  </select>
+  <label class="form-label" for="replace-nouveau">Nouveau coach</label>
+  <select id="replace-nouveau" class="form-select" [(ngModel)]="replaceNouveau" [disabled]="replaceSaving">
+    <option [ngValue]="0">Choisir un coach libre…</option>
+    @for (c of coachsLibres; track c.id) { <option [ngValue]="c.id">{{ c.nom }} {{ c.prenom }}</option> }
+  </select>
+  <p class="form-text">Seuls les coachs sans groupe dans ce projet sont proposés. Pour confier un seul groupe à un coach déjà en place, utilisez « Déplacer le groupe » à l’étape Groupes.</p>
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()" [disabled]="replaceSaving">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="replaceCoach()" [disabled]="replaceSaving || !replaceAncien || !replaceNouveau">
+      {{ replaceSaving ? 'Remplacement…' : 'Changer de coach' }}
+    </button>
+  </div>
+</app-dialog>

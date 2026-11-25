@@ -1,5 +1,7 @@
+import { readAssignmentDraft, writeAssignmentDraft } from '../../services/drafts/assignment-draft';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { ProjetNavService } from '../../services/projet-nav.service';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ListeServiceImpl } from '../../services/impl/list.service.impl';
 import { PaginatorService } from '../../services/pagination.service';
@@ -15,6 +17,7 @@ import { SalleServiceImpl } from '../../services/impl/salle.service.impl';
     styleUrl: './form-salle.component.css'
 })
 export class FormSalleComponent implements OnInit{
+  private projetNav = inject(ProjetNavService);
   salleForm: {id: number; add: boolean; libelle: string}[] = [];
   salleResponse?:RestResponse<SalleModel[]>;
   salleActiveResponse?:RestResponse<SalleModel[]>;
@@ -27,24 +30,35 @@ export class FormSalleComponent implements OnInit{
   constructor(private paginatorService:PaginatorService, private listeService:ListeServiceImpl, private salleService:SalleServiceImpl){}
 
   ngOnInit(): void {
-    if(typeof window != 'undefined' && localStorage){
-      this.liste = parseInt(localStorage.getItem('newListe') || '1', 10);
-      this.listeService.findById(this.liste).subscribe(data=>{
-        this.listeResponse=data;
-        if(this.listeResponse){this.ecole = this.listeResponse?.results.ecoleId}
-
-        if(this.salleForm.length<1){
-          this.salleService.findByList(this.liste).subscribe(data=>{
-                                      this.salleActiveResponse=data
-                                      this.loadActiveSalles();
-                                      localStorage.setItem('salleForm', JSON.stringify(this.salleForm));});
+    this.liste = Number(localStorage.getItem('newListe') || 0);
+    if (!this.liste) return;
+    const draft = readAssignmentDraft<typeof this.salleForm[number]>('salleForm', this.liste);
+    this.salleForm = draft ?? [];
+    this.coachForm = readAssignmentDraft<typeof this.coachForm[number]>('coachForm', this.liste) ?? [];
+    this.listeService.findById(this.liste).subscribe({
+      next: data => {
+        this.listeResponse = data;
+        this.ecole = data.results.ecoleId;
+        this.refresh();
+        if (draft === null) {
+          this.salleService.findByList(this.liste).subscribe({
+            next: active => {
+              // A late API response must not replace a choice made in the meantime.
+              if (readAssignmentDraft('salleForm', this.liste) !== null) return;
+              this.salleActiveResponse = active;
+              this.loadActiveSalles();
+              writeAssignmentDraft('salleForm', this.liste, this.salleForm);
+            },
+            error: () => this.msg = 'Impossible de charger les salles déjà affectées.'
+          });
         }
-      });                                                    
-    }
-    const cform = localStorage.getItem('coachForm');
-    this.coachForm = cform? JSON.parse(cform) : [];
-    this.refresh(this.ecole)
+      },
+      error: () => this.msg = 'Impossible de charger cette liste.'
+    });
   }
+
+  get selectedCoachCount(): number { return this.coachForm.filter(item => item.add).length; }
+  get selectedRoomCount(): number { return this.salleForm.filter(item => item.add).length; }
 
   loadActiveSalles() {
     this.salleActiveResponse?.results.forEach(item => {
@@ -55,7 +69,6 @@ export class FormSalleComponent implements OnInit{
         libelle: item.libelle
       })}
     });
-    //console.log(this.salleForm);
   }
 
   checkAdded(salleId: number) {
@@ -77,13 +90,12 @@ export class FormSalleComponent implements OnInit{
         libelle: salleLibelle
       });
     }
-    localStorage.setItem('salleForm', JSON.stringify(this.salleForm))
-    console.log(this.salleForm);
+    writeAssignmentDraft('salleForm', this.liste, this.salleForm)
+
   }
 
   changeState(num: any) {
-    localStorage.setItem('stateListeMenu', num);
-    this.reloadPage()
+    void this.projetNav.allerA(num);
   }
 
   refresh(ecole: number = this.ecole, page:number=0, keyword:string='') {

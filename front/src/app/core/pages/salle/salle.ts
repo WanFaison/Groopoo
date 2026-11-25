@@ -1,5 +1,7 @@
+import { NotifyService } from '../../services/notify.service';
+import { ExcelImportComponent } from '../../components/excel-import/excel-import.component';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { RequestResponse, RestResponse } from '../../models/rest.response';
@@ -15,11 +17,12 @@ import { EtageServiceImpl } from '../../services/impl/etage.service.impl';
 
 @Component({
   selector: 'app-salle',
-  imports: [FormsModule, ReactiveFormsModule, CommonModule],
+  imports: [ExcelImportComponent, FormsModule, ReactiveFormsModule, CommonModule],
   templateUrl: './salle.html',
   styleUrl: './salle.css'
 })
 export class Salle implements OnInit{
+  private notify = inject(NotifyService);
   ecoleResponse?: RestResponse<EcoleModel[]>;
   salleResponse?: RestResponse<SalleModel[]>;
   etageResponse?: RestResponse<EtageModel[]>;
@@ -44,10 +47,8 @@ export class Salle implements OnInit{
   }
 
   modifEnt(id:any, kw:string = ''){
-    console.log(id, kw)
     this.salleService.modifSalle(id, kw).subscribe(
         response=>{
-              console.log(response.message)
               if(response.data != 0){
                 this.error = true;
                 this.setMsg('Cette salle existe deja dans cette organisation')
@@ -56,7 +57,7 @@ export class Salle implements OnInit{
               } 
             },        
         error => {
-              console.error('Error sending data', error);
+              this.notify.error(error);
             })
   }
 
@@ -64,7 +65,6 @@ export class Salle implements OnInit{
     if(this.libelle != ''){
       this.salleService.addSalle({libelle: this.libelle, etage: this.etage})
         .subscribe((response:RequestResponse) =>{
-          console.log('Response from back-end:', response);
           if(response.data != 0){
             this.error = true;
             this.setMsg('Cette salle existe deja dans cette organisation')
@@ -72,11 +72,11 @@ export class Salle implements OnInit{
             this.ajout = true;
           }
         }, error => {
-          console.error('Error:', error);
+          this.notify.error(error);
         });
       this.libelle ='';
     }else{
-      console.log('input is EMPTY!!!');
+      this.notify.warning('Saisissez un libellé avant d’ajouter.');
     }
   }
 

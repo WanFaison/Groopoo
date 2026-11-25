@@ -1,0 +1,39 @@
+<main class="page-content-wide nouveau">
+  <header class="page-header">
+    <div class="page-header-info">
+      <h1>Nouveau projet</h1>
+      <p>Importez vos membres, puis laissez Groopoo composer les groupes ou reprenez des groupes déjà constitués.</p>
+    </div>
+  </header>
+
+  @if (peutGenerer && peutImporter) {
+    <fieldset class="start">
+      <legend>Comment voulez-vous démarrer ?</legend>
+      <div class="start-cards">
+        <label class="start-card" [class.selected]="mode === 'generer'">
+          <input type="radio" name="mode" value="generer" [checked]="mode === 'generer'" (change)="choisir('generer')" />
+          <span class="start-icon" aria-hidden="true"><i class="bi bi-shuffle"></i></span>
+          <span class="start-text">
+            <strong>Générer des groupes</strong>
+            <small>À partir d’une liste de membres, Groopoo compose les groupes.</small>
+          </span>
+        </label>
+        <label class="start-card" [class.selected]="mode === 'importer'">
+          <input type="radio" name="mode" value="importer" [checked]="mode === 'importer'" (change)="choisir('importer')" />
+          <span class="start-icon" aria-hidden="true"><i class="bi bi-upload"></i></span>
+          <span class="start-text">
+            <strong>Importer des groupes déjà constitués</strong>
+            <small>Le fichier indique déjà le groupe de chaque membre.</small>
+          </span>
+        </label>
+      </div>
+    </fieldset>
+  }
+
+  @if (mode === 'generer') {
+    <app-membres />
+  } @else {
+    <app-selectlist />
+  }
+</main>
+<app-foot />

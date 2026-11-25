@@ -4,7 +4,9 @@ import { Observable } from "rxjs";
 import { RestResponse } from "../../models/rest.response";
 import { ThemeModel } from "../../models/theme.model";
 import { HttpClient, HttpHeaders } from "@angular/common/http";
-import { environment } from "../../../../environments/environment.development";
+import { environment } from "../../../../environments/environment";
+
+export interface GroupTheme { id: number; libelle: string; themeId: number | null; theme: string | null; }
 
 @Injectable({
     providedIn: 'root'
@@ -13,6 +15,9 @@ import { environment } from "../../../../environments/environment.development";
 export class ThemeServiceImpl implements ThemeService{
     constructor(private http:HttpClient){}
 
+    findGroups(liste: number): Observable<RestResponse<GroupTheme[]>> {
+        return this.http.get<RestResponse<GroupTheme[]>>(`${environment.APIURL}/group-themes?liste=${liste}`);
+    }
     findByListe(liste: number): Observable<RestResponse<ThemeModel[]>> {
         return this.http.get<RestResponse<ThemeModel[]>>(`${environment.APIURL}/get-theme?liste=${liste}`);
     }
@@ -28,7 +33,7 @@ export class ThemeServiceImpl implements ThemeService{
         return this.http.get<RestResponse<ThemeModel[]>>(`${environment.APIURL}/liste-theme?page=${page}&keyword=${keyword}&limit=${limit}`);
     }
     modifTheme(theme: number, keyword:string=''): Observable<any> {
-        return this.http.get<any>(`${environment.APIURL}/theme-modif?theme=${theme}&keyword=${encodeURIComponent(keyword)}`);
+        return this.http.patch<any>(`${environment.APIURL}/theme-modif?theme=${theme}&keyword=${encodeURIComponent(keyword)}`, null);
     }
     addTheme(data: any): Observable<any> {
         const headers = new HttpHeaders(environment.JSONHeaders);

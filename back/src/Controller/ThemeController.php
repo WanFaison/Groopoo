@@ -5,8 +5,6 @@ namespace App\Controller;
 use App\Controller\Dto\Response\ThemeResponseDto;
 use App\Controller\Dto\RestResponse;
 use App\Entity\Theme;
-use App\Entity\Groupe;
-use App\Entity\Liste;
 use App\Repository\ThemeRepository;
 use App\Repository\ListeRepository;
 use App\Repository\GroupeRepository;
@@ -16,6 +14,8 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class ThemeController extends AbstractController
 {
@@ -67,7 +67,7 @@ class ThemeController extends AbstractController
     #[Route('/api/theme-liste', name: 'app_liste_theme', methods: ['GET'])]
     public function listerTheme(Request $request): JsonResponse
     {
-        $themes = $this->themeRepository->findAll();
+        $themes = $this->themeRepository->findBy(['isArchived' => false]);
         $dtos = [];
         foreach ($themes as $theme) {
             $dtos[] = (new ThemeResponseDto())->toDto($theme);
@@ -87,7 +87,7 @@ class ThemeController extends AbstractController
     #[Route('/api/add-theme', name: 'api_add_theme', methods: ['POST'])]
     public function addTheme(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
+        $data = $request->toArray();
         $libelle = $data['data'] ?? null;
 
         if($this->themeRepository->checkExistByLibelle($libelle)){
@@ -105,7 +105,7 @@ class ThemeController extends AbstractController
         return RestResponse::requestResponse('failed to create', $libelle, JsonResponse::HTTP_BAD_REQUEST);
     }
 
-    #[Route('/api/theme-modif', name: 'api_theme_modif', methods: ['GET'])]
+    #[Route('/api/theme-modif', name: 'api_theme_modif', methods: ['PATCH'])]
     public function modifTheme(Request $request): JsonResponse
     {
         $themeId = $request->query->getInt('theme', 0);
@@ -154,61 +154,91 @@ class ThemeController extends AbstractController
         return RestResponse::linearResponse($results, $totalItems, JsonResponse::HTTP_OK);
     }
 
+    #[Route('/api/group-themes', name: 'api_group_themes', methods: ['GET'])]
+    public function groupThemes(Request $request): JsonResponse
+    {
+        $liste = $this->listeRepository->find($request->query->getInt('liste'));
+        if (!$liste) {
+            throw $this->createNotFoundException('Liste introuvable.');
+        }
+        $results = [];
+        foreach ($this->groupeRepository->findAllByListe($liste) as $group) {
+            $results[] = ['id' => $group->getId(), 'libelle' => $group->getLibelle(),
+                'themeId' => $group->getTheme()?->getId(), 'theme' => $group->getTheme()?->getLibelle()];
+        }
+        return RestResponse::linearResponse($results, count($results), Response::HTTP_OK);
+    }
+
     #[Route('/api/assign-theme', name: 'api_assign_theme', methods: ['POST'])]
     public function assignTheme(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-        $themes = $data['themes'] ?? [];
-        $listeId = $data['liste'] ?? 0;
-
-        $liste = $this->listeRepository->find($listeId);
+        $data = $request->toArray();
+        $liste = $this->listeRepository->find($this->positiveId($data['liste'] ?? null));
+        if (!$liste) {
+            throw $this->createNotFoundException('Liste introuvable.');
+        }
+        if ($liste->isArchived() || $liste->isComplete()) {
+            throw new AccessDeniedHttpException('Cette liste est archivée ou verrouillée.');
+        }
         $groups = $this->groupeRepository->findAllByListe($liste);
-
-        if(count($themes)<1 || count($themes)>count($groups)){
-            return RestResponse::requestResponse('More themes than groups', 1, JsonResponse::HTTP_OK);
-        }
-
-        $numGP = intdiv(count($groups) + count($themes) - 1, count($themes));
-        $sch = 0;
-        $cnt = 0;
-        $themes = $this->convertJsonDataToThemeArray($themes);
-        foreach ($themes as $theme) {
-            $this->checkThemeInListe($theme, $liste);
-            while((isset($groups[$cnt])) && ($cnt < $numGP*($sch + 1))){
-                $cnt++;
-                $grp = $groups[$cnt - 1];
-                $theme->addGroupe($grp);
-                $this->groupeRepository->addOrUpdate($grp);
+        $byId = [];
+        foreach ($groups as $group) $byId[$group->getId()] = $group;
+        $plan = [];
+        // Build and validate the entire plan before changing any association.
+        if (array_key_exists('assignments', $data)) {
+            if (!is_array($data['assignments']) || !$data['assignments']) {
+                throw new UnprocessableEntityHttpException('Aucun ajustement fourni.');
             }
-
-            $this->entityManager->persist($theme);
-            $this->entityManager->flush();
-            $sch++;
+            $seen = [];
+            foreach ($data['assignments'] as $row) {
+                if (!is_array($row) || !array_key_exists('theme', $row)) {
+                    throw new UnprocessableEntityHttpException('Affectation invalide.');
+                }
+                $id = $this->positiveId($row['groupe'] ?? null);
+                if (!isset($byId[$id]) || isset($seen[$id])) {
+                    throw new UnprocessableEntityHttpException('Groupe absent de cette liste ou présent plusieurs fois.');
+                }
+                $seen[$id] = true;
+                $plan[] = [$byId[$id], $row['theme'] === null ? null : $this->activeTheme($row['theme'])];
+            }
+        } else {
+            if (!is_array($data['themes'] ?? null) || !$data['themes'] || !$groups) {
+                throw new UnprocessableEntityHttpException('Sélectionnez au moins une thématique et une liste contenant des groupes.');
+            }
+            $themes = [];
+            foreach ($data['themes'] as $row) {
+                $theme = $this->activeTheme(is_array($row) ? ($row['id'] ?? null) : $row);
+                $themes[$theme->getId()] = $theme;
+            }
+            $themes = array_values($themes);
+            shuffle($groups);
+            shuffle($themes);
+            foreach ($groups as $index => $group) $plan[] = [$group, $themes[$index % count($themes)]];
         }
-
-        return RestResponse::requestResponse('Data received and used', 0, JsonResponse::HTTP_OK);
-    }
-
-    private function convertJsonDataToThemeArray(array $themes):array {
-        $themeArray = [];
-        foreach($themes as $c){
-            $cc = $this->themeRepository->find($c['id']);
-            $cc ? $themeArray[]=$cc : null;
+        foreach ($plan as [$group, $theme]) {
+            $group->getTheme()?->removeGroupe($group);
+            $group->setTheme($theme);
+            $theme?->addGroupe($group);
+            $this->entityManager->persist($group);
         }
-        return $themeArray;
-    }
-
-    private function checkThemeInListe(Theme $theme, Liste $liste)
-    {
-        $filteredGrps = array_filter($theme->getGroupes()->toArray(), function (Groupe $groupe) use ($liste) {
-            return $groupe->getListe() === $liste;
-            });
-
-        foreach($filteredGrps as $grp){
-            $theme->removeGroupe($grp);
-            $this->entityManager->persist($grp);
-        }
-        $this->entityManager->persist($theme);
         $this->entityManager->flush();
+        return RestResponse::requestResponse('Thématiques enregistrées.', 0, Response::HTTP_OK);
+    }
+
+    private function positiveId(mixed $id): int
+    {
+        if (!is_scalar($id) || is_bool($id) || filter_var($id, FILTER_VALIDATE_INT) === false || (int) $id < 1) {
+            throw new UnprocessableEntityHttpException('Identifiant invalide.');
+        }
+        return (int) $id;
+    }
+
+    private function activeTheme(mixed $id): Theme
+    {
+        $theme = $this->themeRepository->find($this->positiveId($id));
+        if (!$theme || $theme->isArchived()) {
+            throw new UnprocessableEntityHttpException('Thématique introuvable ou archivée.');
+        }
+        return $theme;
     }
 }

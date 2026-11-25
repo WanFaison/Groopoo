@@ -15,10 +15,18 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class EcoleController extends AbstractController
 {
+    private function allowedSchoolIds(): ?array
+    {
+        if ($this->isGranted('ROLE_ADMIN')) {
+            return null;
+        }
+        return array_map(static fn ($school) => $school->getId(), $this->getUser()->getEcoles()->toArray());
+    }
+
     #[Route('/api/ecole', name: 'app_ecole', methods: ['GET'])]
     public function listerEcole(EcoleRepository $ecoleRepository): JsonResponse
     {
-        $ecoles = $ecoleRepository->findAllUnarchived();
+        $ecoles = $ecoleRepository->findAllUnarchived($this->allowedSchoolIds());
         $dtos = [];
         foreach ($ecoles as $niv) {
             $dtos[] = (new EcoleResponseDto())->toDto($niv);
@@ -44,7 +52,7 @@ class EcoleController extends AbstractController
         $limit = $request->query->getInt('limit', 10);
         $keyword = $request->query->getString('keyword', '');
 
-        $ecoles = $ecoleRepository->findAllPaginated($page, $limit, $keyword);
+        $ecoles = $ecoleRepository->findAllPaginated($page, $limit, $keyword, $this->allowedSchoolIds());
         
         $dtos = [];
         foreach ($ecoles as $e) {
@@ -86,7 +94,7 @@ class EcoleController extends AbstractController
     #[Route('/api/add-ecole', name: 'api_add_ecole', methods: ['POST'])]
     public function addEcole(Request $request, EcoleRepository $ecoleRepository): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
+        $data = $request->toArray();
         $libelle = $data['data'] ?? null;
 
         if($ecoleRepository->findByLibelle($libelle)){
@@ -104,7 +112,7 @@ class EcoleController extends AbstractController
         return RestResponse::requestResponse('failed to create', $libelle, JsonResponse::HTTP_BAD_REQUEST);
     }
 
-    #[Route('/api/ecole-modif', name: 'api_ecole_modif', methods: ['GET'])]
+    #[Route('/api/ecole-modif', name: 'api_ecole_modif', methods: ['PATCH'])]
     public function archiveList(Request $request, EcoleRepository $ecoleRepository, ListeRepository $listeRepository): JsonResponse
     {
         $ecoleId = $request->query->getInt('ecole', 0);

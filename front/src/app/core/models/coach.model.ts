@@ -4,7 +4,10 @@ export type CoachModel={
     prenom: string,
     tel?: string,
     email?: string,
-    //etat?: any,
+    etat?: string,
     ecole?: string,
+    salles?: {id: number; libelle: string}[],
+    /** Groupes déjà confiés à ce coach dans la liste. */
+    nbGroupes?: number,
     ecoleId?: number
 }

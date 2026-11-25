@@ -1,0 +1,140 @@
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+
+<!-- PC / tablette : barre latérale -->
+<aside class="sidebar" aria-label="Navigation principale">
+  <a class="sidebar-logo" routerLink="/app/projets" aria-label="Groopoo — accueil">
+    @if (logoBlanc) {
+      <img class="logo-full" src="assets/images/Groopoo-logo-blanc.png" alt="Groopoo" (error)="logoBlanc = false" />
+    } @else {
+      <span class="logo-pill logo-full"><img src="assets/images/Groopoo.png" alt="Groopoo" /></span>
+    }
+    @if (iconeBlanche) {
+      <img class="logo-icon" src="assets/images/icone-blanc.png" alt="Groopoo" (error)="iconeBlanche = false" />
+    } @else {
+      <span class="logo-pill logo-icon"><img src="assets/images/icone.png" alt="Groopoo" /></span>
+    }
+  </a>
+
+  <nav class="sidebar-nav">
+    <a class="side-link" routerLink="/app/projets" data-label="Accueil"
+       [class.active]="active === 'accueil'" [attr.aria-current]="active === 'accueil' ? 'page' : null">
+      <i class="bi bi-house" aria-hidden="true"></i><span>Accueil</span>
+    </a>
+    <a class="side-link" routerLink="/app/projets" data-label="Projets"
+       [class.active]="active === 'projets'" [attr.aria-current]="active === 'projets' ? 'page' : null">
+      <i class="bi bi-folder2" aria-hidden="true"></i><span>Projets</span>
+    </a>
+
+    @if (isAdmin) {
+      <p class="side-section">Administration</p>
+      <a class="side-link" routerLink="/app/donnees" data-label="Paramètres"
+         [class.active]="active === 'parametres'" [attr.aria-current]="active === 'parametres' ? 'page' : null">
+        <i class="bi bi-gear" aria-hidden="true"></i><span>Paramètres</span>
+      </a>
+      <a class="side-link" routerLink="/app/users" data-label="Utilisateurs & rôles"
+         [class.active]="active === 'utilisateurs'" [attr.aria-current]="active === 'utilisateurs' ? 'page' : null">
+        <i class="bi bi-people" aria-hidden="true"></i><span>Utilisateurs &amp; rôles</span>
+      </a>
+      <a class="side-link" routerLink="/app/monitoring" data-label="Monitoring"
+         [class.active]="active === 'monitoring'" [attr.aria-current]="active === 'monitoring' ? 'page' : null">
+        <i class="bi bi-activity" aria-hidden="true"></i><span>Monitoring</span>
+      </a>
+    }
+  </nav>
+
+  <div class="account">
+    @if (accountOpen) {
+      <div class="account-menu" id="account-menu" role="menu">
+        <a role="menuitem" routerLink="/app/form-update"><i class="bi bi-person" aria-hidden="true"></i> Mon profil</a>
+        <hr />
+        <button role="menuitem" type="button" (click)="logout()"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Déconnexion</button>
+      </div>
+    }
+    <button type="button" class="account-card" (click)="accountOpen = !accountOpen"
+            [attr.aria-expanded]="accountOpen" aria-controls="account-menu" aria-haspopup="menu"
+            [attr.aria-label]="'Compte de ' + (user?.username ?? '') + ', ' + roleLabel">
+      <span class="avatar" aria-hidden="true">{{ initiale }}</span>
+      <span class="account-text">
+        <strong>{{ user?.username }}</strong>
+        <small>{{ roleLabel }}@if (ecoleLibelle) { · {{ ecoleLibelle }} }</small>
+      </span>
+      <i class="bi bi-chevron-expand" aria-hidden="true"></i>
+    </button>
+  </div>
+</aside>
+@if (accountOpen) { <div class="backdrop backdrop-clear" (click)="accountOpen = false" aria-hidden="true"></div> }
+
+<!-- Mobile : en-tête -->
+<header class="mobile-header">
+  <a routerLink="/app/projets" aria-label="Groopoo — accueil">
+    <img src="assets/images/Groopoo.png" alt="Groopoo" />
+  </a>
+</header>
+
+<div class="shell-main" id="contenu" tabindex="-1">
+  @if (fil.length) {
+    <nav class="breadcrumb-bar" aria-label="Fil d'Ariane">
+      <ol>
+        @for (item of fil; track $index; let last = $last) {
+          <li>
+            @if (!last && item.lien) {
+              <a [routerLink]="item.lien" [queryParams]="item.query ?? null">{{ item.label }}</a>
+            } @else {
+              <span [attr.aria-current]="last ? 'page' : null">{{ item.label }}</span>
+            }
+          </li>
+        }
+      </ol>
+    </nav>
+  }
+  <router-outlet />
+</div>
+
+<!-- Mobile : barre du bas -->
+<nav class="bottom-bar" aria-label="Navigation principale">
+  <a routerLink="/app/projets" [class.active]="active === 'accueil'"
+     [attr.aria-current]="active === 'accueil' ? 'page' : null">
+    <i class="bi bi-house" aria-hidden="true"></i><span>Accueil</span>
+  </a>
+  <a routerLink="/app/projets" [class.active]="active === 'projets'"
+     [attr.aria-current]="active === 'projets' ? 'page' : null">
+    <i class="bi bi-folder2" aria-hidden="true"></i><span>Projets</span>
+  </a>
+  @if (canCreate) {
+    <button type="button" class="bottom-new" (click)="nouveau()" aria-label="Nouveau projet">
+      <span class="bottom-new-circle"><i class="bi bi-plus-lg" aria-hidden="true"></i></span><span>Nouveau</span>
+    </button>
+  }
+  <button type="button" [class.active]="sheetOpen || active === 'parametres' || active === 'utilisateurs' || active === 'monitoring' || active === 'profil'"
+          (click)="sheetOpen = true" [attr.aria-expanded]="sheetOpen" aria-controls="menu-sheet">
+    <i class="bi bi-list" aria-hidden="true"></i><span>Menu</span>
+  </button>
+</nav>
+
+@if (sheetOpen) {
+  <div class="backdrop" (click)="sheetOpen = false" aria-hidden="true"></div>
+  <div class="sheet" id="menu-sheet" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="sheet-profile">
+      <span class="avatar" aria-hidden="true">{{ initiale }}</span>
+      <span class="account-text">
+        <strong>{{ user?.username }}</strong>
+        <small>{{ roleLabel }}@if (ecoleLibelle) { · {{ ecoleLibelle }} }</small>
+      </span>
+      <button type="button" class="sheet-close" (click)="sheetOpen = false" aria-label="Fermer le menu">
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </div>
+    @if (isAdmin) {
+      <p class="sheet-section">Administration</p>
+      <a class="sheet-link" routerLink="/app/donnees"><i class="bi bi-gear" aria-hidden="true"></i> Paramètres</a>
+      <a class="sheet-link" routerLink="/app/users"><i class="bi bi-people" aria-hidden="true"></i> Utilisateurs &amp; rôles</a>
+      <a class="sheet-link" routerLink="/app/monitoring"><i class="bi bi-activity" aria-hidden="true"></i> Monitoring</a>
+    }
+    <p class="sheet-section">Compte</p>
+    <a class="sheet-link" routerLink="/app/form-update"><i class="bi bi-person" aria-hidden="true"></i> Mon profil</a>
+    <button type="button" class="sheet-link sheet-logout" (click)="logout()">
+      <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Déconnexion
+    </button>
+  </div>
+}

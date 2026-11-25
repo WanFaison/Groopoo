@@ -1,0 +1,60 @@
+/* Critères : « Afficher les [3] meilleurs groupes [par coach] [Afficher] » */
+.criteria-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1.25rem 1rem;
+}
+
+.criteria-label {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.criteria-number {
+  width: 5.5rem;
+}
+
+.criteria-select {
+  width: auto;
+  min-width: 14rem;
+}
+
+/* Sélection des finalistes */
+.final-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-border-soft);
+}
+
+/* Modifications non enregistrées : bien visibles. */
+.final-bar-pending {
+  background: var(--color-warning-bg);
+  border-color: #fde68a;
+}
+
+.final-bar-text {
+  margin-right: auto;
+  font-size: 0.875rem;
+}
+
+.final-bar-text .bi {
+  margin-right: 0.35rem;
+}
+
+.final-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.final-cell .form-check-input {
+  margin: 0;
+}

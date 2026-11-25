@@ -10,4 +10,5 @@ export interface AuthService {
   getToken(): any;
   getUser(): LogUser;
   setUser(loggedUser: any): void;
+  can(permission: string, user?: LogUser): boolean;
 }

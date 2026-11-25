@@ -27,9 +27,13 @@ class EcoleRepository extends ServiceEntityRepository
         $this->entityManager->flush();
     }
 
-    public function findAllUnarchived(): array
+    public function findAllUnarchived(?array $allowedIds = null): array
     {
-        return $this->createQueryBuilder('n')
+        $builder = $this->createQueryBuilder('n');
+        if ($allowedIds !== null) {
+            $builder->andWhere('n.id IN (:allowedIds)')->setParameter('allowedIds', $allowedIds ?: [0]);
+        }
+        return $builder
             ->where('n.isArchived = :isArchived')
             ->setParameter('isArchived', false)
             ->orderBy('n.id', 'ASC')
@@ -55,9 +59,12 @@ class EcoleRepository extends ServiceEntityRepository
         ->getOneOrNullResult();
     }
 
-    public function findAllPaginated(int $page, int $limit, string $keyword): Paginator
+    public function findAllPaginated(int $page, int $limit, string $keyword, ?array $allowedIds = null): Paginator
     {
         $queryBuilder = $this->createQueryBuilder('r');
+        if ($allowedIds !== null) {
+            $queryBuilder->andWhere('r.id IN (:allowedIds)')->setParameter('allowedIds', $allowedIds ?: [0]);
+        }
         if (!empty($keyword)) {
             $queryBuilder->andWhere('r.libelle LIKE :keyword')
                 ->setParameter('keyword', '%' . $keyword . '%');

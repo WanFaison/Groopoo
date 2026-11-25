@@ -1,0 +1,104 @@
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  background: rgba(23, 36, 38, 0.5);
+}
+
+.dialog {
+  position: fixed;
+  z-index: 1060;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(23, 36, 38, 0.25);
+  padding: 24px;
+  outline: none;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.dialog-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-accent-light);
+  color: var(--color-accent);
+  font-size: 1.15rem;
+}
+.tone-warning .dialog-icon {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+.tone-danger .dialog-icon {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+.dialog-title {
+  flex: 1;
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.dialog-close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.dialog-close:hover {
+  background: var(--color-border-soft);
+}
+
+.dialog-body {
+  color: var(--color-text-secondary);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 22px;
+}
+.dialog-actions:empty {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  /* Mobile : la fenêtre devient une feuille qui monte du bas. */
+  .dialog {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    width: 100%;
+    border-radius: 18px 18px 0 0;
+    padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .dialog-actions {
+    flex-direction: column-reverse;
+  }
+  .dialog-actions ::ng-deep .btn {
+    width: 100%;
+    min-height: 48px;
+  }
+}

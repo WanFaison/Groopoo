@@ -1,3 +1,4 @@
-<div *ngIf="loadingService.loading$ | async" class="loader-overlay">
-    <div class="loader"></div>
+<!-- Loader Overlay -->
+<div role="status" aria-label="Chargement en cours" class="loader-overlay" *ngIf="loadingService.loading$ | async">
+  <div class="loader"></div>
 </div>

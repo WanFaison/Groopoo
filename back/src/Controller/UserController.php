@@ -18,6 +18,7 @@ use App\Repository\ProfileRepository;
 use App\Service\UserService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 class UserController extends AbstractController
 {
@@ -55,35 +56,68 @@ class UserController extends AbstractController
     #[Route('/api/add-user', name: 'api_add_user', methods: ['POST'])]
     public function addUser(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-        $nom = $data['nom'] ?? null;
-        $prenom = $data['prenom'] ?? null;
-        $email = $data['email'] ?? null;
-        $ecole = $data['ecole'] ?? null;
-        $profil = $data['profil'] ?? null;
-
-
-        if($email){
-            $user = $this->userRepository->createUser('passer', $email, $nom, $prenom);
-            $user->setArchived(false);
-            $user->addRole(Role::fromName($profil));
-            if($profil=='ECOLE_ADMIN' || $profil=='COACH'){
-                if(($ecole) && (count($ecole)>0)){
-                    foreach($ecole as $e){
-                        $user->addEcole($this->ecoleRepository->find($e));
-                    }
-                }
+        $data = $request->toArray();
+        foreach (['nom', 'prenom', 'email', 'profil'] as $field) {
+            if (!isset($data[$field]) || !is_string($data[$field]) || trim($data[$field]) === '') {
+                throw new \InvalidArgumentException('Champ requis : '.$field);
             }
-
-            $this->userRepository->addOrUpdate($user);
-
-            return RestResponse::requestResponse('user created!', $email, JsonResponse::HTTP_OK);
         }
-
-        return RestResponse::requestResponse('failed to create', $email, JsonResponse::HTTP_BAD_REQUEST);
+        $email = mb_strtolower(trim($data['email']));
+        $role = Role::fromName($data['profil']);
+        $telephone = $data['telephone'] ?? '';
+        if (!is_string($telephone) || mb_strlen(trim($telephone)) > 20) {
+            throw new \InvalidArgumentException('Téléphone invalide (20 caractères maximum)');
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 60 || !$role) {
+            throw new \InvalidArgumentException('Email ou profil invalide');
+        }
+        if ($this->userRepository->findOneBy(['email' => $email])) {
+            return new JsonResponse(['error' => 'Cet email existe déjà'], 409);
+        }
+        $ecoles = $data['ecole'] ?? [];
+        if (!is_array($ecoles) || (in_array($role, [Role::ECOLE_ADMIN, Role::COACH], true) && !$ecoles)) {
+            throw new \InvalidArgumentException('Sélectionnez au moins une école');
+        }
+        $password = bin2hex(random_bytes(10));
+        $user = $this->userRepository->createUser($password, $email, trim($data['nom']), trim($data['prenom']));
+        $user->setArchived(false)->addRole($role);
+        if (trim($telephone) !== '') {
+            $user->setTelephone(trim($telephone));
+        }
+        foreach ($ecoles as $id) {
+            $ecole = $this->ecoleRepository->find($id);
+            if (!$ecole) {
+                throw new \InvalidArgumentException('École introuvable');
+            }
+            $user->addEcole($ecole);
+        }
+        $this->userRepository->addOrUpdate($user);
+        return RestResponse::requestResponse('Utilisateur créé', [
+            'username' => $user->getUsername(),
+            'initialPassword' => $password,
+        ], JsonResponse::HTTP_CREATED);
     }
 
-    #[Route('/api/user-modif', name: 'api_user_modif', methods: ['GET'])]
+    #[Route('/api/reset-user-password', name: 'api_reset_user_password', methods: ['POST'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function resetPassword(Request $request, UserPasswordHasherInterface $passwordHasher): JsonResponse
+    {
+        $id = filter_var($request->toArray()['user'] ?? null, FILTER_VALIDATE_INT);
+        if (!$id || $id < 1) throw new \InvalidArgumentException('Identifiant utilisateur invalide.');
+        $user = $this->userRepository->find($id);
+        if (!$user) throw $this->createNotFoundException('Utilisateur introuvable.');
+        if ($user->isArchived()) throw new \InvalidArgumentException('Réactivez ce compte avant de réinitialiser son mot de passe.');
+        $password = bin2hex(random_bytes(10));
+        $user->setPassword($passwordHasher->hashPassword($user, $password));
+        $this->userRepository->addOrUpdate($user);
+        $response = RestResponse::requestResponse('Mot de passe réinitialisé.', [
+            'username'=>$user->getUsername(), 'email'=>$user->getEmail(), 'initialPassword'=>$password,
+        ], JsonResponse::HTTP_OK);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        return $response;
+    }
+
+    #[Route('/api/user-modif', name: 'api_user_modif', methods: ['PATCH'])]
     public function archiveUser(Request $request): JsonResponse
     {
         $userId = $request->query->getInt('user', 0);
@@ -100,37 +134,145 @@ class UserController extends AbstractController
         return RestResponse::requestResponse('User has been updated', 1, JsonResponse::HTTP_OK);
     }
 
+    /** Fiche d'un utilisateur pour le formulaire de modification (administrateurs). */
+    #[Route('/api/user-details', name: 'api_user_details', methods: ['GET'])]
+    public function userDetails(Request $request): JsonResponse
+    {
+        $user = $this->userRepository->find($request->query->getInt('user')) ?? throw $this->createNotFoundException('Utilisateur introuvable');
+        return new JsonResponse(['results' => [
+            'id' => $user->getId(), 'username' => $user->getUsername(),
+            'nom' => $user->getNom(), 'prenom' => $user->getPrenom(), 'email' => $user->getEmail(),
+            'telephone' => $user->getTelephone() === 'xx-xxx-xx-xx' ? '' : $user->getTelephone(),
+            'role' => $user->getRoles()[0] ?? null,
+            'ecoles' => array_values(array_map(static fn ($e) => $e->getId(), $user->getEcoles()->toArray())),
+        ], 'status' => JsonResponse::HTTP_OK]);
+    }
+
+    /**
+     * Modification d'un utilisateur par un administrateur : identité et organisations.
+     * Les organisations envoyées remplacent les anciennes. L'email doit rester unique.
+     * Le profil (rôle) n'est pas modifié ici ; les droits se règlent dans « Rôles & permissions ».
+     */
+    #[Route('/api/user-update', name: 'api_user_update', methods: ['PATCH'])]
+    public function adminUpdateUser(Request $request): JsonResponse
+    {
+        $data = $request->toArray();
+        $id = filter_var($data['id'] ?? null, FILTER_VALIDATE_INT);
+        $user = $id ? $this->userRepository->find($id) : null;
+        if (!$user) {
+            throw $this->createNotFoundException('Utilisateur introuvable');
+        }
+        $ids = $data['ecoles'] ?? null;
+        if (!is_array($ids)) {
+            throw new \InvalidArgumentException('Organisations invalides');
+        }
+        $ecoles = [];
+        foreach (array_unique($ids) as $ecoleId) {
+            $ecole = filter_var($ecoleId, FILTER_VALIDATE_INT) ? $this->ecoleRepository->find((int) $ecoleId) : null;
+            if (!$ecole) {
+                throw new \InvalidArgumentException('Organisation introuvable');
+            }
+            $ecoles[] = $ecole;
+        }
+        $roles = $user->getRoles();
+        if (!$ecoles && (in_array(Role::ECOLE_ADMIN->value, $roles, true) || in_array(Role::COACH->value, $roles, true))) {
+            throw new \InvalidArgumentException('Sélectionnez au moins une organisation pour ce profil');
+        }
+        if ($conflict = $this->applyIdentity($user, $data)) {
+            return $conflict;
+        }
+        foreach ($user->getEcoles()->toArray() as $old) {
+            if (!in_array($old, $ecoles, true)) $user->removeEcole($old);
+        }
+        foreach ($ecoles as $ecole) {
+            $user->addEcole($ecole);
+        }
+        $this->userRepository->addOrUpdate($user);
+        return RestResponse::requestResponse('Utilisateur modifié', $user->getId(), JsonResponse::HTTP_OK);
+    }
+
+    /**
+     * Modification d'un coach par un administrateur (Base de données > Coachs).
+     * L'organisation choisie est ajoutée au coach sans retirer ses autres organisations.
+     */
+    #[Route('/api/coach-update', name: 'api_coach_update', methods: ['PATCH'])]
+    public function updateCoach(Request $request): JsonResponse
+    {
+        $data = $request->toArray();
+        $id = filter_var($data['id'] ?? null, FILTER_VALIDATE_INT);
+        $coach = $id ? $this->userRepository->find($id) : null;
+        if (!$coach || !in_array(Role::COACH->value, $coach->getRoles(), true)) {
+            throw $this->createNotFoundException('Coach introuvable');
+        }
+        if ($conflict = $this->applyIdentity($coach, $data)) {
+            return $conflict;
+        }
+        $ecoleId = filter_var($data['ecole'] ?? null, FILTER_VALIDATE_INT);
+        if ($ecoleId) {
+            $ecole = $this->ecoleRepository->find($ecoleId) ?? throw new \InvalidArgumentException('Organisation introuvable');
+            $coach->addEcole($ecole);
+        }
+        $this->userRepository->addOrUpdate($coach);
+        return RestResponse::requestResponse('Coach modifié', $coach->getId(), JsonResponse::HTTP_OK);
+    }
+
+    /**
+     * Nom, prénom, email et téléphone. Un email déjà utilisé par un autre compte est refusé (409)
+     * et l'utilisateur n'est alors pas modifié.
+     */
+    private function applyIdentity(User $user, array $data): ?JsonResponse
+    {
+        foreach (['nom' => 50, 'prenom' => 50, 'email' => 60] as $field => $max) {
+            if (!is_string($data[$field] ?? null) || trim($data[$field]) === '' || mb_strlen(trim($data[$field])) > $max) {
+                throw new \InvalidArgumentException('Champ requis ou trop long : '.$field);
+            }
+        }
+        $email = mb_strtolower(trim($data['email']));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new \InvalidArgumentException('Email invalide');
+        }
+        $other = $this->userRepository->findOneBy(['email' => $email]);
+        if ($other && $other->getId() !== $user->getId()) {
+            return new JsonResponse(['error' => 'Cet email est déjà utilisé par un autre compte'], 409);
+        }
+        $telephone = $data['telephone'] ?? '';
+        if (!is_string($telephone) || mb_strlen(trim($telephone)) > 20) {
+            throw new \InvalidArgumentException('Téléphone invalide (20 caractères maximum)');
+        }
+        $user->setNom(trim($data['nom']))->setPrenom(trim($data['prenom']))->setEmail($email)
+            ->setTelephone(trim($telephone) !== '' ? trim($telephone) : null);
+        return null;
+    }
+
     #[Route('/api/modif-user', name: 'api_modif_user', methods: ['POST'])]
     public function updateUser(Request $request, UserPasswordHasherInterface $passwordHasher): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-        $uid = $data['id'] ?? null;
-        $username = $data['username'] ?? null;
-        $pswd1 = $data['pswd1'] ?? null;
-        $pswd2 = $data['pswd2'] ?? null;
-
-        $user = $this->userRepository->find($uid);
-        if (!$user) {
-            return new JsonResponse(['error' => 'User not found'], JsonResponse::HTTP_NOT_FOUND);
+        $data = $request->toArray();
+        $user = $this->getUser();
+        if (!$user instanceof User || (int) ($data['id'] ?? 0) !== $user->getId()) {
+            throw $this->createAccessDeniedException('Vous pouvez modifier uniquement votre compte');
         }
-
-        if(!empty($username)){
-            if(($this->userRepository->findOneBy(['username' => $username])) && ($username != $user->getUsername())){
-                return RestResponse::requestResponse('Ce username existe deja', 1, JsonResponse::HTTP_OK);
-            }else{
-                $user->setUsername($username);
-            }
+        $username = $data['username'] ?? '';
+        $oldPassword = $data['pswd1'] ?? '';
+        $newPassword = $data['pswd2'] ?? '';
+        if (!is_string($username) || trim($username) === '' || strlen($username) > 100 || !is_string($oldPassword) || !is_string($newPassword)) {
+            throw new \InvalidArgumentException('Données du compte invalides');
         }
-        if(!empty($pswd1)){
-            if ($passwordHasher->isPasswordValid($user, $pswd1)){
-                $hashedPassword = $passwordHasher->hashPassword($user, $pswd2);
-                $user->setPassword($hashedPassword);
-            }else{
-                return RestResponse::requestResponse('Mot de passe incorrect', 2, JsonResponse::HTTP_OK);
-            }
+        if (!$passwordHasher->isPasswordValid($user, $oldPassword)) {
+            return RestResponse::requestResponse('Mot de passe incorrect', 2, JsonResponse::HTTP_BAD_REQUEST);
         }
-
+        if ($newPassword !== '' && strlen($newPassword) < 6) {
+            throw new \InvalidArgumentException('Le mot de passe doit contenir au moins 6 caractères');
+        }
+        $existing = $this->userRepository->findOneBy(['username' => trim($username)]);
+        if ($existing && $existing->getId() !== $user->getId()) {
+            return RestResponse::requestResponse('Ce nom existe déjà', 1, JsonResponse::HTTP_CONFLICT);
+        }
+        $user->setUsername(trim($username));
+        if ($newPassword !== '') {
+            $user->setPassword($passwordHasher->hashPassword($user, $newPassword));
+        }
         $this->userRepository->addOrUpdate($user);
-        return RestResponse::requestResponse('User updated', 0, JsonResponse::HTTP_OK);
+        return RestResponse::requestResponse('Compte modifié', 0, JsonResponse::HTTP_OK);
     }
 }

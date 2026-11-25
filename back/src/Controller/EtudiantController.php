@@ -55,6 +55,7 @@ class EtudiantController extends AbstractController
                     'Classe' => $edt->getClasse(),
                     'Niveau' => $edt->getNiveau(),
                     'Filiere' => $edt->getFiliere(),
+                    'Nationalite' => $edt->getNationalite(),
                 ];
             }
         }
@@ -75,6 +76,7 @@ class EtudiantController extends AbstractController
                     'nom' => $dto->getNom(),
                     'prenom' => $dto->getPrenom(),
                     'sexe' => $dto->getSexe(),
+                    'nationalite' => $dto->getNationalite(),
                     'classe' => $dto->getClasse()
                     ];
         }
@@ -82,25 +84,42 @@ class EtudiantController extends AbstractController
         return RestResponse::linearResponse($dto, 1, JsonResponse::HTTP_OK);
     }
 
-    #[Route('/api/etudiant-transfer', name: 'api_etudiant_transfer', methods: ['GET'])]
-    public function transferEtudiant(Request $request): JsonResponse
+    #[Route('/api/etudiant-transfer', name: 'api_etudiant_transfer', methods: ['PATCH'])]
+    public function transferEtudiant(Request $request, \App\Service\NoteService $notes): JsonResponse
     {
         $etudiantId = $request->query->getInt('etudiant', 0);
         $groupeId = $request->query->getInt('groupe', 0);
         $etudiant = $this->etudiantRepository->find($etudiantId);
         $groupe = $this->groupeRepository->find($groupeId);
 
-        if($etudiant && $groupe){
-            $groupe->addEtudiant($etudiant);
-            $this->groupeRepository->addOrUpdate($groupe);
-            $this->etudiantRepository->addOrUpdate($etudiant);
-            return RestResponse::requestResponse('etudiant transferer avec succes', 0, JsonResponse::HTTP_OK);
-        }else{
+        if(!$etudiant || !$groupe){
             return RestResponse::requestResponse('etudiant ou groupe non-trouve', 1, JsonResponse::HTTP_OK);
         }
+        $ancien = $etudiant->getGroupe();
+        $liste = $groupe->getListe();
+        // Même liste uniquement : les absences (journées de la liste) suivent l'étudiant.
+        if ($ancien && $ancien->getListe() !== $liste) {
+            throw new \InvalidArgumentException('Un étudiant ne peut être transféré que vers un groupe de la même liste.');
+        }
+        if ($liste && ($liste->isArchived() || $liste->isComplete())) {
+            throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Cette liste est verrouillée ou archivée.');
+        }
+        if ($ancien === $groupe) {
+            return RestResponse::requestResponse('L’étudiant est déjà dans ce groupe', 0, JsonResponse::HTTP_OK);
+        }
+        $ancien?->removeEtudiant($etudiant);
+        $groupe->addEtudiant($etudiant);
+        // Effectifs à jour et note recalculée avec la note du nouveau groupe (absences déduites).
+        $ancien?->setTaille($ancien->getEtudiant()->count());
+        $groupe->setTaille($groupe->getEtudiant()->count());
+        $notes->recomputeStudent($etudiant, $groupe);
+        if ($ancien) $this->groupeRepository->addOrUpdate($ancien);
+        $this->groupeRepository->addOrUpdate($groupe);
+        $this->etudiantRepository->addOrUpdate($etudiant);
+        return RestResponse::requestResponse('etudiant transferer avec succes', 0, JsonResponse::HTTP_OK);
     }
 
-    #[Route('/api/etudiant-delete', name: 'api_etudiant_delete', methods: ['GET'])]
+    #[Route('/api/etudiant-delete', name: 'api_etudiant_delete', methods: ['DELETE'])]
     public function deleteEtudiant(Request $request): JsonResponse
     {
         $etudiantId = $request->query->getInt('etudiant', 0);
@@ -117,7 +136,7 @@ class EtudiantController extends AbstractController
     #[Route('/api/etudiant-to-liste', name: 'api_etudiant_to_liste', methods: ['POST'])]
     public function addEtudiantToListe(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
+        $data = $request->toArray();
         $groupeId = $data['groupe'] ?? 0;
         $nom = $data['etdForm']['nom'] ?? null;
         $prenom = $data['etdForm']['prenom'] ?? null;
@@ -147,7 +166,7 @@ class EtudiantController extends AbstractController
     #[Route('/api/etudiant-export', name: 'api_etudiant_export', methods: ['POST'])]
     public function exportEtudiantListe(Request $request): BinaryFileResponse
     {
-        $data = json_decode($request->getContent(), true);
+        $data = $request->toArray();
         $etudiants = $data['etudiants'] ?? [];
 
         $excelFile = $this->exportService->makeSheetEtudiantListe($etudiants);

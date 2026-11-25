@@ -1,0 +1,308 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+/* En-tête commun, fixé en haut au défilement (du fil d'Ariane jusqu'aux étapes). */
+.projet-head {
+  position: sticky;
+  top: var(--nav-height);
+  z-index: 60;
+  padding: 12px 1.5rem 0;
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.head-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+}
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+.crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.crumbs li + li::before {
+  content: '›';
+  margin: 0 2px;
+}
+.crumbs a {
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crumbs a:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+.crumbs [aria-current] {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+.btn-compact {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--color-accent-soft);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.btn-compact:hover {
+  background: var(--color-accent-light);
+}
+
+.head-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 6px;
+}
+.title-block {
+  min-width: 0;
+}
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.projet-titre {
+  margin: 0;
+  min-width: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.btn-pencil {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.btn-pencil:hover {
+  background: var(--brand-surface-2);
+  color: var(--color-accent);
+}
+.meta {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+.head-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn-compact-h {
+  height: 32px;
+  border-radius: 8px;
+}
+.small {
+  font-size: 0.7rem;
+}
+
+/* Menus Exporter et ⋯ */
+.menu-wrap {
+  position: relative;
+}
+.btn-dots {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.btn-dots:hover,
+.btn-dots[aria-expanded='true'] {
+  background: var(--brand-surface-2);
+  color: var(--color-text-primary);
+}
+.action-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 70;
+  min-width: 260px;
+  padding: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+}
+.action-menu button,
+.action-menu a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+  text-align: left;
+  text-decoration: none;
+}
+.action-menu button:hover,
+.action-menu a:hover {
+  background: var(--color-bg);
+}
+.action-menu i {
+  width: 18px;
+  color: var(--color-text-secondary);
+}
+.action-menu small {
+  width: 100%;
+  padding-left: 28px;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+.action-menu hr {
+  margin: 4px 0;
+  border-color: var(--color-border);
+  opacity: 1;
+}
+.action-menu .danger,
+.action-menu .danger i {
+  color: var(--color-danger);
+}
+
+/* Barre d'étapes : une ligne, glisse horizontalement sur écran étroit (sans barre visible). */
+.steps {
+  margin-top: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.steps::-webkit-scrollbar {
+  display: none;
+}
+.steps ol {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.step:hover {
+  background: var(--brand-surface-2);
+  color: var(--color-text-primary);
+}
+.step.active {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+.pastille {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--brand-surface-2);
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.step.active .pastille {
+  background: var(--color-accent);
+  color: #fff;
+}
+.pastille.fait,
+.step.active .pastille.fait {
+  background: var(--color-success);
+  color: #fff;
+}
+.pastille.surveiller,
+.step.active .pastille.surveiller {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+.step-etat {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-surface-2);
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.etape {
+  flex: 1;
+}
+.field-error {
+  margin: 6px 0 0;
+}
+
+@media (max-width: 767px) {
+  .projet-head {
+    padding: 10px 1rem 0;
+  }
+  .crumbs li:nth-child(-n + 2) {
+    display: none;
+  }
+  .crumbs li + li:nth-child(3)::before {
+    content: none;
+  }
+  .head-title {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .projet-titre {
+    font-size: 1.25rem;
+  }
+  .step-label {
+    font-size: 0.8125rem;
+  }
+}

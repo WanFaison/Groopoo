@@ -3,7 +3,7 @@ import { EtudiantService } from "../etudiant.service";
 import { Observable, retry } from "rxjs";
 import { EtudiantCreate, EtudiantCreateXlsx, EtudiantModel } from "../../models/etudiant.model";
 import { RequestResponse, RestResponse } from "../../models/rest.response";
-import { environment } from "../../../../environments/environment.development";
+import { environment } from "../../../../environments/environment";
 import { HttpClient, HttpHeaders } from "@angular/common/http";
 
 @Injectable({
@@ -24,11 +24,11 @@ export class EtudiantServiceImpl implements EtudiantService{
     }
 
     deleteEtudiant(etudiant: number): Observable<RequestResponse> {
-        return this.http.get<RequestResponse>(`${environment.APIURL}/etudiant-delete?etudiant=${etudiant}`);
+        return this.http.delete<RequestResponse>(`${environment.APIURL}/etudiant-delete?etudiant=${etudiant}`);
     }
     
     transferEtudiant(etudiant: number, groupe: number): Observable<RequestResponse> {
-        return this.http.get<RequestResponse>(`${environment.APIURL}/etudiant-transfer?etudiant=${etudiant}&groupe=${groupe}`);
+        return this.http.patch<RequestResponse>(`${environment.APIURL}/etudiant-transfer?etudiant=${etudiant}&groupe=${groupe}`, null);
     }
 
     findById(etudiant: number): Observable<RestResponse<EtudiantModel>> {

@@ -1,0 +1,25 @@
+.groupes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.groupes {
+  max-height: 240px;
+  overflow-y: auto;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+.muted {
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+}
+.btn-link-action {
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+}

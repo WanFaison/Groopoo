@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { NotifyService } from '../../services/notify.service';
+import { ExcelImportComponent } from '../../components/excel-import/excel-import.component';
+import { Component, OnInit, inject } from '@angular/core';
 import { EcoleModel } from '../../models/ecole.model';
 import { RequestResponse, RestResponse } from '../../models/rest.response';
 import { Router } from '@angular/router';
@@ -11,11 +13,12 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 
 @Component({
   selector: 'app-organisation',
-  imports: [FormsModule, ReactiveFormsModule, CommonModule],
+  imports: [ExcelImportComponent, FormsModule, ReactiveFormsModule, CommonModule],
   templateUrl: './organisation.html',
   styleUrl: './organisation.css'
 })
 export class Organisation implements OnInit{
+  private notify = inject(NotifyService);
   ecoleResponse?: RestResponse<EcoleModel[]>;
   keyword:string = '';
   entity:number = 0;
@@ -38,7 +41,6 @@ export class Organisation implements OnInit{
   addObj(){
     if(this.libelle != ''){
       this.ecoleService.addEcole({ data: this.libelle }).subscribe((response:RequestResponse) => {
-              console.log('Response from back-end:', response);
               if(response.data != 0){
                 this.error = true;
                 this.setMsg('Cette organisation existe deja')
@@ -46,19 +48,17 @@ export class Organisation implements OnInit{
                 this.ajout = true;
               }
             }, error => {
-              console.error('Error:', error);
+              this.notify.error(error);
             });
       this.libelle ='';
     }else{
-      console.log('input is EMPTY!!!');
+      this.notify.warning('Saisissez un libellé avant d’ajouter.');
     }
   }
 
   modifEnt(id:any, kw:string = ''){
-    console.log(id, kw)
     this.ecoleService.modifEcole(id, kw).subscribe(
       response=>{
-            console.log(response.message)
             if(response.data != 0){
               this.error = true;
               this.setMsg('Cette organisation existe deja')
@@ -67,7 +67,7 @@ export class Organisation implements OnInit{
             } 
           },        
       error => {
-            console.error('Error sending data', error);
+            this.notify.error(error);
           })
   }
 

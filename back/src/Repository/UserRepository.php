@@ -48,9 +48,12 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
 
     public function createUser(string $password, string $email, string $nom, string $prenom){
         $user = new User();
-        $username = mb_substr($prenom, 0, 1).''.$nom;
-        $index = count($this->findAllByNameEcoleRole($username));
-        $index > 0? $username = $username.''.$index : null;
+        $base = mb_substr(mb_substr(trim($prenom), 0, 1).trim($nom), 0, 90);
+        $username = $base;
+        $index = 1;
+        while ($this->findOneBy(['username' => $username])) {
+            $username = $base.$index++;
+        }
         $user->setUsername($username)
             ->setEmail($email)
             ->setNom($nom)

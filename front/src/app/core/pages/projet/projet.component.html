@@ -1,0 +1,183 @@
+<div class="projet-head">
+  <!-- Ligne fine : fil d'Ariane + Copier le lien -->
+  <div class="head-line">
+    <nav class="crumbs" aria-label="Fil d'Ariane">
+      <ol>
+        <li><a routerLink="/app/projets">Accueil</a></li>
+        <li><a routerLink="/app/projets">Projets</a></li>
+        <li><a [routerLink]="'/app/projets/' + id + '/groupes'">{{ projet?.libelle ?? '…' }}</a></li>
+        <li>
+          @if (sousEcran) {
+            <a [routerLink]="'/app/projets/' + id + '/' + etapeActive">{{ etapeLabel }}</a>
+          } @else {
+            <span aria-current="page">{{ etapeLabel }}</span>
+          }
+        </li>
+        @if (sousEcran) { <li><span aria-current="page">{{ sousEcran }}</span></li> }
+      </ol>
+    </nav>
+    <button type="button" class="btn-compact" (click)="copierLien()"><i class="bi bi-link-45deg" aria-hidden="true"></i> Copier le lien</button>
+  </div>
+
+  <!-- Ligne titre -->
+  <div class="head-title">
+    <div class="title-block">
+      <div class="title-row">
+        <h1 class="projet-titre" [title]="projet?.libelle ?? ''">{{ projet?.libelle ?? 'Chargement…' }}</h1>
+        @if (can('LISTES_GERER') && modifiable) {
+          <button type="button" class="btn-pencil" (click)="ouvrir('renommer')" aria-label="Renommer le projet" title="Renommer">
+            <i class="bi bi-pencil" aria-hidden="true"></i>
+          </button>
+        }
+        @if (projet) {
+          @if (projet.isArchived) { <span class="badge badge-neutral"><i class="bi bi-archive" aria-hidden="true"></i> Archivé</span> }
+          @else if (projet.isComplet) { <span class="badge badge-warning"><i class="bi bi-lock-fill" aria-hidden="true"></i> Verrouillé</span> }
+          @else { <span class="badge badge-success">En cours</span> }
+          @if (projet.isImport) { <span class="badge badge-info">Importé</span> }
+        }
+      </div>
+      @if (projet) {
+        <p class="meta">
+          @if (anneeLibelle) { Année {{ anneeLibelle }} · }{{ projet.ecole }}@if (etats) { · {{ etats.groupes.court }} } · {{ projet.isImport ? 'Importé' : 'Créé' }} le {{ projet.date }}
+        </p>
+      }
+    </div>
+
+    <div class="head-actions">
+      <!-- Sur l'étape Groupes, « Exporter » est dans la barre d'outils de l'étape (spécifications §4.8). -->
+      @if (etapeActive !== 'groupes') {
+      <div class="menu-wrap">
+        <button type="button" class="btn btn-secondary btn-compact-h" (click)="basculerMenu('exporter', $event)"
+                [attr.aria-expanded]="menu === 'exporter'" aria-haspopup="menu">
+          <i class="bi bi-download" aria-hidden="true"></i> Exporter <i class="bi bi-chevron-down small" aria-hidden="true"></i>
+        </button>
+        @if (menu === 'exporter') {
+          <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
+            <button role="menuitem" type="button" (click)="exporter('groupes')"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Groupes et notes</button>
+            <button role="menuitem" type="button" (click)="exporter('classes')"><i class="bi bi-diagram-3" aria-hidden="true"></i> Groupes par classe (département)</button>
+            <button role="menuitem" type="button" (click)="exporter('emargement')"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Feuilles d’émargement</button>
+            @if (user?.role !== 'ROLE_VISITEUR' && user?.role !== 'ROLE_COACH') {
+              <button role="menuitem" type="button" (click)="exporter('salles')"><i class="bi bi-building" aria-hidden="true"></i> Répartition des salles</button>
+              <button role="menuitem" type="button" (click)="exporter('jurys')"><i class="bi bi-people" aria-hidden="true"></i> Jurys</button>
+            }
+            <button role="menuitem" type="button" (click)="exporter('pdf')"><i class="bi bi-filetype-pdf" aria-hidden="true"></i> Groupes (PDF)</button>
+          </div>
+        }
+      </div>
+      }
+
+      @if (can('LISTES_GENERER') || can('LISTES_GERER') || can('COACHS_JURYS') || isAdmin) {
+        <div class="menu-wrap">
+          <button type="button" class="btn-dots" (click)="basculerMenu('plus', $event)" [attr.aria-expanded]="menu === 'plus'"
+                  aria-haspopup="menu" aria-label="Autres actions du projet">
+            <i class="bi bi-three-dots" aria-hidden="true"></i>
+          </button>
+          @if (menu === 'plus') {
+            <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
+              @if (can('LISTES_GENERER') && modifiable) {
+                <button role="menuitem" type="button" (click)="ouvrir('regenerer')"><i class="bi bi-shuffle" aria-hidden="true"></i> Régénérer les groupes…</button>
+              }
+              @if (can('LISTES_GENERER')) {
+                <button role="menuitem" type="button" (click)="reutiliser()"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Réutiliser <small>Nouveau projet avec ces membres</small></button>
+              }
+              <a role="menuitem" [routerLink]="'/app/projets/' + id + '/groupes/rotation'"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Rotation sans répétition <span class="badge badge-highlight">Pass Projet</span></a>
+              @if (can('COACHS_JURYS') && modifiable) {
+                <a role="menuitem" [routerLink]="'/app/projets/' + id + '/coachs/salles'"><i class="bi bi-building" aria-hidden="true"></i> Répartition des salles</a>
+              }
+              @if (can('LISTES_GERER') && !projet?.isArchived) {
+                <hr />
+                @if (projet?.isComplet) {
+                  <button role="menuitem" type="button" (click)="verrouiller(false)"><i class="bi bi-unlock" aria-hidden="true"></i> Déverrouiller</button>
+                } @else {
+                  <button role="menuitem" type="button" (click)="ouvrir('verrouiller')"><i class="bi bi-lock" aria-hidden="true"></i> Verrouiller…</button>
+                }
+              }
+              @if (isAdmin) {
+                <button role="menuitem" type="button" (click)="archiver()">
+                  <i class="bi" [class.bi-archive]="!projet?.isArchived" [class.bi-arrow-counterclockwise]="projet?.isArchived" aria-hidden="true"></i>
+                  {{ projet?.isArchived ? 'Restaurer' : 'Archiver' }}
+                </button>
+                <hr />
+                <button role="menuitem" type="button" class="danger" (click)="ouvrir('supprimer')"><i class="bi bi-trash3" aria-hidden="true"></i> Supprimer…</button>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Barre d'étapes -->
+  <nav class="steps" aria-label="Étapes du projet">
+    <ol>
+      @for (e of etapes; track e.cle) {
+        @let etat = etats?.[e.cle];
+        <li>
+          <a [routerLink]="'/app/projets/' + id + '/' + e.cle" class="step" [class.active]="etapeActive === e.cle"
+             [attr.aria-current]="etapeActive === e.cle ? 'step' : null" [title]="etat ? etat.detail : ''">
+            <span class="pastille" [class.fait]="etat?.statut === 'fait'" [class.surveiller]="etat?.statut === 'surveiller'" aria-hidden="true">
+              @if (etat?.statut === 'fait') { <i class="bi bi-check-lg"></i> }
+              @else if (etat?.statut === 'surveiller') { <i class="bi bi-exclamation-triangle-fill"></i> }
+              @else { {{ e.num }} }
+            </span>
+            <span class="step-label">{{ e.num }}. {{ e.label }}</span>
+            @if (etat && etatVisible(e)) { <span class="step-etat">{{ etat.court }}</span> }
+            @if (etat) {
+              <span class="visually-hidden">: {{ etat.statut === 'fait' ? 'terminée' : etat.statut === 'surveiller' ? 'à surveiller' : 'à faire' }}, {{ etat.detail }}</span>
+            }
+          </a>
+        </li>
+      }
+    </ol>
+  </nav>
+</div>
+
+<div class="etape">
+  <router-outlet />
+</div>
+<app-foot />
+
+<!-- Fenêtres -->
+<app-dialog [open]="dialogue === 'renommer'" title="Renommer le projet" icon="bi-pencil" (closed)="fermer()">
+  <label class="form-label" for="nouveau-nom">Nom du projet</label>
+  <input id="nouveau-nom" class="form-control" [(ngModel)]="nouveauNom" (keydown.enter)="renommer()" autocomplete="off" />
+  @if (erreurDialogue) { <p class="field-error" role="alert">{{ erreurDialogue }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="renommer()" [disabled]="enCours || !nouveauNom.trim()">Renommer</button>
+  </div>
+</app-dialog>
+
+<app-dialog [open]="dialogue === 'regenerer'" title="Régénérer les groupes ?" icon="bi-shuffle" tone="danger" (closed)="fermer()">
+  <p>Les {{ projet?.count ?? '' }} groupes actuels seront remplacés par une nouvelle répartition. Les affectations de coachs, salles et thématiques
+    et les notes de groupe seront perdues.</p>
+  <p class="mb-0">Pour garder ce projet intact, utilisez plutôt <strong>Réutiliser</strong>.</p>
+  @if (erreurDialogue) { <p class="field-error" role="alert">{{ erreurDialogue }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-danger" (click)="regenerer()" [disabled]="enCours">Régénérer les groupes</button>
+  </div>
+</app-dialog>
+
+<app-dialog [open]="dialogue === 'verrouiller'" title="Verrouiller le projet ?" icon="bi-lock" tone="warning" (closed)="fermer()">
+  <p class="mb-0">Plus aucune modification ne sera possible. Un administrateur peut déverrouiller le projet.</p>
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="verrouiller(true)" [disabled]="enCours">Verrouiller</button>
+  </div>
+</app-dialog>
+
+<app-dialog [open]="dialogue === 'supprimer'" title="Supprimer le projet ?" icon="bi-trash3" tone="danger" (closed)="fermer()">
+  <p>Le projet <strong>{{ projet?.libelle }}</strong>, ses groupes, ses journées et ses notes seront supprimés. Cette action est définitive.</p>
+  <label class="form-label" for="confirm-nom-projet">Pour confirmer, saisissez le nom du projet : <strong>{{ projet?.libelle }}</strong></label>
+  <input id="confirm-nom-projet" class="form-control" [(ngModel)]="nomSaisi" autocomplete="off" spellcheck="false" (keydown.enter)="supprimer()" />
+  @if (erreurDialogue) { <p class="field-error" role="alert">{{ erreurDialogue }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    @if (!projet?.isArchived) {
+      <button type="button" class="btn btn-secondary" (click)="fermer(); archiver()"><i class="bi bi-archive" aria-hidden="true"></i> Archiver plutôt</button>
+    }
+    <button type="button" class="btn btn-danger" (click)="supprimer()" [disabled]="!nomConfirme || enCours"
+            [title]="nomConfirme ? '' : 'Saisissez exactement le nom du projet pour activer la suppression.'">Supprimer définitivement</button>
+  </div>
+</app-dialog>

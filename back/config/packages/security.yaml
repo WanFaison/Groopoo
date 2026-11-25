@@ -18,10 +18,7 @@ security:
             pattern: ^/api/
             stateless: true
             provider: app_user_provider
-            json_login:
-                check_path: /api/login
-                username_path: username
-                password_path: password
+            user_checker: App\Security\AccountStatusChecker
             custom_authenticators:
                     - lexik_jwt_authentication.jwt_token_authenticator
                     #- Lexik\Bundle\JWTAuthenticationBundle\Security\Authenticator\JWTAuthenticator
@@ -50,10 +47,12 @@ security:
     # Easy way to control access for large sections of your site
     # Note: Only the *first* access control that matches will be used
     access_control:
-        # - { path: ^/admin, roles: ROLE_ADMIN }
-        # - { path: ^/login, roles: IS_AUTHENTICATED_ANONYMOUS }
-        # - { path: ^/api/login, roles: IS_AUTHENTICATED_ANONYMOUSLY }
-        # - { path: ^/api/, roles: IS_AUTHENTICATED_FULLY }
+        - { path: ^/api/login$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/, roles: PUBLIC_ACCESS, methods: [OPTIONS] }
+        - { path: ^/api/(lister-users|add-user|reset-user-password|import-users|users-import-template|user-modif|add-annee|annee-modif|add-ecole|ecole-modif|add-theme|theme-modif|remove-empty-groups|permissions-catalogue|user-permissions|import-referentiel|coach-update|user-details|user-update|role-permissions|monitoring/logs|monitoring/stats)$, roles: ROLE_ADMIN }
+        # Les écritures sont contrôlées par App\EventSubscriber\PermissionSubscriber
+        # (permissions octroyées par l'administrateur, sinon responsables uniquement).
+        - { path: ^/api/, roles: IS_AUTHENTICATED_FULLY }
 
 when@test:
     security:

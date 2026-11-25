@@ -1,2 +1,7 @@
-doctrine_fixtures:
-    purger: null
+when@dev:
+    doctrine_fixtures:
+        purger: null
+
+when@test:
+    doctrine_fixtures:
+        purger: null

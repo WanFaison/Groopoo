@@ -118,4 +118,22 @@ class EtudiantRepository extends ServiceEntityRepository
 //            ->getOneOrNullResult()
 //        ;
 //    }
+
+    /**
+     * Étudiants d'une liste qui ont encore des absences importées à cocher.
+     *
+     * @return list<Etudiant>
+     */
+    public function findWithImportedAbsences(\App\Entity\Liste $liste): array
+    {
+        return $this->createQueryBuilder('e')
+            ->join('e.groupe', 'g')
+            ->andWhere('g.liste = :liste')
+            ->andWhere('e.absencesImportees > 0')
+            ->andWhere('e.isArchived = false')
+            ->setParameter('liste', $liste)
+            ->orderBy('e.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
 }

@@ -14,7 +14,8 @@ export class LoginComponent implements OnInit{
   username: string = '';
   password: string = '';
   showPassword: boolean = false;
-  errorMessage: any
+  submitting = false;
+  errorMessage = '';
   error:boolean = false
 
   constructor(private authService:AuthServiceImpl, private router:Router){}
@@ -33,20 +34,29 @@ export class LoginComponent implements OnInit{
   }
 
   onLogin(): void {
+    if (this.submitting) return;
+    this.submitting = true;
+    this.error = false;
     this.authService.login(this.username, this.password).subscribe(data=>{
+      this.submitting = false;
       if(data.status==200){
-        //console.log(data)
         localStorage.setItem('jwtToken', data.token);
         this.authService.setToken(data.token)
         this.authService.setUser(data.user)
-        this.router.navigateByUrl("/app/home")
+        this.router.navigateByUrl("/app/projets")
       }else{
-         this.errorMessage=data
+         this.error = true;
+         this.errorMessage = 'Nom d’utilisateur ou mot de passe invalide.';
       }
     },
     error => {
-      console.error(error);
+      this.submitting = false;
       this.error = true;
+      this.errorMessage = error.status === 0
+        ? 'Le serveur est injoignable. Réessayez dans quelques instants.'
+        : error.status === 401
+          ? 'Nom d’utilisateur ou mot de passe invalide.'
+          : 'La connexion est momentanément indisponible. Réessayez dans quelques instants.';
     });
   }
 

@@ -12,17 +12,33 @@ use App\Repository\EtudiantRepository;
 use App\Service\ClasseService;
 use FPDF;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class ExportService{
+    // Couleurs de la charte Groopoo (sans « # », format attendu par PhpSpreadsheet).
+    private const PETROL = '104547';
+    private const PETROL_CLAIR = 'E7F0F0';
+    private const JAUNE = 'F3B700';
+    private const GRIS_CLAIR = 'F5F7F7';
+    private const BORDURE = 'DFE5E5';
+    private const TEXTE = '202A2B';
+
     private $salleRepository;
     private $groupeRepository;
     private $listeRepository;
     private $juryRepository;
     private $etudiantRepository;
     private $groupService;
-    public function __construct(JuryRepository $juryRepository, GroupeService $groupService, EtudiantRepository $etudiantRepository, SalleRepository $salleRepository, ListeRepository $listeRepository, GroupeRepository $groupeRepository)
+    private FinalisteService $finalistes;
+    public function __construct(JuryRepository $juryRepository, GroupeService $groupService, EtudiantRepository $etudiantRepository, SalleRepository $salleRepository, ListeRepository $listeRepository, GroupeRepository $groupeRepository, ?FinalisteService $finalistes = null)
     {
+        // Repli (tests, construction manuelle) : le classement n'a besoin que du dépôt des groupes.
+        $this->finalistes = $finalistes ?? new FinalisteService($groupeRepository);
         $this->salleRepository = $salleRepository;
         $this->groupeRepository = $groupeRepository;
         $this->listeRepository = $listeRepository;
@@ -76,17 +92,43 @@ class ExportService{
         return $pdf->Output('S');
     }
 
-    public function makeSheet(Liste $liste, $motif)
+    /** Émargements manqués de l'étudiant sur les journées de cette liste (ceux qui comptent dans la note). */
+    public static function absencesDansListe(\App\Entity\Etudiant $etd, Liste $liste): int
+    {
+        $n = 0;
+        foreach ($etd->getAbsences() as $absence) {
+            if (!$absence->isArchived() && $absence->getJour()?->getListe() === $liste) $n++;
+        }
+        return $n;
+    }
+
+    /** @param ?int $coachId seulement les groupes de ce coach (« Exporter ses groupes ») */
+    public function makeSheet(Liste $liste, $motif, ?int $coachId = null)
     {
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
         $groupes = $this->groupeRepository->findAllByListe($liste);
+        if ($coachId) {
+            $groupes = array_values(array_filter($groupes, static fn ($g) => $g->getCoach()?->getId() === $coachId));
+        }
                 
+        $resultats = $motif == 'results';
+        $derniere = $resultats ? 'K' : 'E';
         $row = 1;
         foreach ($groupes as $group) {
             $sheet->setCellValue('A'.$row, $group->getLibelle());
-            if($motif == 'results'){
+            if($resultats){
                 $sheet->setCellValue('B'.$row, $group->getNote());
+            }
+            $this->styleLigneGroupe($sheet, "A{$row}:{$derniere}{$row}");
+            if ($resultats) {
+                // Note du groupe mise en avant en jaune.
+                $sheet->getStyle('B'.$row)->applyFromArray([
+                    'font' => ['color' => ['rgb' => self::TEXTE]],
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::JAUNE]],
+                    'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+                ]);
+                $sheet->getStyle('B'.$row)->getNumberFormat()->setFormatCode('0.00');
             }
             $row++;
             $sheet->setCellValue('A'.$row, 'Nom');
@@ -98,12 +140,17 @@ class ExportService{
                 $sheet->setCellValue('E'.$row, 'Niveau');
                 $sheet->setCellValue('F'.$row, 'Filiere');
                 $sheet->setCellValue('G'.$row, 'Matricule');
-                $sheet->setCellValue('H'.$row, 'Note');
+                $sheet->setCellValue('H'.$row, 'Note individuelle');
+                $sheet->setCellValue('I'.$row, 'Note finale');
+                $sheet->setCellValue('J'.$row, 'Absences');
+                $sheet->setCellValue('K'.$row, 'Nationalité');
             }else{
                 $sheet->setCellValue('D'.$row, 'Emargement 1');
                 $sheet->setCellValue('E'.$row, 'Emargement 2');
             }
-            
+            $this->styleEntete($sheet, "A{$row}:{$derniere}{$row}");
+            $debut = $row + 1;
+
             foreach ($group->getEtudiant() as $etd) {
                 $row++;
                 $sheet->setCellValue('A'.$row, $etd->getNom());
@@ -114,17 +161,88 @@ class ExportService{
                     $sheet->setCellValue('E'.$row, $etd->getClasse()->getNiveau()->getLibelle());
                     $sheet->setCellValue('F'.$row, $etd->getClasse()->getFiliere()->getLibelle());
                     $sheet->setCellValue('G'.$row, $etd->getMatricule());
-                    $sheet->setCellValue('H'.$row, $etd->getNoteFinal());
+                    $sheet->setCellValue('H'.$row, $etd->getNoteEtd());
+                    $sheet->setCellValue('I'.$row, $etd->getNoteFinal());
+                    $sheet->setCellValue('J'.$row, self::absencesDansListe($etd, $liste));
+                    $sheet->setCellValue('K'.$row, $etd->getNationalite());
+                }
+            }
+            if ($row >= $debut) {
+                $this->styleLignes($sheet, $debut, $row, $derniere);
+                if ($resultats) {
+                    $sheet->getStyle("H{$debut}:I{$row}")->getNumberFormat()->setFormatCode('0.00');
+                    $sheet->getStyle("D{$debut}:K{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                    $sheet->getStyle("F{$debut}:F{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+                    $sheet->getStyle("K{$debut}:K{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+                } else {
+                    // Place pour signer.
+                    for ($r = $debut; $r <= $row; $r++) $sheet->getRowDimension($r)->setRowHeight(26);
                 }
             }
             $row+=2;
         }
+
+        $largeurs = $resultats
+            ? ['A' => 22, 'B' => 26, 'C' => 14, 'D' => 8, 'E' => 12, 'F' => 26, 'G' => 16, 'H' => 17, 'I' => 13, 'J' => 11, 'K' => 18]
+            : ['A' => 24, 'B' => 28, 'C' => 16, 'D' => 22, 'E' => 22];
+        $this->mettreEnPage($sheet, $resultats ? 'Résultats' : 'Groupes', $largeurs, $resultats);
 
         $writer = new Xlsx($spreadsheet);
         $temp_file = tempnam(sys_get_temp_dir(), $liste->getLibelle().'.xlsx');
         $writer->save($temp_file);
 
         return $temp_file;
+    }
+
+    /** Bandeau du groupe : fond Petrol, texte blanc gras. */
+    private function styleLigneGroupe(Worksheet $sheet, string $plage): void
+    {
+        $sheet->getStyle($plage)->applyFromArray([
+            'font' => ['bold' => true, 'size' => 12, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::PETROL]],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet->getRowDimension((int) preg_replace('/\D/', '', explode(':', $plage)[0]))->setRowHeight(22);
+    }
+
+    /** En-tête des colonnes : fond Petrol clair, texte Petrol gras, filet Petrol dessous. */
+    private function styleEntete(Worksheet $sheet, string $plage): void
+    {
+        $sheet->getStyle($plage)->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => self::PETROL]],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::PETROL_CLAIR]],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+            'borders' => ['bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => self::PETROL]]],
+        ]);
+    }
+
+    /** Lignes étudiants : bordures fines grises, une ligne sur deux en gris clair. */
+    private function styleLignes(Worksheet $sheet, int $debut, int $fin, string $derniere): void
+    {
+        $sheet->getStyle("A{$debut}:{$derniere}{$fin}")->applyFromArray([
+            'font' => ['color' => ['rgb' => self::TEXTE]],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => self::BORDURE]]],
+        ]);
+        for ($r = $debut + 1; $r <= $fin; $r += 2) {
+            $sheet->getStyle("A{$r}:{$derniere}{$r}")->getFill()
+                ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::GRIS_CLAIR);
+        }
+    }
+
+    /** Largeurs, police, impression (une page en largeur, paysage pour les résultats). */
+    private function mettreEnPage(Worksheet $sheet, string $titre, array $largeurs, bool $paysage): void
+    {
+        $sheet->setTitle($titre);
+        $sheet->getParent()->getDefaultStyle()->getFont()->setName('Calibri')->setSize(11);
+        foreach ($largeurs as $col => $l) $sheet->getColumnDimension($col)->setWidth($l);
+        $sheet->setShowGridlines(false);
+        $setup = $sheet->getPageSetup();
+        $setup->setOrientation($paysage ? PageSetup::ORIENTATION_LANDSCAPE : PageSetup::ORIENTATION_PORTRAIT);
+        $setup->setPaperSize(PageSetup::PAPERSIZE_A4);
+        $setup->setFitToWidth(1)->setFitToHeight(0);
+        $sheet->getPageMargins()->setTop(0.5)->setBottom(0.5)->setLeft(0.4)->setRight(0.4);
+        $sheet->getHeaderFooter()->setOddFooter('&L&8Groopoo&R&8Page &P / &N');
     }
 
     public function makeSheetPerClasse(Liste $liste)
@@ -158,7 +276,10 @@ class ExportService{
             $sheet->setCellValue('E2', 'Niveau');
             $sheet->setCellValue('F2', 'Filiere');
             $sheet->setCellValue('G2', 'Matricule');
-            $sheet->setCellValue('H2', 'Note');
+            $sheet->setCellValue('H2', 'Note individuelle');
+            $sheet->setCellValue('I2', 'Note finale');
+            $sheet->setCellValue('J2', 'Absences');
+            $sheet->setCellValue('K2', 'Nationalité');
 
             foreach($filteredEtds as $etd){
                 $sheet->setCellValue('A'.$row, $etd->getNom());
@@ -168,7 +289,10 @@ class ExportService{
                 $sheet->setCellValue('E'.$row, $etd->getClasse()->getNiveau()->getLibelle());
                 $sheet->setCellValue('F'.$row, $etd->getClasse()->getFiliere()->getLibelle());
                 $sheet->setCellValue('G'.$row, $etd->getMatricule());
-                $sheet->setCellValue('H'.$row, $etd->getNoteFinal());
+                $sheet->setCellValue('H'.$row, $etd->getNoteEtd());
+                $sheet->setCellValue('I'.$row, $etd->getNoteFinal());
+                $sheet->setCellValue('J'.$row, self::absencesDansListe($etd, $liste));
+                $sheet->setCellValue('K'.$row, $etd->getNationalite());
                 $row++;
             }
             $sheetIndex++;
@@ -303,11 +427,14 @@ class ExportService{
         return $temp_file;
     }
 
-    public function makeFinalJurySheet(Liste $liste)
+    public function makeFinalJurySheet(Liste $liste, string $mode = '100')
     {
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
         $jury = $this->juryRepository->findFinalistJuryByList($liste);
+        if (!$jury) {
+            throw new \InvalidArgumentException('Aucun jury finaliste disponible pour cette liste');
+        }
                 
         $row = 1;
         $sheet->mergeCells("A{$row}:A".($row+1));
@@ -320,8 +447,11 @@ class ExportService{
             
         $sheet->mergeCells("B1:E1");
         $groupNames = '';
-        foreach ($this->groupeRepository->findAllFinalByListe($liste) as $group) {
-            $groupNames .= $this->extractNumberFromGroupName($group->getLibelle()) . ' - ';
+        $ranked = $mode === '2'
+            ? $this->groupService->getArrayTopNPerCoach($liste, 2)
+            : $this->groupService->getTop100GroupesByNote($this->groupeRepository->findAllByListe($liste));
+        foreach ($ranked as $group) {
+            $groupNames .= $group->getLibelle().' - ';
         }
         $groupNames = rtrim($groupNames, ' - ');
         $sheet->setCellValue('B1', $groupNames);
@@ -343,7 +473,8 @@ class ExportService{
             ->setCellValue('D1', 'Sexe')
             ->setCellValue('E1', 'Niveau')
             ->setCellValue('F1', 'Filiere')
-            ->setCellValue('G1', 'Matricule');
+            ->setCellValue('G1', 'Matricule')
+            ->setCellValue('H1', 'Nationalité');
 
         $row = 2;
         foreach($etudiants as $etd){
@@ -353,7 +484,8 @@ class ExportService{
                     ->setCellValue('D'.$row, $etd['Sexe'])
                     ->setCellValue('E'.$row, $etd['Niveau'])
                     ->setCellValue('F'.$row, $etd['Filiere'])
-                    ->setCellValue('G'.$row, $etd['Matricule']);
+                    ->setCellValue('G'.$row, $etd['Matricule'])
+                    ->setCellValue('H'.$row, $etd['Nationalite'] ?? '');
 
             $row++;
         }
@@ -372,20 +504,30 @@ class ExportService{
         $sheet->setCellValue('A1', 'Groupe')
             ->setCellValue('B1', 'Note')
             ->setCellValue('C1', 'Coach')
-            ->setCellValue('D1', 'Theme');
+            ->setCellValue('D1', 'Theme')
+            ->setCellValue('E1', 'Jury')
+            ->setCellValue('F1', 'Rubrique')
+            ->setCellValue('G1', 'Finaliste');
         $row = 2;
 
-        if($mode == '100'){
-            $groupes = $this->groupService->getTop100GroupesByNote($this->groupeRepository->findAllByListe($liste));
-        }else{
-            $groupes = $this->groupService->getArrayTopNPerCoach($liste, $n);
+        // Nouvelles rubriques (classement au choix) ; « 100 » et « 2 » gardent leur comportement d'origine.
+        if (in_array($mode, \App\Service\FinalisteService::RUBRIQUES, true)) {
+            $items = $this->finalistes->classement($liste, $mode, $n);
+        } else {
+            $groupes = $mode == '100'
+                ? $this->groupService->getTop100GroupesByNote($this->groupeRepository->findAllByListe($liste))
+                : $this->groupService->getArrayTopNPerCoach($liste, $n);
+            $items = array_map(static fn ($g) => ['groupe' => $g, 'rubrique' => null], $groupes);
         }
 
-        foreach($groupes as $grp){
-            $sheet->setCellValue('A'.$row, $grp->getLibelle())
-                    ->setCellValue('B'.$row, $grp->getNote())
-                    ->setCellValue('C'.$row, $grp->getCoach()->getNom(). ' ' .$grp->getCoach()->getPrenom())
-                    ->setCellValue('D'.$row, $grp->getTheme()->getLibelle());
+        foreach (array_map([\App\Service\FinalisteService::class, 'row'], $items) as $grp) {
+            $sheet->setCellValue('A'.$row, $grp['libelle'])
+                    ->setCellValue('B'.$row, $grp['note'])
+                    ->setCellValue('C'.$row, $grp['coach'] ?? 'Non affecté')
+                    ->setCellValue('D'.$row, $grp['theme'] ?? 'Non affecté')
+                    ->setCellValue('E'.$row, $grp['jury'] ?? '')
+                    ->setCellValue('F'.$row, $grp['rubrique'] ?? '')
+                    ->setCellValue('G'.$row, $grp['final'] ? 'Oui' : '');
             $row++;
         }
 

@@ -33,7 +33,7 @@ class ListeRepository extends ServiceEntityRepository
     }
 
 
-    public function findAllPaginated(int $page, int $limit, string $keyword, int $annee = null, int $ecole = null, int $complete = 0, ?User $user = null, int $archived = 0): Paginator
+    public function findAllPaginated(int $page, int $limit, string $keyword, ?int $annee = null, ?int $ecole = null, int $complete = 0, ?User $user = null, int $archived = 0): Paginator
     {
         $queryBuilder = $this->createQueryBuilder('r');
         if (!empty($keyword)) {
@@ -65,6 +65,8 @@ class ListeRepository extends ServiceEntityRepository
         $archived == 0? $archived = false : $archived = true;
         $query = $queryBuilder->andWhere('r.isArchived = :isArchived') 
                             ->setParameter('isArchived', $archived)
+                            ->orderBy('r.date', 'DESC')
+                            ->addOrderBy('r.id', 'DESC')
                             ->getQuery();
         
         return PaginatorService::pageInator($query, $page, $limit);

@@ -1,13 +1,15 @@
+import { NotifyService } from '../../services/notify.service';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { ProjetNavService } from '../../services/projet-nav.service';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterModule } from '@angular/router';
 import { FootComponent } from '../../components/foot/foot.component';
-import { NavComponent } from '../../components/nav/nav.component';
 import { HttpClient } from '@angular/common/http';
 import { AuthServiceImpl } from '../../services/impl/auth.service.impl';
 import { RestResponse } from '../../models/rest.response';
 import { JourModel } from '../../models/jour.model';
+import { quand } from '../../models/jour-pointage';
 import { LogUser } from '../../models/user.model';
 import { JourServiceImpl } from '../../services/impl/jour.service.impl';
 import { ListeModel } from '../../models/liste.model';
@@ -22,6 +24,8 @@ import { PaginatorService } from '../../services/pagination.service';
     styleUrl: './jours.component.css'
 })
 export class JoursComponent implements OnInit{
+  private projetNav = inject(ProjetNavService);
+  private notify = inject(NotifyService);
   jourResponse?:RestResponse<JourModel[]>;
   listeResponse?:RestResponse<ListeModel>
   liste:any = 0
@@ -36,7 +40,7 @@ export class JoursComponent implements OnInit{
   ngOnInit(): void {
     this.user = this.authService.getUser()
     if(this.user?.role == 'ROLE_VISITEUR'){
-      this.router.navigate(['/app/view-groups'])
+      void this.projetNav.allerA(0)
     }
 
     if (typeof window !== 'undefined' && localStorage){
@@ -49,31 +53,49 @@ export class JoursComponent implements OnInit{
   archJr() {
     this.jourService.modifJr(this.jrs).subscribe(
       response=>{
-        console.log(response)
         this.reloadPage(); 
       },        
       error => {
-            console.error('Error sending data', error);
+            this.notify.error(error);
       }
     )
   }
 
+  quand = quand;
+  pointageBusy = 0;
+
+  /** Seuls ceux qui font l'appel peuvent signaler leur pointage. */
+  get canPoint(): boolean {
+    return this.authService.can('ABSENCES', this.user) && !this.listeResponse?.results?.isArchived && !this.listeResponse?.results?.isComplet;
+  }
+
+  togglePointage(jour: JourModel): void {
+    if (this.pointageBusy) return;
+    const pointee = !jour.pointage?.moi.pointee;
+    this.pointageBusy = jour.id;
+    this.jourService.setPointage(jour.id, pointee).subscribe({
+      next: response => {
+        jour.pointage = response.data;
+        this.pointageBusy = 0;
+        this.notify.success(pointee ? `${jour.libelle} : votre pointage est enregistré.` : `${jour.libelle} : votre pointage est annulé.`);
+      },
+      error: error => { this.pointageBusy = 0; this.notify.error(error, 'Impossible de modifier le pointage.'); }
+    });
+  }
+
   consAbs(jr: any, num: any = 6) {
     localStorage.setItem('jrListe', jr)
-    localStorage.setItem('stateListeMenu', num);
-    this.reloadPage()
+    void this.projetNav.allerA(num);
   }
 
   showNotes(){
-    localStorage.setItem('stateListeMenu', '2');
-    this.reloadPage()
+    void this.projetNav.allerA(2);
   }
 
   addJr() {
     this.jourService.addJour(this.liste, this.date).subscribe(
       response=>{
         if(response.data != 0){
-          //console.log(this.date)
           this.error = true;
           this.errMsg = response.message
         }else{
@@ -81,7 +103,7 @@ export class JoursComponent implements OnInit{
         }
       },        
       error => {
-            console.error('Error sending data', error);
+            this.notify.error(error);
           }
     );
   }
@@ -96,7 +118,7 @@ export class JoursComponent implements OnInit{
         } 
       },        
       error => {
-            console.error('Error sending data', error);
+            this.notify.error(error);
           });
   }
 

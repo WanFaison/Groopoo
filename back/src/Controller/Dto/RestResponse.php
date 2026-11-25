@@ -14,7 +14,7 @@ class RestResponse
                     'totalPages' => $totalPages,
                     'currentPage' => $currentPage,
                     'status' => $status
-                ]);
+                ], $status);
     }
 
     public static function linearResponse($results, $totalItems, $status): JsonResponse
@@ -23,7 +23,7 @@ class RestResponse
                     'results' => $results,
                     'totalItems' => $totalItems,
                     'status' => $status
-        ]);
+        ], $status);
     }
 
     public static function findRequestResponse(string $message, $result, $status): JsonResponse
@@ -32,7 +32,7 @@ class RestResponse
             'message' => $message,
             'result' => $result,
             'status' => $status
-        ]);
+        ], $status);
     }
     
     public static function requestResponse(string $message, $data, $status): JsonResponse
@@ -41,6 +41,6 @@ class RestResponse
             'message' => $message,
             'data' => $data,
             'status' => $status
-        ]);
+        ], $status);
     }
 }

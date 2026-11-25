@@ -1,0 +1,138 @@
+.rapide {
+  color: var(--color-text-primary);
+}
+.row-choix {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.row-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.segment {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--brand-surface-2);
+}
+.segment button {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.segment button.active {
+  background: var(--brand-petrol);
+  color: #fff;
+}
+.segment button:disabled {
+  color: #9aa5a3;
+  cursor: not-allowed;
+}
+.taille-check {
+  margin: 14px 0 0;
+}
+.taille-check .form-check-label {
+  font-size: 0.875rem;
+}
+.reason {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+.resume-rapide {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--color-accent-light);
+  font-size: 0.875rem;
+}
+.resume-titre {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+.resume-rapide ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.avert {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  font-size: 0.8125rem;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 16px;
+}
+.lien-precis {
+  margin-right: auto;
+  color: var(--color-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.tip {
+  position: relative;
+  display: inline-block;
+}
+.tip[data-tip]:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  width: max-content;
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--brand-dark);
+  color: #fff;
+  font-size: 12.5px;
+  line-height: 1.4;
+  white-space: normal;
+  pointer-events: none;
+}
+@media (max-width: 767px) {
+  .row-choix {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .segment {
+    width: 100%;
+  }
+  .segment .tip {
+    flex: 1;
+  }
+  .segment button {
+    width: 100%;
+    height: 40px;
+  }
+  .actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .actions .tip,
+  .actions .btn {
+    width: 100%;
+  }
+  .actions .btn {
+    min-height: 48px;
+  }
+  .lien-precis {
+    margin: 0 auto;
+  }
+}

@@ -31,7 +31,7 @@ class JourController extends AbstractController
     }
 
     #[Route('/api/find-jour', name: 'app_find_jour', methods: ['GET'])]
-    public function findJour(Request $request): JsonResponse
+    public function findJour(Request $request, \App\Service\JourPointageService $pointage): JsonResponse
     {
         $jourId = $request->query->getInt('jour', 0);
         $jour = $this->jourRepository->find($jourId);
@@ -40,27 +40,30 @@ class JourController extends AbstractController
             'id' => $dto->getId(),
             'libelle' => $dto->getLibelle(),
             'date' => $dto->getDate(),
+            'pointage' => $pointage->describe($jour, $this->currentUser()),
         ];
 
         return RestResponse::findRequestResponse('Journee found', $result, JsonResponse::HTTP_OK);
     }
 
     #[Route('/api/lister-jour', name: 'app_lister_jour', methods: ['GET'])]
-    public function listerJours(Request $request): JsonResponse
+    public function listerJours(Request $request, \App\Service\JourPointageService $pointage): JsonResponse
     {
         $listeId = $request->query->getInt('liste', 0);
         $liste = $this->listeRepository->find($listeId);
 
         $dtos=[];
-        foreach($this->jourRepository->findAllByListeAndUnarchived($liste) as $j){
-            $dtos[] = (new JourResponseDto())->toDto($j);
-        }
+        $jours = $this->jourRepository->findAllByListeAndUnarchived($liste);
+        $moi = $this->currentUser();
+        $attendus = $jours ? $pointage->coachsAttendus($jours[0]) : [];
         $results = [];
-        foreach($dtos as $r){
+        foreach($jours as $j){
+            $r = (new JourResponseDto())->toDto($j);
             $results[] = [
                 'id' => $r->getId(),
                 'libelle' => $r->getLibelle(),
                 'date' => $r->getDate(),
+                'pointage' => $pointage->describe($j, $moi, $attendus),
             ];
         }
         $totalItems = $liste->getJours()->count();
@@ -69,9 +72,9 @@ class JourController extends AbstractController
     }
 
     #[Route('/api/add-jour/{liste}', name: 'app_add_jour', methods: ['POST'])]
-    public function addJours(Request $request, int $liste): JsonResponse
+    public function addJours(Request $request, int $liste, \App\Service\ImportedAbsenceService $importedAbsences): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
+        $data = $request->toArray();
         $y = $data['year'] ?? null;
         $m = $data['month'] ?? null;
         $d = $data['day'] ?? null;
@@ -93,12 +96,44 @@ class JourController extends AbstractController
             $jour->setLibelle('Journée '.(1+$liste->getJours()->count()));
 
             $this->jourRepository->addOrUpdate($jour);
-            return RestResponse::requestResponse('Jour ajouté avec succès', 0, JsonResponse::HTTP_OK);
+            // Absences de l'import de liste existante : cochées « absent » sur cette nouvelle journée.
+            $placed = $importedAbsences->placeOn($jour);
+            return RestResponse::requestResponse($placed
+                ? "Jour ajouté avec succès. $placed absence(s) issue(s) de l’import cochée(s) dans l’émargement."
+                : 'Jour ajouté avec succès', 0, JsonResponse::HTTP_OK);
         }
         return RestResponse::requestResponse('Date invalide', 1, JsonResponse::HTTP_OK);
     }
 
-    #[Route('/api/jour-modif', name: 'api_jour_modif', methods: ['GET'])]
+    /**
+     * Le compte connecté signale qu'il a fait (ou non) l'émargement de ses groupes pour cette journée.
+     * Un signalement par compte : celui d'un coach n'efface pas celui des autres.
+     */
+    #[Route('/api/jour-pointage', name: 'api_jour_pointage', methods: ['PATCH'])]
+    public function signalerPointage(Request $request, \App\Service\JourPointageService $pointage): JsonResponse
+    {
+        $data = $request->toArray();
+        $jour = $this->jourRepository->find(filter_var($data['jour'] ?? null, FILTER_VALIDATE_INT) ?: 0)
+            ?? throw $this->createNotFoundException('Journée introuvable');
+        if (!is_bool($data['pointee'] ?? null)) {
+            throw new \InvalidArgumentException('Indiquez si la journée est pointée.');
+        }
+        $liste = $jour->getListe();
+        if ($liste && ($liste->isArchived() || $liste->isComplete())) {
+            throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Cette liste est verrouillée ou archivée.');
+        }
+        $moi = $this->currentUser() ?? throw $this->createAccessDeniedException();
+        $pointage->set($jour, $moi, $data['pointee']);
+        return RestResponse::requestResponse($data['pointee'] ? 'Pointage enregistré' : 'Pointage annulé', $pointage->describe($jour, $moi), JsonResponse::HTTP_OK);
+    }
+
+    private function currentUser(): ?\App\Entity\User
+    {
+        $user = $this->getUser();
+        return $user instanceof \App\Entity\User ? $user : null;
+    }
+
+    #[Route('/api/jour-modif', name: 'api_jour_modif', methods: ['PATCH'])]
     public function archiveJr(Request $request): JsonResponse
     {
         $jourId = $request->query->getInt('jour', 0);

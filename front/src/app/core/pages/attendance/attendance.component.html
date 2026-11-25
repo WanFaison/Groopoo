@@ -1,79 +1,115 @@
-<div class="mt-5 row justify-content-center align-items-center h-100">
-  <div class="flex-center my-3 flex-column">
-      <div class="d-flex justify-content-between">
-        <h4 *ngIf="groupResponse && jourResponse" class="underline-bold">{{groupResponse.results[0].listeT + ': ' + jourResponse.result.date }}</h4>
-      </div>
+<div class="page-content-wide">
 
-      <div *ngIf="msg.length >1" class="flex-center align-items-center">
-          <p class="fw-bold text-danger">{{ msg }} </p>
+  <!-- En-tête -->
+  <div class="tools-bar">
+    <div class="tools-bar-left">
+      <div *ngIf="groupResponse && jourResponse">
+        <h2 class="page-title mb-0">
+          <i class="bi bi-clipboard-check text-accent me-2" aria-hidden="true"></i>
+          Émargement — {{ (listeResponse?.results?.libelle || groupResponse.results.at(0)?.listeT || '') + ' : ' + jourResponse.result.date }}
+        </h2>
       </div>
-
-      <div class="flex-center my-3">
-          <div class="input-group me-2">
-              <select [(ngModel)]="grp" (ngModelChange)="filter()" class="form-select" aria-label=".form-select-sm example">
-                <option selected value="0">groupe...</option>
-                <option *ngFor="let item of grpReq?.results" [value]="item.id">{{ item.libelle }}</option>
-              </select>
-          </div>
-          <a id="orange-btn" class="btn btn-success col-md-4 me-5" 
-          [class.disabled] = "listeResponse?.results?.isComplet"
-          (click)="setAbsences()" role="button" style="color: white;">
-              Enregistrer</a>
-      </div>
-  </div>
-  
-  <div class="d-flex flex-column justify-content-center align-items-center">
-      <table *ngFor="let grp of groupResponse?.results; let i = index" class="table col-md-9 mb-5">
-          <thead class="thead-dark">
-              <tr>
-                  <th scope="col">{{grp.libelle}}</th>
-              </tr>
-              <tr>
-                  <th scope="col">Matricule</th>
-                  <th scope="col">Noms</th>
-                  <th scope="col">Classe</th>
-                  <th scope="col">Emargement 1</th>
-                  <th scope="col">Emargement 2</th>
-              </tr>
-          </thead>
-          <tbody>
-              <tr *ngFor="let etd of grp.etudiants; let i = index">
-                  <th scope="row">{{etd.matricule}}</th>
-                  <td>{{etd.nom}} {{etd.prenom}}</td>
-                  <td>{{etd.classe}}</td> 
-                  <td class="text-center justify-content-center align-items-center">
-                      <input [checked]="etd.emargement1" class="form-check-input" 
-                      (change)="onAttendanceChange(etd.id, 1, $event)"
-                      type="checkbox" role="switch" id="flexSwitchCheckChecked">
-                  </td>
-                  <td class="text-center justify-content-center align-items-center">
-                      <input [checked]="etd.emargement2" class="form-check-input"
-                      (change)="onAttendanceChange(etd.id, 2, $event)" 
-                      type="checkbox" role="switch" id="flexSwitchCheckChecked">
-                  </td>
-              </tr>
-          </tbody>
-      </table>
+    </div>
+    <div class="tools-bar-right">
+      <span *ngIf="jourResponse?.result?.pointage?.moi?.pointee" class="badge badge-success align-self-center">
+        <i class="bi bi-check2-circle" aria-hidden="true"></i> Vous avez pointé {{ quand(jourResponse!.result.pointage!.moi.le) }}
+      </span>
+      <button *ngIf="canPoint && jourResponse" type="button" class="btn"
+        [class.btn-outline-success]="!jourResponse.result.pointage?.moi?.pointee" [class.btn-outline-secondary]="jourResponse.result.pointage?.moi?.pointee"
+        (click)="togglePointage()" [disabled]="pointageBusy">
+        <i class="bi" [class.bi-check2-circle]="!jourResponse.result.pointage?.moi?.pointee" [class.bi-arrow-counterclockwise]="jourResponse.result.pointage?.moi?.pointee" aria-hidden="true"></i>
+        {{ jourResponse.result.pointage?.moi?.pointee ? 'Annuler mon pointage' : 'Marquer ma journée pointée' }}
+      </button>
+      <button type="button" class="btn btn-primary"
+        [disabled]="saving || listeResponse?.results?.isComplet || !attendanceForm.length"
+        (click)="setAbsences()">
+        <i class="bi bi-floppy" aria-hidden="true"></i>
+        {{ saving ? 'Enregistrement…' : 'Enregistrer' }}
+      </button>
+    </div>
   </div>
 
-  <div class="pagination-div" style="margin-bottom: 8rem;">
-    <nav aria-label="Page navigation example">
+  <!-- Info -->
+  <div class="mx-3 mt-2">
+    <div class="alert alert-info">
+      <i class="bi bi-info-circle-fill me-2" aria-hidden="true"></i>
+      <strong>Case cochée = présent.</strong> Case décochée = absent. Les deux émargements sont indépendants.
+    </div>
+  </div>
+
+  <!-- Message statut -->
+  <div *ngIf="msg.length > 1" class="mx-3 mt-2">
+    <div class="alert" [class.alert-danger]="messageKind === 'error'" [class.alert-success]="messageKind === 'success'" role="status">
+      <i class="bi" [class.bi-exclamation-circle-fill]="messageKind === 'error'" [class.bi-check-circle-fill]="messageKind === 'success'" aria-hidden="true"></i>
+      {{ msg }}
+    </div>
+  </div>
+
+  <!-- Filtre groupe -->
+  <div class="filter-bar">
+    <select [(ngModel)]="grp" (ngModelChange)="filter()" [disabled]="saving" class="form-select" style="max-width: 240px;" aria-label="Groupe">
+      <option [ngValue]="0">Tous les groupes</option>
+      <option *ngFor="let item of grpReq?.results" [ngValue]="item.id">{{ item.libelle }}</option>
+    </select>
+  </div>
+
+  <!-- Tables d'émargement par groupe -->
+  <div class="mx-3">
+    <div *ngFor="let grp of groupResponse?.results; let i = index" class="group-card mb-4">
+      <div class="group-card-header">
+        <h3 class="group-card-title">{{ grp.libelle }}</h3>
+      </div>
+      <div class="table-responsive"><table class="table mb-0">
+        <thead>
+          <tr>
+            <th>Matricule</th>
+            <th>Nom</th>
+            <th>Classe</th>
+            <th class="text-center">Émargement 1</th>
+            <th class="text-center">Émargement 2</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let etd of grp.etudiants; let j = index">
+            <td class="text-secondary-custom">{{ etd.matricule }}</td>
+            <td class="fw-500">{{ etd.nom }} {{ etd.prenom }}</td>
+            <td class="text-secondary-custom">{{ etd.classe }}</td>
+            <td class="text-center">
+              <input [checked]="etd.emargement1" class="form-check-input"
+                (change)="onAttendanceChange(etd.id, 1, $event)"
+                [disabled]="saving || listeResponse?.results?.isComplet"
+                [attr.aria-label]="'Émargement 1, ' + etd.nom + ' ' + etd.prenom"
+                type="checkbox" [id]="'em1-' + etd.id">
+            </td>
+            <td class="text-center">
+              <input [checked]="etd.emargement2" class="form-check-input"
+                (change)="onAttendanceChange(etd.id, 2, $event)"
+                [disabled]="saving || listeResponse?.results?.isComplet"
+                [attr.aria-label]="'Émargement 2, ' + etd.nom + ' ' + etd.prenom"
+                type="checkbox" [id]="'em2-' + etd.id">
+            </td>
+          </tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- Pagination -->
+  <div class="pagination-wrapper" *ngIf="groupResponse && (groupResponse.totalPages ?? 0) > 1">
+    <nav>
       <ul class="pagination">
-        <li *ngIf="groupResponse && groupResponse.currentPage !== undefined" class="page-item" [ngClass]="{'disabled': groupResponse.currentPage === 0}">
-          <a class="page-link" (click)="paginate(groupResponse.currentPage - 1)" aria-label="Previous">
-            <span aria-hidden="true">&laquo;</span>
-            <span class="sr-only">Previous</span>
+        <li class="page-item" [ngClass]="{'disabled': (groupResponse.currentPage ?? 0) === 0}">
+          <a class="page-link" (click)="paginate((groupResponse.currentPage ?? 0) - 1)">
+            <i class="bi bi-chevron-left" aria-hidden="true"></i>
           </a>
         </li>
-        
-        <li *ngIf="groupResponse && groupResponse.currentPage !== undefined" class="page-item" [ngClass]="{'disabled': groupResponse.currentPage +1 === groupResponse.totalPages}">
-          <a class="page-link" (click)="paginate(groupResponse.currentPage + 1)" aria-label="Next">
-            <span aria-hidden="true">&raquo;</span>
-            <span class="sr-only">Next</span>
+        <li class="page-item" [ngClass]="{'disabled': (groupResponse.currentPage ?? 0) + 1 === (groupResponse.totalPages ?? 0)}">
+          <a class="page-link" (click)="paginate((groupResponse.currentPage ?? 0) + 1)">
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
           </a>
         </li>
       </ul>
     </nav>
-  </div>    
-</div>
+  </div>
 
+</div>

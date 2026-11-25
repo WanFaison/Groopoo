@@ -1,0 +1,48 @@
+<section *ngIf="open" class="card excel-import mx-3 mb-3" [attr.aria-labelledby]="'excel-import-' + kind">
+  <div class="card-body">
+    <div class="excel-import-head">
+      <h2 class="excel-import-title" [id]="'excel-import-' + kind">
+        <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Importer des {{ title }} depuis Excel
+      </h2>
+      <button type="button" class="btn-close" (click)="toggle()" aria-label="Fermer l’import"></button>
+    </div>
+
+    <p class="text-secondary-custom small mb-3">
+      Téléchargez le modèle, remplissez la première feuille puis choisissez le fichier. Rien n’est créé avant validation du fichier complet ;
+      <ng-container *ngIf="!isCoach">les éléments déjà présents sont ignorés.</ng-container>
+      <ng-container *ngIf="isCoach">chaque coach reçoit un identifiant et un mot de passe initial.</ng-container>
+    </p>
+
+    <div class="excel-import-actions">
+      <button type="button" class="btn btn-secondary btn-sm" (click)="downloadTemplate()" [disabled]="templateLoading">
+        <i class="bi bi-download" aria-hidden="true"></i> {{ templateLoading ? 'Préparation…' : 'Télécharger le modèle' }}
+      </button>
+      <label class="visually-hidden" [for]="'excel-file-' + kind">Fichier Excel</label>
+      <input [id]="'excel-file-' + kind" class="form-control form-control-sm excel-import-file" type="file" accept=".xlsx,.xls"
+        (change)="readFile($event)" [disabled]="reading || saving">
+    </div>
+
+    <p *ngIf="reading" class="small mt-2" role="status">Lecture du fichier…</p>
+    <div *ngIf="error" class="alert alert-danger mt-3 mb-0 excel-import-error" role="alert">{{ error }}</div>
+    <div *ngIf="success" class="alert alert-success mt-3 mb-0" role="status">{{ success }}</div>
+    <button *ngIf="isCoach && credentials.length" type="button" class="btn btn-success btn-sm mt-2" (click)="downloadCredentials()">
+      <i class="bi bi-key" aria-hidden="true"></i> Télécharger les identifiants ({{ credentials.length }})
+    </button>
+
+    <ng-container *ngIf="count">
+      <p class="small text-secondary-custom mt-3 mb-2">{{ fileName }} — {{ count }} ligne(s) prête(s) à importer.</p>
+      <div class="table-responsive excel-import-preview">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Ligne</th><th *ngFor="let c of columns">{{ c.header }}</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let row of preview"><td>{{ row['line'] }}</td><td *ngFor="let c of columns">{{ cell(row, c.key) }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <button type="button" class="btn btn-primary mt-3" (click)="submit()" [disabled]="saving || reading">
+        <i class="bi bi-upload" aria-hidden="true"></i> {{ saving ? 'Import en cours…' : 'Importer ' + count + ' ligne(s)' }}
+      </button>
+      <p *ngIf="saving && isCoach" class="small text-secondary-custom mt-2" role="status">Environ 1 seconde par coach : ne quittez pas la page.</p>
+    </ng-container>
+  </div>
+</section>

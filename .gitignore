@@ -40,3 +40,9 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# Python deployment helpers
+/deploy/o2switch/__pycache__/
+
+# Accès FTPS de déploiement (identifiants) : jamais dans git
+/deploy/o2switch/ftps.json

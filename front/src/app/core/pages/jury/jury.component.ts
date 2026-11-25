@@ -1,11 +1,12 @@
+import { NotifyService } from '../../services/notify.service';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { ProjetNavService } from '../../services/projet-nav.service';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { FootComponent } from '../../components/foot/foot.component';
-import { NavComponent } from '../../components/nav/nav.component';
 import { RequestResponse, RestResponse } from '../../models/rest.response';
-import { JuryModel } from '../../models/jury.model';
+import { JuryModel, JuryGroupModel } from '../../models/jury.model';
 import { LogUser } from '../../models/user.model';
 import { AuthServiceImpl } from '../../services/impl/auth.service.impl';
 import { ListeServiceImpl } from '../../services/impl/list.service.impl';
@@ -23,6 +24,8 @@ import { PaginatorService } from '../../services/pagination.service';
     styleUrl: './jury.component.css'
 })
 export class JuryComponent implements OnInit{
+  private projetNav = inject(ProjetNavService);
+  private notify = inject(NotifyService);
   juryResponse?:RestResponse<JuryModel[]>;
   juryRequest?: RestResponse<JuryModel[]>;
   listeResponse?: RestResponse<ListeModel>;
@@ -30,7 +33,7 @@ export class JuryComponent implements OnInit{
   coachRequest?:RestResponse<CoachModel[]>;
   liste:number = 0;
   keyword:string = '';
-  groups?:GroupeReqModel[];
+  groups?:JuryGroupModel[];
   juryName:string = '';
   newJury:number = 0;
   newCoach:number = 0;
@@ -39,8 +42,8 @@ export class JuryComponent implements OnInit{
   
   ngOnInit(): void {
     this.user = this.authService.getUser();
-    if(this.user?.role == 'ROLE_VISITEUR'){
-      this.router.navigate(['/app/liste-menu'])
+    if(!this.authService.can('COACHS_JURYS')){
+      void this.projetNav.allerA(0)
     }
 
     if (typeof window !== 'undefined' && localStorage){
@@ -60,7 +63,7 @@ export class JuryComponent implements OnInit{
     this.coachService.findAllNotInListe(this.liste).subscribe(data=>this.coachRequest=data);
   }
 
-  showJuryGroups(groups:GroupeReqModel[], juryName:string=''){
+  showJuryGroups(groups:JuryGroupModel[], juryName:string=''){
     this.juryName = juryName
     this.groups = groups
   }
@@ -74,7 +77,7 @@ export class JuryComponent implements OnInit{
         response=>{
           if(response.data == 0){ this.reloadPage(); }
         },        
-        error => {console.error('Error sending data', error);});
+        error => {this.notify.error(error);});
     }
   }
 
@@ -83,7 +86,17 @@ export class JuryComponent implements OnInit{
       response=>{
         if(response.data == 0){ this.reloadPage(); }
       },        
-      error => { console.error('Error sending data', error); });
+      error => { this.notify.error(error); });
+  }
+
+  juryThemes(jury: JuryModel): { theme: string; groups: JuryGroupModel[] }[] {
+    const themes = new Map<string, JuryGroupModel[]>();
+    for (const group of jury.groupes || []) {
+      const theme = group.theme?.trim() || 'Aucune thématique attribuée';
+      if (!themes.has(theme)) themes.set(theme, []);
+      themes.get(theme)!.push(group);
+    }
+    return Array.from(themes, ([theme, groups]) => ({ theme, groups }));
   }
 
   extractNumber(input: string): string {
@@ -102,14 +115,12 @@ export class JuryComponent implements OnInit{
   }
 
   changeState(num: any) {
-    localStorage.setItem('stateListeMenu', num);
-    this.reloadPage()
+    void this.projetNav.allerA(num);
   }
 
   refresh(page:number=0, liste:number=this.liste, limit:number=10, keyword:string=''){
     this.juryService.findAllPg(page, liste, limit, keyword).subscribe(data => {
       this.juryResponse = data;
-      //console.log(this.juryResponse);
     });
   }
   filter(){

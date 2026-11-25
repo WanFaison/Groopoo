@@ -117,7 +117,7 @@ class SalleController extends AbstractController
         return RestResponse::linearResponse($results, $totalItems, JsonResponse::HTTP_OK);
     }
 
-    #[Route('/api/salle-modif', name: 'api_salle_modif', methods: ['GET'])]
+    #[Route('/api/salle-modif', name: 'api_salle_modif', methods: ['PATCH'])]
     public function modifSalle(Request $request): JsonResponse
     {
         $salleId = $request->query->getInt('salle', 0);
@@ -144,7 +144,7 @@ class SalleController extends AbstractController
     #[Route('/api/add-salle', name: 'api_add_salle', methods: ['POST'])]
     public function addSalle(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
+        $data = $request->toArray();
         $libelle = $data['libelle'] ?? null;
         $etageId = $data['etage'] ?? null;
 

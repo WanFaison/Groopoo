@@ -1,0 +1,286 @@
+<main class="page-content-wide projets">
+  <header class="page-header">
+    <div class="page-header-info">
+      <h1>Projets</h1>
+      <p>Vos listes de membres, leurs groupes et leur évaluation.</p>
+    </div>
+    @if (peutCreer) {
+      <div class="page-header-actions">
+        <button type="button" class="btn btn-primary btn-main" (click)="nouveauProjet()">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> Nouveau projet
+        </button>
+      </div>
+    }
+  </header>
+
+  <!-- Responsable d'école : choix de l'organisation gérée -->
+  @if (isEcoleAdmin && (user?.ecoleT?.length ?? 0) > 1) {
+    <div class="org-switch">
+      <label for="org-geree">Organisation gérée</label>
+      <select id="org-geree" class="form-select" [(ngModel)]="selectedEcole" (ngModelChange)="changerOrganisation()">
+        @for (item of user?.ecoleT; track $index) {
+          <option [ngValue]="$index">{{ item }}</option>
+        }
+      </select>
+    </div>
+  }
+
+  <!-- Barre de filtres -->
+  <div class="toolbar">
+    @if (peutVoirArchives) {
+      <div class="segment" role="tablist" aria-label="État des projets">
+        <button type="button" role="tab" [class.active]="etat === 'actifs'" [attr.aria-selected]="etat === 'actifs'"
+                (click)="changerEtat('actifs')">
+          Actifs @if (compteurs.actifs !== null) { <span class="count">{{ compteurs.actifs }}</span> }
+        </button>
+        <button type="button" role="tab" [class.active]="etat === 'archives'" [attr.aria-selected]="etat === 'archives'"
+                (click)="changerEtat('archives')">
+          Archivés @if (compteurs.archives !== null) { <span class="count">{{ compteurs.archives }}</span> }
+        </button>
+      </div>
+    }
+
+    <div class="search-input-wrapper search">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" class="form-control" [(ngModel)]="keyword" (ngModelChange)="rechercher()"
+             placeholder="Rechercher un projet…" aria-label="Rechercher un projet" />
+    </div>
+
+    <button type="button" class="btn btn-secondary filters-toggle" (click)="filtresOuverts = !filtresOuverts"
+            [attr.aria-expanded]="filtresOuverts" aria-controls="filtres">
+      <i class="bi bi-sliders" aria-hidden="true"></i> Filtres
+    </button>
+
+    <div class="filters" id="filtres" [class.open]="filtresOuverts">
+      <select class="form-select" [(ngModel)]="annee" (ngModelChange)="charger(0)" aria-label="Année">
+        <option [ngValue]="0">Toutes les années</option>
+        @for (item of anneeResponse?.results; track item.id) {
+          <option [ngValue]="item.id">{{ item.libelle }}</option>
+        }
+      </select>
+      @if (filtreOrganisation) {
+        <select class="form-select" [(ngModel)]="ecole" (ngModelChange)="charger(0)" aria-label="Organisation">
+          <option [ngValue]="0">Toutes les organisations</option>
+          @for (item of ecoleResponse?.results; track item.id) {
+            <option [ngValue]="item.id">{{ item.libelle }}</option>
+          }
+        </select>
+      }
+      <button type="button" class="btn-reset" (click)="reinitialiser()">Réinitialiser</button>
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger mt-3" role="alert">
+      <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> {{ errorMessage }}
+    </div>
+  }
+
+  <!-- Chargement : squelettes -->
+  @if (loading && !response) {
+    <div class="card list-card" aria-busy="true" aria-label="Chargement des projets">
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+        <div class="skeleton-row"><span></span><span></span><span></span></div>
+      }
+    </div>
+  }
+
+  <!-- États vides -->
+  @if (!loading && !errorMessage && response && !response.results.length) {
+    <div class="empty-state">
+      <div class="empty-state-icon"><i class="bi" [class.bi-search]="filtresActifs" [class.bi-archive]="!filtresActifs && etat === 'archives'"
+           [class.bi-folder2]="!filtresActifs && etat === 'actifs'" aria-hidden="true"></i></div>
+      @if (filtresActifs) {
+        <p class="empty-state-title">Aucun résultat</p>
+        <p class="empty-state-desc">Aucun projet ne correspond à votre recherche. Modifiez ou effacez le texte saisi.</p>
+        <button type="button" class="btn btn-ghost" (click)="reinitialiser()">Réinitialiser</button>
+      } @else if (etat === 'archives') {
+        <p class="empty-state-title">Aucun projet archivé</p>
+        <p class="empty-state-desc">Les projets archivés apparaîtront ici. Vous pourrez les restaurer à tout moment.</p>
+      } @else {
+        <p class="empty-state-title">Aucun projet</p>
+        <p class="empty-state-desc">Créez votre premier projet pour constituer des groupes.</p>
+        @if (peutCreer) {
+          <button type="button" class="btn btn-primary" (click)="nouveauProjet()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nouveau projet</button>
+        }
+      }
+    </div>
+  }
+
+  <!-- Liste des projets -->
+  @if (response && response.results.length) {
+    <div class="card list-card" [class.is-loading]="loading">
+      <table class="table projets-table mb-0">
+        <thead>
+          <tr>
+            <th scope="col">Nom du projet</th>
+            <th scope="col">Date</th>
+            <th scope="col">Statut</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (projet of response.results; track projet.id) {
+            <tr (click)="ouvrir(projet)">
+              <td class="cell-name" data-label="Projet">
+                <div class="name-wrap">
+                  <a href="" class="projet-name" (click)="$event.preventDefault()">{{ projet.libelle }}</a>
+                  @if (projet.isImport) { <span class="badge badge-info">Importé</span> }
+                </div>
+              </td>
+              <td class="cell-date" data-label="Date">{{ projet.date }}</td>
+              <td class="cell-status" data-label="Statut">
+                @if (projet.isArchived) {
+                  <span class="badge badge-neutral"><i class="bi bi-archive" aria-hidden="true"></i> Archivé</span>
+                } @else if (projet.isComplet) {
+                  <span class="badge badge-warning"><i class="bi bi-lock-fill" aria-hidden="true"></i> Verrouillé</span>
+                } @else {
+                  <span class="badge badge-success">Active</span>
+                }
+              </td>
+              <td class="cell-actions" (click)="$event.stopPropagation()">
+                <button type="button" class="btn btn-sm btn-secondary btn-open" (click)="ouvrir(projet)">Ouvrir</button>
+                @if (aDesActions(projet)) {
+                  <div class="menu-wrap">
+                    <button type="button" class="btn-dots" (click)="basculerMenu(projet, $event)"
+                            [attr.aria-expanded]="menuOuvert === projet.id" aria-haspopup="menu"
+                            [attr.aria-label]="'Autres actions pour ' + projet.libelle">
+                      <i class="bi bi-three-dots" aria-hidden="true"></i>
+                    </button>
+                    @if (menuOuvert === projet.id) {
+                      <div class="menu-backdrop" (click)="menuOuvert = null" aria-hidden="true"></div>
+                      <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
+                        <p class="action-menu-title">{{ projet.libelle }}</p>
+                        <button role="menuitem" type="button" (click)="ouvrir(projet)">
+                          <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Ouvrir</span>
+                        </button>
+                        @if (!projet.isArchived) {
+                          @if (can('LISTES_GENERER')) {
+                            <button role="menuitem" type="button" (click)="reutiliser(projet)">
+                              <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                              <span>Réutiliser <small>Nouveau projet avec ces membres</small></span>
+                            </button>
+                          }
+                          @if (isAdmin) {
+                            <button role="menuitem" type="button" (click)="ouvrirDialogue('deplacer', projet)">
+                              <i class="bi bi-arrow-right-circle" aria-hidden="true"></i>
+                              <span>Déplacer vers… <small>Autre organisation</small></span>
+                            </button>
+                          }
+                          @if (can('LISTES_GERER')) {
+                            @if (projet.isComplet) {
+                              <button role="menuitem" type="button" (click)="deverrouiller(projet)">
+                                <i class="bi bi-unlock" aria-hidden="true"></i><span>Déverrouiller</span>
+                              </button>
+                            } @else {
+                              <button role="menuitem" type="button" (click)="ouvrirDialogue('verrouiller', projet)">
+                                <i class="bi bi-lock" aria-hidden="true"></i><span>Verrouiller…</span>
+                              </button>
+                            }
+                          }
+                          @if (isAdmin) {
+                            <button role="menuitem" type="button" (click)="basculerArchive(projet)">
+                              <i class="bi bi-archive" aria-hidden="true"></i><span>Archiver</span>
+                            </button>
+                          }
+                        } @else if (peutVoirArchives) {
+                          <button role="menuitem" type="button" (click)="basculerArchive(projet)">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span>Restaurer</span>
+                          </button>
+                        }
+                        @if (isAdmin) {
+                          <hr />
+                          <button role="menuitem" type="button" class="danger" (click)="ouvrirDialogue('supprimer', projet)">
+                            <i class="bi bi-trash3" aria-hidden="true"></i><span>Supprimer…</span>
+                          </button>
+                        }
+                        <button type="button" class="menu-cancel" (click)="menuOuvert = null">Annuler</button>
+                      </div>
+                    }
+                  </div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if ((response.totalPages ?? 0) > 1) {
+      <nav class="pagination-wrapper" aria-label="Pages">
+        <ul class="pagination">
+          <li class="page-item" [class.disabled]="(response.currentPage ?? 0) === 0">
+            <button type="button" class="page-link" (click)="charger((response.currentPage ?? 0) - 1)"
+                    [disabled]="(response.currentPage ?? 0) === 0" aria-label="Page précédente">
+              <i class="bi bi-chevron-left" aria-hidden="true"></i>
+            </button>
+          </li>
+          @for (p of pages(); track p) {
+            <li class="page-item" [class.active]="p - 1 === response.currentPage">
+              <button type="button" class="page-link" (click)="charger(p - 1)"
+                      [attr.aria-current]="p - 1 === response.currentPage ? 'page' : null">{{ p }}</button>
+            </li>
+          }
+          <li class="page-item" [class.disabled]="(response.currentPage ?? 0) + 1 >= (response.totalPages ?? 0)">
+            <button type="button" class="page-link" (click)="charger((response.currentPage ?? 0) + 1)"
+                    [disabled]="(response.currentPage ?? 0) + 1 >= (response.totalPages ?? 0)" aria-label="Page suivante">
+              <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+          </li>
+        </ul>
+      </nav>
+    }
+  }
+</main>
+<app-foot></app-foot>
+
+<!-- Supprimer -->
+<app-dialog [open]="dialogue === 'supprimer'" title="Supprimer le projet ?" icon="bi-trash3" tone="danger" (closed)="fermerDialogue()">
+  <p>Le projet <strong>{{ cible?.libelle }}</strong>, ses groupes, ses journées et ses notes seront supprimés. Cette action est définitive.</p>
+  <label class="form-label confirm-label" for="confirm-nom">Pour confirmer, saisissez le nom du projet : <strong>{{ cible?.libelle }}</strong></label>
+  <input id="confirm-nom" class="form-control" [(ngModel)]="nomSaisi" autocomplete="off" spellcheck="false"
+         [attr.aria-invalid]="nomSaisi && !nomConfirme ? true : null" (keydown.enter)="supprimer()" />
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermerDialogue()">Annuler</button>
+    @if (isAdmin && cible && !cible.isArchived) {
+      <button type="button" class="btn btn-secondary" (click)="basculerArchive(cible)">
+        <i class="bi bi-archive" aria-hidden="true"></i> Archiver plutôt
+      </button>
+    }
+    <button type="button" class="btn btn-danger" [disabled]="!nomConfirme || enCours"
+            [title]="nomConfirme ? '' : 'Saisissez exactement le nom du projet pour activer la suppression.'"
+            (click)="supprimer()">
+      <i class="bi bi-trash3" aria-hidden="true"></i> Supprimer définitivement
+    </button>
+  </div>
+</app-dialog>
+
+<!-- Verrouiller -->
+<app-dialog [open]="dialogue === 'verrouiller'" title="Verrouiller le projet ?" icon="bi-lock" tone="warning" (closed)="fermerDialogue()">
+  <p class="mb-0">Le projet <strong>{{ cible?.libelle }}</strong> sera verrouillé. Plus aucune modification ne sera possible. Un administrateur peut déverrouiller le projet.</p>
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermerDialogue()">Annuler</button>
+    <button type="button" class="btn btn-primary" [disabled]="enCours" (click)="verrouiller()">
+      <i class="bi bi-lock" aria-hidden="true"></i> Verrouiller
+    </button>
+  </div>
+</app-dialog>
+
+<!-- Déplacer -->
+<app-dialog [open]="dialogue === 'deplacer'" title="Déplacer le projet" icon="bi-arrow-right-circle" (closed)="fermerDialogue()">
+  <p>Le projet <strong>{{ cible?.libelle }}</strong> sera rattaché à une autre organisation.</p>
+  <label class="form-label" for="dest-org">Organisation de destination</label>
+  <select id="dest-org" class="form-select" [(ngModel)]="ecoleCible">
+    <option [ngValue]="0">Choisir une organisation…</option>
+    @for (item of ecoleResponse?.results; track item.id) {
+      <option [ngValue]="item.id">{{ item.libelle }}</option>
+    }
+  </select>
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermerDialogue()">Annuler</button>
+    <button type="button" class="btn btn-primary" [disabled]="!ecoleCible || enCours"
+            [title]="ecoleCible ? '' : 'Choisissez d’abord une organisation.'" (click)="deplacer()">
+      Déplacer
+    </button>
+  </div>
+</app-dialog>

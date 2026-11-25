@@ -1,4 +1,5 @@
 export type EtudiantModel = {
+    nationalite?: string | null,
     id: number,
     matricule: string,
     nom: string,
@@ -22,6 +23,7 @@ export type EtudiantJourModel = {
 }
 
 export interface EtudiantCreate{
+    nationalite?: string,
     matricule: string,
     nom: string,
     prenom: string,
@@ -32,6 +34,7 @@ export interface EtudiantCreate{
 }
 
 export interface EtudiantImportXlsx{
+    nationalite?: string,
     matricule: string,
     nom?: string,
     prenom?: string,
@@ -42,6 +45,7 @@ export interface EtudiantImportXlsx{
 }
 
 export interface EtudiantCreateXlsx{
+    Nationalite?: string,
     Matricule?: string,
     Nom: string,
     Prenom: string,

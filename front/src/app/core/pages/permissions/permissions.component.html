@@ -1,0 +1,222 @@
+<div class="page-content-wide">
+
+  <div class="tools-bar">
+    <div class="tools-bar-left">
+      <h4 class="page-title mb-0">Rôles &amp; permissions</h4>
+    </div>
+  </div>
+  <div class="perm-tabs" role="tablist" aria-label="Mode de réglage">
+    <button type="button" role="tab" [class.active]="vue === 'role'" [attr.aria-selected]="vue === 'role'" (click)="vue = 'role'">
+      <i class="bi bi-people" aria-hidden="true"></i> Par rôle
+    </button>
+    <button type="button" role="tab" [class.active]="vue === 'user'" [attr.aria-selected]="vue === 'user'" (click)="vue = 'user'">
+      <i class="bi bi-person-gear" aria-hidden="true"></i> Par utilisateur (exceptions)
+    </button>
+  </div>
+
+  @if (vue === 'role') {
+  <p class="text-secondary-custom px-3 intro">
+    Choisissez un rôle puis cochez les fonctionnalités : elles s’appliquent à <strong>tous les comptes de ce rôle</strong>.
+    Les comptes réglés individuellement (onglet « Par utilisateur ») gardent leurs exceptions.
+    L’accès aux données reste limité aux écoles attribuées à chaque compte.
+  </p>
+
+  <div class="perm-layout">
+    <section class="card perm-users" aria-labelledby="perm-roles-title">
+      <div class="card-body">
+        <h2 id="perm-roles-title" class="perm-section-title">Rôles</h2>
+        <ul class="perm-user-list">
+          @for (r of roles; track r.role) {
+            <li>
+              <button type="button" class="perm-user" [class.active]="selectedRole?.role === r.role" (click)="selectRole(r)" [attr.aria-pressed]="selectedRole?.role === r.role">
+                <span class="perm-user-name">{{ roleLabel(r.role) }}</span>
+                <span class="perm-user-meta">
+                  {{ r.permissions.length }} fonctionnalité(s){{ r.personnalise ? ' · personnalisé' : '' }}
+                  <ng-container *ngIf="r.exceptions"> · {{ r.exceptions }} exception(s)</ng-container>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+        <p class="form-text mb-0">Les administrateurs ont toujours toutes les fonctionnalités.</p>
+      </div>
+    </section>
+
+    <section class="card perm-detail" aria-labelledby="perm-role-detail-title">
+      <div class="card-body">
+        <div *ngIf="roleError" class="alert alert-danger" role="alert">{{ roleError }}</div>
+        <div *ngIf="roleSuccess" class="alert alert-success" role="status">{{ roleSuccess }}</div>
+        <ng-container *ngIf="selectedRole as r">
+          <div class="perm-header">
+            <div>
+              <h2 id="perm-role-detail-title" class="perm-section-title mb-1">{{ roleLabel(r.role) }}</h2>
+              <p class="text-secondary-custom small mb-0">Tous les comptes « {{ roleLabel(r.role) }} »<span *ngIf="r.exceptions">, sauf {{ r.exceptions }} compte(s) réglé(s) individuellement</span>.</p>
+            </div>
+            <div class="perm-badges">
+              <span class="badge" [ngClass]="r.personnalise ? 'badge-warning' : 'badge-neutral'">{{ r.personnalise ? 'Personnalisé' : 'Droits d’origine' }}</span>
+            </div>
+          </div>
+
+          <fieldset [disabled]="roleSaving">
+            <div class="perm-toolbar">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="setAllRole(true)"><i class="bi bi-check2-all" aria-hidden="true"></i> Tout cocher</button>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="setAllRole(false)"><i class="bi bi-x-lg" aria-hidden="true"></i> Tout décocher</button>
+            </div>
+            @for (g of groupes; track g.nom) {
+              <fieldset class="perm-group">
+                <legend>{{ g.nom }}</legend>
+                @for (p of g.permissions; track p.code) {
+                  <label class="perm-item" [for]="'role-perm-' + p.code">
+                    <input class="form-check-input" type="checkbox" [id]="'role-perm-' + p.code"
+                      [checked]="roleChecked.has(p.code)" (change)="toggleRole(p.code, $any($event.target).checked)">
+                    <span class="perm-label">{{ p.label }}</span>
+                    @if (ecartRole(p.code); as e) {
+                      <span class="perm-diff" [class.perm-diff-add]="e === 'ajout'" [class.perm-diff-remove]="e === 'retrait'">
+                        {{ e === 'ajout' ? 'ajouté' : 'retiré' }} par rapport à l’origine
+                      </span>
+                    }
+                  </label>
+                }
+              </fieldset>
+            }
+          </fieldset>
+
+          <div class="perm-actions">
+            <button type="button" class="btn btn-secondary" (click)="resetRole()" [disabled]="roleSaving || !r.personnalise">
+              <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Rétablir les droits d’origine
+            </button>
+            <button type="button" class="btn btn-primary" (click)="saveRole()" [disabled]="roleSaving || !roleModifie">
+              <i class="bi bi-check-lg" aria-hidden="true"></i> {{ roleSaving ? 'Enregistrement…' : 'Enregistrer pour ce rôle' }}
+            </button>
+          </div>
+        </ng-container>
+      </div>
+    </section>
+  </div>
+  } @else {
+  <p class="text-secondary-custom px-3 intro">
+    Pour un compte qui doit avoir des droits différents de son rôle : sélectionnez-le, cochez ses fonctionnalités et enregistrez.
+    « Rétablir les droits du rôle » le fait de nouveau suivre son rôle.
+  </p>
+
+  <div class="perm-layout">
+
+    <!-- Choix de l'utilisateur -->
+    <section class="card perm-users" aria-labelledby="perm-users-title">
+      <div class="card-body">
+        <h2 id="perm-users-title" class="perm-section-title">Utilisateurs</h2>
+        <form class="perm-search" (submit)="$event.preventDefault(); search()">
+          <div class="search-input-wrapper">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input type="search" [(ngModel)]="keyword" name="keyword" class="form-control" placeholder="Nom, identifiant, email…" aria-label="Rechercher un utilisateur">
+          </div>
+          <select [(ngModel)]="role" name="role" class="form-select" aria-label="Filtrer par rôle" (change)="search()">
+            <option value="">Tous les rôles</option>
+            <option value="ROLE_ECOLE_ADMIN">Responsable d’école</option>
+            <option value="ROLE_COACH">Coach</option>
+            <option value="ROLE_VISITEUR">Visiteur</option>
+            <option value="ROLE_ADMIN">Administrateur</option>
+          </select>
+        </form>
+
+        <ul class="perm-user-list">
+          @for (u of userResponse?.results; track u.id) {
+            <li>
+              <button type="button" class="perm-user" [class.active]="selected?.id === u.id" (click)="select(u)" [attr.aria-pressed]="selected?.id === u.id">
+                <span class="perm-user-name">{{ u.noms || u.username }}</span>
+                <span class="perm-user-meta">{{ u.username }} · {{ roleLabel(u.roles[0]) }}</span>
+              </button>
+            </li>
+          } @empty {
+            <li class="text-secondary-custom small py-3">Aucun utilisateur trouvé.</li>
+          }
+        </ul>
+
+        <nav *ngIf="(userResponse?.totalPages ?? 0) > 1" aria-label="Pages d’utilisateurs">
+          <ul class="pagination pagination-sm mb-0">
+            <li class="page-item" [class.disabled]="(userResponse?.currentPage ?? 0) === 0">
+              <button type="button" class="page-link" (click)="search((userResponse?.currentPage ?? 0) - 1)" aria-label="Page précédente"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+            </li>
+            @for (p of pages(); track p) {
+              <li class="page-item" [class.active]="p - 1 == userResponse?.currentPage">
+                <button type="button" class="page-link" (click)="search(p - 1)">{{ p }}</button>
+              </li>
+            }
+            <li class="page-item" [class.disabled]="(userResponse?.currentPage ?? 0) + 1 >= (userResponse?.totalPages ?? 0)">
+              <button type="button" class="page-link" (click)="search((userResponse?.currentPage ?? 0) + 1)" aria-label="Page suivante"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </section>
+
+    <!-- Fonctionnalités -->
+    <section class="card perm-detail" aria-labelledby="perm-detail-title" [attr.aria-busy]="loading">
+      <div class="card-body">
+        <div *ngIf="error" class="alert alert-danger" role="alert">{{ error }}</div>
+        <div *ngIf="success" class="alert alert-success" role="status">{{ success }}</div>
+
+        <div *ngIf="!selected && !loading" class="empty-state">
+          <div class="empty-state-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></div>
+          <p class="empty-state-title" id="perm-detail-title">Aucun utilisateur sélectionné</p>
+          <p class="empty-state-desc">Choisissez un compte dans la liste pour gérer ses permissions.</p>
+        </div>
+        <p *ngIf="loading" role="status">Chargement…</p>
+
+        <ng-container *ngIf="selected && !loading">
+          <div class="perm-header">
+            <div>
+              <h2 id="perm-detail-title" class="perm-section-title mb-1">{{ selected.noms || selected.username }}</h2>
+              <p class="text-secondary-custom small mb-0">{{ selected.username }}<span *ngIf="selected.email"> · {{ selected.email }}</span></p>
+            </div>
+            <div class="perm-badges">
+              <span class="badge badge-info">{{ roleLabel(selected.role) }}</span>
+              <span *ngIf="!selected.admin" class="badge" [ngClass]="selected.personnalise ? 'badge-warning' : 'badge-neutral'">
+                {{ selected.personnalise ? 'Personnalisé' : 'Droits du rôle' }}
+              </span>
+            </div>
+          </div>
+
+          <div *ngIf="selected.admin" class="alert alert-info mt-3" role="status">
+            Un administrateur dispose de toutes les fonctionnalités, y compris la gestion des utilisateurs et des permissions. Ses droits ne peuvent pas être restreints.
+          </div>
+
+          <fieldset [disabled]="selected.admin || saving">
+            <div class="perm-toolbar" *ngIf="!selected.admin">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="setAll(true)"><i class="bi bi-check2-all" aria-hidden="true"></i> Tout cocher</button>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="setAll(false)"><i class="bi bi-x-lg" aria-hidden="true"></i> Tout décocher</button>
+            </div>
+
+            @for (g of groupes; track g.nom) {
+              <fieldset class="perm-group">
+                <legend>{{ g.nom }}</legend>
+                @for (p of g.permissions; track p.code) {
+                  <label class="perm-item" [for]="'perm-' + p.code">
+                    <input class="form-check-input" type="checkbox" [id]="'perm-' + p.code"
+                      [checked]="checked.has(p.code)" (change)="toggle(p.code, $any($event.target).checked)">
+                    <span class="perm-label">{{ p.label }}</span>
+                    @if (!selected.admin && ecart(p.code); as e) {
+                      <span class="perm-diff" [class.perm-diff-add]="e === 'ajout'" [class.perm-diff-remove]="e === 'retrait'">
+                        {{ e === 'ajout' ? 'ajouté au rôle' : 'retiré du rôle' }}
+                      </span>
+                    }
+                  </label>
+                }
+              </fieldset>
+            }
+          </fieldset>
+
+          <div class="perm-actions" *ngIf="!selected.admin">
+            <button type="button" class="btn btn-secondary" (click)="resetToRole()" [disabled]="saving || !selected.personnalise">
+              <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Rétablir les droits du rôle
+            </button>
+            <button type="button" class="btn btn-primary" (click)="save()" [disabled]="saving || !modifie">
+              <i class="bi bi-check-lg" aria-hidden="true"></i> {{ saving ? 'Enregistrement…' : 'Enregistrer' }}
+            </button>
+          </div>
+        </ng-container>
+      </div>
+    </section>
+  </div>
+  }
+</div>

@@ -2,7 +2,6 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { FootComponent } from '../foot/foot.component';
-import { NavComponent } from '../nav/nav.component';
 import { LogUser } from '../../models/user.model';
 import { AuthServiceImpl } from '../../services/impl/auth.service.impl';
 import { Annee } from "../../pages/annee/annee";
@@ -15,7 +14,7 @@ import { Router } from '@angular/router';
 
 @Component({
     selector: 'app-donnees',
-    imports: [NavComponent, FootComponent, FormsModule, ReactiveFormsModule, CommonModule, Annee, Coach, Organisation, Salle, Etage, Theme],
+    imports: [FootComponent, FormsModule, ReactiveFormsModule, CommonModule, Annee, Coach, Organisation, Salle, Etage, Theme],
     templateUrl: './donnees.component.html',
     styleUrl: './donnees.component.css'
 })

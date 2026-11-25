@@ -1,0 +1,62 @@
+<div class="rapide">
+  @for (d of dimensions; track d.cle) {
+    <div class="row-choix">
+      <span class="row-label" [id]="'lbl-' + d.cle">{{ d.titre }}</span>
+      <div class="segment" role="radiogroup" [attr.aria-labelledby]="'lbl-' + d.cle">
+        @for (c of ['melanger', 'regrouper', 'ignorer']; track c) {
+          <span class="tip" [attr.data-tip]="raison(d.cle, $any(c)) || null">
+            <button type="button" role="radio" [attr.aria-checked]="choix[d.cle] === c" [class.active]="choix[d.cle] === c"
+                    [disabled]="!!raison(d.cle, $any(c))" (click)="choisir(d.cle, $any(c))">
+              {{ c === 'melanger' ? 'Mélanger' : c === 'regrouper' ? 'Regrouper' : 'Ignorer' }}
+            </button>
+          </span>
+        }
+      </div>
+    </div>
+  }
+  <div class="row-choix">
+    <span class="row-label" id="lbl-sexe">Sexe</span>
+    <div class="segment" role="radiogroup" aria-labelledby="lbl-sexe">
+      <span class="tip" [attr.data-tip]="raisonSexe() || null">
+        <button type="button" role="radio" [attr.aria-checked]="sexe === 'equilibrer'" [class.active]="sexe === 'equilibrer'"
+                [disabled]="!!raisonSexe()" (click)="choisirSexe('equilibrer')">Équilibrer</button>
+      </span>
+      <span class="tip">
+        <button type="button" role="radio" [attr.aria-checked]="sexe === 'ignorer'" [class.active]="sexe === 'ignorer'"
+                (click)="choisirSexe('ignorer')">Ignorer</button>
+      </span>
+    </div>
+  </div>
+
+  <div class="form-check taille-check">
+    <span class="tip" [attr.data-tip]="raisonTaille() || null">
+      <input id="equilibrer-taille" type="checkbox" class="form-check-input" [(ngModel)]="equilibrerTaille" [disabled]="!!raisonTaille()" />
+      <label for="equilibrer-taille" class="form-check-label">Équilibrer la taille des groupes</label>
+    </span>
+    @if (raisonTaille()) { <p class="reason">{{ raisonTaille() }}</p> }
+  </div>
+
+  <div class="resume-rapide" aria-live="polite">
+    <p class="resume-titre">Groopoo va créer :</p>
+    <ul>@for (r of resume; track $index) { <li>{{ r }}</li> }</ul>
+  </div>
+
+  <label class="form-label" for="nom-rapide">Nom du projet</label>
+  <input id="nom-rapide" class="form-control" [(ngModel)]="nom" autocomplete="off" />
+  @if (homonyme) {
+    <p class="avert"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+      Un projet porte déjà le nom « {{ brouillon.nom }} ». Gardez « (copie) » ou choisissez un autre nom pour éviter deux projets homonymes.</p>
+  }
+  @if (erreur) { <div class="alert alert-danger mt-2 mb-0" role="alert">{{ erreur }}</div> }
+
+  <div class="actions">
+    @if (lienPrecis()) {
+      <a routerLink="/app/projets/nouveau/criteres" class="lien-precis">ou fixer les effectifs par groupe</a>
+    }
+    <span class="tip" [attr.data-tip]="raisonCreer || null">
+      <button type="button" class="btn btn-primary" [disabled]="!!raisonCreer" (click)="creer()">
+        {{ enCours ? 'Création en cours…' : 'Créer les groupes' }}
+      </button>
+    </span>
+  </div>
+</div>

@@ -1,5 +1,7 @@
+import { NotifyService } from '../../services/notify.service';
+import { ExcelImportComponent } from '../../components/excel-import/excel-import.component';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { CoachModel } from '../../models/coach.model';
 import { EcoleModel } from '../../models/ecole.model';
@@ -13,11 +15,12 @@ import { EcoleServiceImpl } from '../../services/impl/ecole.service.impl';
 
 @Component({
   selector: 'app-coach',
-  imports: [RouterLink, RouterLinkActive, FormsModule, ReactiveFormsModule, CommonModule],
+  imports: [ExcelImportComponent, RouterLink, RouterLinkActive, FormsModule, ReactiveFormsModule, CommonModule],
   templateUrl: './coach.html',
   styleUrl: './coach.css'
 })
 export class Coach implements OnInit{
+  private notify = inject(NotifyService);
   coachForm:FormGroup;
   ecoleResponse?: RestResponse<EcoleModel[]>;
   coachResponse?: RestResponse<CoachModel[]>;
@@ -62,39 +65,39 @@ export class Coach implements OnInit{
     if(this.user?.role != 'ROLE_ADMIN'){
       this.router.navigate(['/app/not-found'])
     }
-    this.coachForm.valueChanges.subscribe(value => {
-      console.log(this.coachForm.value)
-      console.log(this.coachRequest?.results)
-    });
 
     this.filter()
   }
 
   modifEnt(id:any, kw:string = ''){
-    console.log(id, kw)
     this.coachService.modifCoach(id).subscribe(
         response=>{
-              //console.log(response.message)
               this.reloadPage(); 
             },        
         error => {
-              console.error('Error sending data', error);
+              this.notify.error(error);
             })
   }
 
+  /** Identifiants du coach créé, affichés une seule fois. */
+  created?: {username: string; initialPassword: string};
+
   addObj(){
-    this.coachService.addCoach(this.coachForm.value, this.coachRequest?.results.id ?? 0)
-      .subscribe((response:RequestResponse) =>{
-        console.log('Response from back-end:', response);
-        if(response.data != 0){
-          this.error = true;
-          this.setMsg('Cette entité existe deja dans cette organisation')
-        }else{
-          this.ajout = true;
-        }
-      }, error => {
-        console.error('Error:', error);
-      });
+    this.error = false; this.ajout = false; this.created = undefined;
+    const editing = this.coachRequest?.results.id ?? 0;
+    this.coachService.addCoach(this.coachForm.value, editing).subscribe({
+      next: (response: RequestResponse) => {
+        this.ajout = true;
+        if (!editing && response.data?.initialPassword) this.created = response.data;
+      },
+      error: error => {
+        this.error = true;
+        // 409 : l'email appartient déjà à un compte, qui n'est pas modifié.
+        this.setMsg(error.status === 409
+          ? 'Cet email est déjà utilisé par un autre compte. Aucun compte n’a été créé ni modifié.'
+          : (error.error?.error || error.error?.message || 'Enregistrement impossible.'));
+      }
+    });
   }
 
   checkCorrect(){

@@ -1,6 +1,6 @@
 import { Inject, Injectable, PLATFORM_ID } from "@angular/core";
 import { AuthService } from "../auth.service";
-import { environment } from "../../../../environments/environment.development";
+import { environment } from "../../../../environments/environment";
 import { HttpClient, HttpHeaders } from "@angular/common/http";
 import { Observable } from "rxjs";
 import { AuthResponse, RestResponse } from "../../models/rest.response";
@@ -26,24 +26,50 @@ export class AuthServiceImpl implements AuthService{
     }
 
     getToken() {
-        return localStorage.getItem('jwtToken');
+        return isPlatformBrowser(this.platformId) ? localStorage.getItem('jwtToken') : null;
         //return this.token;
         //return sessionStorage.getItem('jwtToken')
     }
     setToken(tk:any){
         this.token = tk;
+        if (isPlatformBrowser(this.platformId)) {
+            localStorage.setItem('jwtToken', tk);
+        }
     }
 
     getUser(): LogUser{
-        const user = localStorage.getItem('logUser');
+        const user = isPlatformBrowser(this.platformId) ? localStorage.getItem('logUser') : null;
         if (user) {
-            return JSON.parse(user) as LogUser;
+            try {
+                return JSON.parse(user) as LogUser;
+            } catch {
+                this.logout();
+            }
         }
         return this.logUser;
     }
     setUser(loggedUser: any){
         this.logUser = loggedUser;
-        localStorage.setItem('logUser', JSON.stringify(loggedUser));
+        if (isPlatformBrowser(this.platformId)) {
+            localStorage.setItem('logUser', JSON.stringify(loggedUser));
+        }
+    }
+
+    /** Vrai si le compte connecté dispose de la fonctionnalité (code de App\Enums\Permission). */
+    can(permission: string, user: LogUser | undefined = this.getUser()): boolean {
+        return user?.role === 'ROLE_ADMIN' || (user?.permissions ?? []).includes(permission);
+    }
+
+    /** Session ouverte avant l'ajout des permissions : l'utilisateur doit se reconnecter une fois. */
+    private hasLegacyUser(): boolean {
+        const stored = localStorage.getItem('logUser');
+        if (!stored) return false;
+        try { return !Array.isArray(JSON.parse(stored).permissions); } catch { return true; }
+    }
+
+    /** Droits actuels du compte connecté (après un changement fait par l'administrateur). */
+    fetchMyPermissions(): Observable<RestResponse<{username: string; role: string | null; permissions: string[]}>> {
+        return this.http.get<RestResponse<{username: string; role: string | null; permissions: string[]}>>(`${environment.APIURL}/mes-permissions`);
     }
 
     logout(): void {
@@ -56,7 +82,13 @@ export class AuthServiceImpl implements AuthService{
     
     isLoggedIn(): boolean {
         if (isPlatformBrowser(this.platformId)){
-            return !!localStorage.getItem('jwtToken');
+            const token = this.getToken();
+            if (!token) return false;
+            try {
+                const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+                if (typeof payload.exp === 'number' && payload.exp * 1000 > Date.now() && !this.hasLegacyUser()) return true;
+            } catch {}
+            this.logout();
         }
         return false;
         //return this.isAuth;

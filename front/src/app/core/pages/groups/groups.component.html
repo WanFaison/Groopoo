@@ -1,332 +1,386 @@
-<div class="mt-5 row justify-content-center align-items-center h-100">
-  <div class="flex-center mb-3 flex-column">
-      <div class="d-flex justify-content-between">
-        <h4 *ngIf="groupResponse" class="underline-bold">{{groupResponse.results[0].listeT}}</h4>
-        <a *ngIf="user?.role != 'ROLE_VISITEUR' && user?.role != 'ROLE_COACH' && groupResponse && !listeResponse?.results?.isComplet && !listeResponse?.results?.isArchived"
-        data-bs-toggle="modal" data-bs-target="#modifModal"
-        class="nav-link mx-1 text-black"
-        (click)="libelle = groupResponse.results[0].listeT;" ><i class="fas fa-lg fa-edit"></i></a>
-      </div>
-      <div class="d-flex justify-content-between mt-2"
-        *ngIf="!listeResponse?.results?.isArchived">
-        <div class="col-md-8">
-          <button (click)="printXls('results')" class="btn btn-info col-md-4 mb-2 me-2">Exporter les Groupes</button>
-          <button (click)="printXls('alloc')" class="btn btn-info col-md-4 mb-2 me-2">Exporter par classe</button>
-
-          <div *ngIf="user?.role != 'ROLE_VISITEUR' && user?.role != 'ROLE_COACH'">
-          <button (click)="printSalleXls('salle')" class="btn btn-info col-md-4 mb-2 me-2">Repartition des Salles</button>
-          <button (click)="printXls()" class="btn btn-info mb-2 me-2">Liste d'Emargement</button>
-          </div>
-        </div>
-        <div class="ml-4" *ngIf="user?.role != 'ROLE_VISITEUR' && user?.role != 'ROLE_COACH'">
-          <button (click)="useListe()" class="btn btn-secondary mb-2 me-2">Réutiliser la liste</button>
-          <button class="btn btn-success mb-2 me-2"
-            *ngIf="!listeResponse?.results?.isComplet"
-            data-bs-toggle="modal" data-bs-target="#ynModal"
-          >Reformer les groupes</button>
-        </div>
-      </div>
-  </div>
-  
-  <div class="d-flex flex-column justify-content-center align-items-center">
-      <table class="table col-md-2 ">
-        <thead class="thead-dark">
-          <tr>
-            <th scope="col">Nombre de groupes:</th>
-            <th scope="col">{{ listeResponse?.results?.count }}</th>
-          </tr>
-        </thead>
-      </table>
-      <div class="d-flex flex-center input-group w-50 my-3">
-        <select #selectRef [(ngModel)]="grp" (ngModelChange)="filter(selectRef.selectedIndex -1)" 
-        class="form-select col-md-4 me-3" aria-label=".form-select-sm example">
-          <option selected value="0">groupe...</option>
-          <option *ngFor="let item of grpReq?.results; let i = index" [value]="item.id">{{ item.libelle }}</option>
-        </select>
-        <a class="btn btn-secondary col-md-2" (click)="reloadPage()" role="button" style="color: white;">
-          Réinitialiser</a>
-      </div>
-
-      <table *ngFor="let grp of groupResponse?.results; let i = index" class="table col-md-9 mb-5">
-          <thead class="thead-dark">
-              <tr>
-                  <th scope="col">{{grp.libelle}}</th>
-                  <th scope="col">{{'Note: ' + grp.note}}</th>
-                  <th scope="col">{{'Salle: ' + grp.salle}}</th>
-                  <th scope="col">{{'Coach: ' + grp.coach}}</th>
-                  <th scope="col">{{'Thematique: ' + grp.theme}}</th>
-
-                  <div *ngIf="user?.role != 'ROLE_VISITEUR' && user?.role != 'ROLE_COACH' && !listeResponse?.results?.isArchived && !listeResponse?.results?.isComplet">
-                  <th>
-                    <button class="btn btn-success me-2"
-                    (click)="findClasses(grp.id)"
-                    data-bs-toggle="modal" data-bs-target="#addEtdModal">Ajouter Etudiant</button>
-                  </th>
-                  <th>
-                    <button class="btn btn-success me-2"
-                    (click)="getAllOtherCoach(grp.id)"
-                    data-bs-toggle="modal" data-bs-target="#changeCoachModal">Changer Coach</button>
-                  </th>
-                  </div>
-              </tr>
-              <tr>
-                  <th scope="col">Matricule</th>
-                  <th scope="col">Noms</th>
-                  <th scope="col">Sexe</th>
-                  <th scope="col">Classe</th>
-                  <th *ngIf="user?.role != 'ROLE_VISITEUR'" scope="col">Note Etudiant</th>
-                  <th *ngIf="user?.role != 'ROLE_VISITEUR'" scope="col">Note Finale</th>
-                  <th *ngIf="!listeResponse?.results?.isComplet && !listeResponse?.results?.isArchived">Action</th>
-              </tr>
-          </thead>
-          <tbody>
-              <tr *ngFor="let etd of grp.etudiants; let i = index">
-                  <th scope="row">{{etd.matricule}}</th>
-                  <td>{{etd.nom}} {{etd.prenom}}</td>
-                  <td>{{etd.sexe}}</td>
-                  <td>{{etd.classe}}</td> 
-                  <td *ngIf="user?.role != 'ROLE_VISITEUR'">{{etd.noteEtd}}</td> 
-                  <td *ngIf="user?.role != 'ROLE_VISITEUR'">{{etd.noteFinal}}</td> 
-                  <td *ngIf="!listeResponse?.results?.isComplet && !listeResponse?.results?.isArchived && user?.role != 'ROLE_VISITEUR' && user?.role != 'ROLE_COACH'">
-                    <button class="btn btn-secondary me-2"
-                    (click)="findEtd(etd.id)"
-                    data-bs-toggle="modal" data-bs-target="#transfererModal">Transferer</button>
-                    <a class="btn btn-danger me-2"
-                    (click)="findEtd(etd.id)" 
-                    data-bs-toggle="modal" data-bs-target="#retirerModal"
-                    role="button" style="color: white;">
-                      Retirer</a>
-                  </td>
-              </tr>
-          </tbody>
-        </table>
-  </div>
-
-  <div *ngIf="groupResponse && groupResponse.results.length > 1" class="pagination-div" style="margin-bottom: 8rem;">
-    <nav aria-label="Page navigation example">
-      <ul class="pagination">
-        <li *ngIf="groupResponse && groupResponse.currentPage !== undefined" class="page-item" [ngClass]="{'disabled': groupResponse.currentPage === 0}">
-          <a class="page-link" (click)="paginate(groupResponse.currentPage - 1)" aria-label="Previous">
-            <span aria-hidden="true">&laquo;</span>
-            <span class="sr-only">Previous</span>
-          </a>
-        </li>
-        
-        @for (item of getPageRange(groupResponse.currentPage, groupResponse.totalPages); track $index){
-          <li class="page-item" [ngClass]="{'active':item-1==groupResponse.currentPage}">
-            <a (click)="paginate(item - 1)" class="page-link">{{item}}</a>
-          </li>
-        }
-
-        <li *ngIf="groupResponse && groupResponse.currentPage !== undefined" class="page-item" [ngClass]="{'disabled': groupResponse.currentPage +1 === groupResponse.totalPages}">
-          <a class="page-link" (click)="paginate(groupResponse.currentPage + 1)" aria-label="Next">
-            <span aria-hidden="true">&raquo;</span>
-            <span class="sr-only">Next</span>
-          </a>
-        </li>
-      </ul>
-    </nav>
-  </div>    
-</div>
-
-
-
-<!-- Modal -->
-<div class="modal fade" id="modifModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
-  <div class="modal-content row">
-      <div class="modal-header">
-          <h5 class="modal-title" id="exampleModalLabel">Modifier Liste</h5>
-          <button (click)="libelle = ''; error = false;" type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-          <label class="form-label custom-label" for="libelle">Libelle</label>
-          <input required id="libelle" #libelleInput="ngModel" [(ngModel)]="libelle" 
-          name="libelle" class="form-control form-control-lg custom-input" placeholder="Entrez le nom..." />
-          <div *ngIf="libelleInput.invalid && libelleInput.touched" class="text-danger">
-              Le nom/libelle est requis.
-          </div>
-          <div *ngIf="error" class="text-danger">
-            Une liste de ce nom existe déjà
-          </div>
-      </div>
-      <div class="modal-footer d-flex">
-          <button (click)="modifEnt(liste, libelle)" type="button" 
-          class="btn btn-success">Modifier</button>
-          <button (click)="libelle = ''; error = false;" type="button" class="btn btn-secondary" 
-          data-bs-dismiss="modal">Close</button>
-      </div>
-  </div>
-  </div>
-</div>
-
-<!-- Modal transferer-->
-<div class="modal fade" id="transfererModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
-  <div class="modal-content row">
-      <div class="modal-header">
-          <h5 class="modal-title" id="exampleModalLabel">{{ 'Transferer ' + etdResponse2?.results?.nom + ' vers...' }}</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-          <label class="form-label custom-label" for="libelle">Choisir son nouveau groupe</label>
-          <div class="input-group me-2">
-            <select [(ngModel)]="grp" class="form-select" aria-label=".form-select-sm example">
-              <option selected value="0">groupe...</option>
-              <option *ngFor="let item of grpReq?.results" [value]="item.id">{{ item.libelle }}</option>
-            </select>
-          </div>
-      </div>
-      <div class="modal-footer d-flex">
-          <button (click)="transferEtd(grp)" type="button" 
-          class="btn btn-success">Confirmer</button>
-          <button type="button" class="btn btn-secondary" 
-          data-bs-dismiss="modal">Close</button>
-      </div>
-  </div>
-  </div>
-</div>
-
-<!-- Modal retirer-->
-<div class="modal fade" id="retirerModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
-  <div class="modal-content row">
-      <div class="modal-header">
-          <h5 class="modal-title" id="exampleModalLabel">{{ 'Retirer ' + etdResponse2?.results?.nom + ' ' + etdResponse2?.results?.prenom }}</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <h4 class="form-label custom-label">Voulez vous retirer cet etudiant?</h4>
-        <p>Note: En confirment cette action, l'etudiant n'apparaitra plus en operant sur cette liste</p>
+<main class="page-content-wide groupes-page">
+  <!-- Barre d'outils (ordre des spécifications §4.8) -->
+  <div class="toolbar">
+    <div class="search-input-wrapper search">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" class="form-control" [(ngModel)]="filtres.texte" (ngModelChange)="rechercher()"
+             placeholder="Coach, salle, groupe ou membre…" aria-label="Rechercher un coach, une salle, un groupe ou un membre" />
     </div>
-      <div class="modal-footer d-flex">
-          <button (click)="deleteEtd()" type="button" 
-          class="btn btn-success">Confirmer</button>
-          <button type="button" class="btn btn-secondary" 
-          data-bs-dismiss="modal">Close</button>
-      </div>
-  </div>
-  </div>
-</div>
-
-<!-- Modal add-->
-<div class="modal fade" id="addEtdModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
-  <div class="modal-content row">
-      <div class="modal-header">
-          <h5 class="modal-title" id="exampleModalLabel">Ajouter un etudiant</h5>
-          <button (click)="reloadPage()" type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-          <form [formGroup]="etdForm" class="col-md-10">
-            <div data-mdb-input-init class="form-outline mb-4">
-              <label class="form-label custom-label" for="matricule">Matricule</label>
-              <input required id="matricule" formControlName="matricule"
-              name="matricule" class="form-control form-control-lg custom-input" placeholder="Entrez le matricule..." />
-              <div *ngIf="matriculeControl?.invalid && matriculeControl?.touched  && !ajout" class="text-danger">
-                  Le matricule est requis.
-              </div>
-            </div>
-            <div data-mdb-input-init class="form-outline mb-4">
-              <label class="form-label custom-label" for="nom">Nom</label>
-              <input required id="nom" formControlName="nom"
-              name="nom" class="form-control form-control-lg custom-input" placeholder="Entrez le nom..." />
-              <div *ngIf="nomControl?.invalid && nomControl?.touched  && !ajout" class="text-danger">
-                  Le nom est requis.
-              </div>
-            </div>
-            <div data-mdb-input-init class="form-outline mb-4">
-              <label class="form-label custom-label" for="prenom">Prenom</label>
-              <input required id="prenom" formControlName="prenom"
-              name="prenom" class="form-control form-control-lg custom-input" placeholder="Entrez le prenom..." />
-              <div *ngIf="prenomControl?.invalid && prenomControl?.touched  && !ajout" class="text-danger">
-                  Le prenom est requis.
-              </div>
-            </div>
-            <div class="mb-4">
-                <label class="form-label">Classe:</label>
-                <select formControlName="classe" class=" form-select form-select-sm me-2" aria-label=".form-select-sm example">
-                    <option [value]="0" selected>choisir la classe...</option>
-                    <option *ngFor="let item of classeResponse?.results" [value]="item.id">{{ item.libelle }}</option>
-                </select>
-            </div>
-            <div class="mb-4">
-                <label class="form-label me-3">Sexe: </label>
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" checked 
-                  formControlName="sexe" [value]="true" id="flexRadioDefault1">
-                  <label class="form-check-label" for="flexRadioDefault1">
-                    Male</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" 
-                  formControlName="sexe" [value]="false" id="flexRadioDefault2">
-                  <label class="form-check-label" for="flexRadioDefault2">
-                    Female</label>
-                </div>
-            </div>
-          </form>
-
-          <div *ngIf="ajout" class="text-success">
-              L'ajout a été fait
-          </div>
-          <div *ngIf="error" class="text-danger">{{msg}}</div>
-      </div>
-      <div class="modal-footer d-flex">
-          <button (click)="checkCorrect()" type="button" class="btn btn-success">Confirmer</button>
-          <button (click)="reloadPage()" type="button" class="btn btn-secondary" data-bs-dismiss="modal">Quitter</button>
-      </div>
-  </div>
-  </div>
-</div>
-
-<!-- Modal change coach-->
-<div class="modal fade" id="changeCoachModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
-  <div class="modal-content row">
-      <div class="modal-header">
-          <h5 class="modal-title" id="exampleModalLabel">Changer le coach</h5>
-          <button type="button" class="btn-close"
-          data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <label class="form-label custom-label" for="libelle">Choisir le coach</label>
-        <div class="input-group me-2">
-          <select [(ngModel)]="newCoach" class="form-select" aria-label=".form-select-sm example">
-            <option selected value="0">coach...</option>
-            <option *ngFor="let item of coachRequest?.results" [value]="item.id">{{ item.nom }} {{ item.prenom }}</option>
-          </select>
+    <select class="form-select filtre" [(ngModel)]="filtres.niveau" (ngModelChange)="filtrer()" aria-label="Niveau">
+      <option value="">Tous les groupes</option>
+      @for (n of niveaux; track n) { <option [value]="n">{{ n }}</option> }
+    </select>
+    <select class="form-select filtre" [(ngModel)]="filtres.salle" (ngModelChange)="filtrer()" aria-label="Salle">
+      <option value="">Toutes les salles</option>
+      @for (s of salles; track s) { <option [value]="s">{{ s }}</option> }
+    </select>
+    <select class="form-select filtre" [(ngModel)]="filtres.theme" (ngModelChange)="filtrer()" aria-label="Thématique">
+      <option value="">Toutes les thématiques</option>
+      <option value="__aucune">Sans thématique</option>
+      @for (t of themes; track t) { <option [value]="t">{{ t }}</option> }
+    </select>
+    <div class="segment" role="tablist" aria-label="Affichage">
+      <button type="button" role="tab" [class.active]="vue === 'compacte'" [attr.aria-selected]="vue === 'compacte'" (click)="changerVue('compacte')">Compacte</button>
+      <button type="button" role="tab" [class.active]="vue === 'detaillee'" [attr.aria-selected]="vue === 'detaillee'" (click)="changerVue('detaillee')">Détaillée</button>
+    </div>
+    <button type="button" class="btn btn-ghost btn-sm" (click)="basculerCoachs()">
+      <i class="bi" [class.bi-arrows-expand]="!coachsDeplies" [class.bi-arrows-collapse]="coachsDeplies" aria-hidden="true"></i>
+      {{ coachsDeplies ? 'Replier les coachs' : 'Déplier les coachs' }}
+    </button>
+    <div class="menu-wrap">
+      <button type="button" class="btn btn-secondary btn-sm" (click)="basculerMenu('exporter', $event)" [attr.aria-expanded]="menu === 'exporter'" aria-haspopup="menu">
+        <i class="bi bi-download" aria-hidden="true"></i> Exporter <i class="bi bi-chevron-down small" aria-hidden="true"></i>
+      </button>
+      @if (menu === 'exporter') {
+        <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
+          <button role="menuitem" type="button" (click)="exporter('groupes')"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Groupes et notes</button>
+          <button role="menuitem" type="button" (click)="exporter('classes')"><i class="bi bi-diagram-3" aria-hidden="true"></i> Groupes par classe (département)</button>
+          <button role="menuitem" type="button" (click)="exporter('emargement')"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Feuilles d’émargement</button>
+          @if (user?.role !== 'ROLE_VISITEUR' && user?.role !== 'ROLE_COACH') {
+            <button role="menuitem" type="button" (click)="exporter('salles')"><i class="bi bi-building" aria-hidden="true"></i> Répartition des salles</button>
+            <button role="menuitem" type="button" (click)="exporter('jurys')"><i class="bi bi-people" aria-hidden="true"></i> Jurys</button>
+          }
+          <button role="menuitem" type="button" (click)="exporter('pdf')"><i class="bi bi-filetype-pdf" aria-hidden="true"></i> Groupes (PDF)</button>
         </div>
-      </div>
-      <div class="modal-footer d-flex">
-        <button (click)="changerCoach(newCoach, grp)" type="button" 
-        [class.disabled]="newCoach == 0"
-        class="btn btn-success">Confirmer</button>
-        <button type="button" class="btn btn-secondary" 
-        data-bs-dismiss="modal">Close</button>
-      </div>
+      }
+    </div>
+    @if (canEditGroup && can('GROUPES_MODIFIER')) {
+      <button type="button" class="btn btn-primary btn-main" (click)="ouvrirAjoutMembre()"><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter un membre</button>
+    }
   </div>
-  </div>
-</div>
 
-<!-- Modal yn-->
-<div class="modal fade" id="ynModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
-  <div class="modal-content row">
-      <div class="modal-header">
-          <h5 class="modal-title" id="exampleModalLabel">Reformation des groupes</h5>
-          <button type="button" class="btn-close"
-          data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-          <h4 class="form-label custom-label">Êtes-vous sûr de vouloir réorganiser les groupes de cette liste ?</h4>
-          <p>Note: La réorganisation des groupes de la liste entraînera automatiquement la suppression définitive de toutes les notes déjà enregistrées. </p>
-      </div>
-      <div class="modal-footer d-flex">
-          <button (click)="reDoList()" type="button" class="btn btn-success">Oui</button>
-          <button type="button" class="btn btn-secondary" 
-          data-bs-dismiss="modal">Non</button>
-      </div>
+  <!-- En-tête de liste -->
+  <div class="list-head">
+    <p class="list-count">
+      <strong>{{ blocs.length }} coach(s)</strong> · {{ nbGroupesAffiches }} groupe(s) · groupes rangés par coach
+      @if (recherche) { <span class="muted"> · recherche…</span> }
+      @if (filtresActifs) { <button type="button" class="btn-reset" (click)="reinitialiser()">Réinitialiser</button> }
+    </p>
+    <label class="par-page">
+      <span class="visually-hidden">Coachs par page</span>
+      <select class="form-select form-select-sm" [(ngModel)]="parPage" (ngModelChange)="page = 0">
+        <option [ngValue]="8">8 coachs par page</option>
+        <option [ngValue]="16">16 coachs par page</option>
+        <option [ngValue]="0">Tous les coachs</option>
+      </select>
+    </label>
   </div>
+
+  @if (chargement) {
+    <div class="card list-card" aria-busy="true">
+      @for (i of [1, 2, 3, 4]; track i) { <div class="skeleton-row"><span></span><span></span></div> }
+    </div>
+  } @else if (!blocs.length) {
+    <div class="empty-state">
+      <div class="empty-state-icon"><i class="bi" [class.bi-search]="filtresActifs" [class.bi-collection]="!filtresActifs" aria-hidden="true"></i></div>
+      @if (filtresActifs) {
+        <p class="empty-state-title">Aucun résultat</p>
+        <p class="empty-state-desc">Aucun groupe ne correspond à votre recherche. Modifiez ou effacez le texte saisi.</p>
+        <button type="button" class="btn btn-ghost" (click)="reinitialiser()">Réinitialiser</button>
+      } @else {
+        <p class="empty-state-title">Aucun groupe</p>
+        <p class="empty-state-desc">Les groupes apparaîtront ici une fois le projet constitué.</p>
+      }
+    </div>
+  } @else {
+    <div class="card list-card">
+      <div class="col-head" aria-hidden="true">
+        <span class="c-coach">Coach</span><span class="c-salle">Salle</span><span class="c-groupes">Groupes</span><span class="c-actions">Actions</span>
+      </div>
+      @for (b of blocsPage; track b.cle) {
+        <!-- Niveau 1 : coach -->
+        <div class="coach-row" [class.open]="ouvertsCoach.has(b.cle)">
+          <button type="button" class="row-toggle" (click)="basculerCoach(b.cle)" [attr.aria-expanded]="ouvertsCoach.has(b.cle)">
+            <i class="bi chevron" [class.bi-chevron-right]="!ouvertsCoach.has(b.cle)" [class.bi-chevron-down]="ouvertsCoach.has(b.cle)" aria-hidden="true"></i>
+            <span class="avatar" [class.sans]="b.cle === '__sans'" aria-hidden="true">{{ b.cle === '__sans' ? '?' : initiales(b.nom) }}</span>
+            <span class="coach-nom c-coach-nom">{{ b.nom }}</span>
+            <span class="c-salle">@if (b.salle) { <span class="badge badge-neutral"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ b.salle }}</span> } @else { <span class="muted">—</span> }</span>
+            <span class="coach-count c-groupes">{{ b.groupes.length }} groupe(s)</span>
+          </button>
+          <span class="c-actions">
+          @if (b.coachId) {
+            <div class="menu-wrap">
+              <button type="button" class="btn-dots" (click)="basculerMenu('c-' + b.cle, $event)" [attr.aria-expanded]="menu === 'c-' + b.cle"
+                      aria-haspopup="menu" [attr.aria-label]="'Actions pour ' + b.nom"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+              @if (menu === 'c-' + b.cle) {
+                <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
+                  <button role="menuitem" type="button" (click)="rotation(b)">
+                    <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Rotation de ses séances <span class="badge badge-highlight">Pass Projet</span>
+                    <small>Propre à ce coach, journée par journée</small>
+                  </button>
+                  @if (peutGererCoach) {
+                    <button role="menuitem" type="button" (click)="remplacerCoach(b, actions)">
+                      <i class="bi bi-person-gear" aria-hidden="true"></i> Remplacer ce coach… <small>Tous ses groupes et sa salle</small>
+                    </button>
+                  }
+                  @if (can('ABSENCES')) {
+                    <button role="menuitem" type="button" (click)="ouvrirEmargement(b)"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Émargement</button>
+                  }
+                  <button role="menuitem" type="button" (click)="exporterCoach(b)"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Exporter ses groupes</button>
+                </div>
+              }
+            </div>
+          }
+          </span>
+        </div>
+
+        @if (ouvertsCoach.has(b.cle)) {
+          @for (g of b.groupes; track g.id) {
+            <!-- Niveau 2 : groupe -->
+            <div class="groupe-row" [id]="'groupe-' + g.id" [class.open]="ouvertsGroupe.has(g.id)">
+              <button type="button" class="row-toggle" (click)="basculerGroupe(b, g)" [attr.aria-expanded]="ouvertsGroupe.has(g.id)">
+                <i class="bi chevron" [class.bi-chevron-right]="!ouvertsGroupe.has(g.id)" [class.bi-chevron-down]="ouvertsGroupe.has(g.id)" aria-hidden="true"></i>
+                <span class="groupe-nom">{{ g.libelle }}</span>
+                @if (g.theme) { <span class="badge badge-info"><i class="bi bi-lightbulb" aria-hidden="true"></i> {{ g.theme }}</span> }
+                @if (g.coachsSalle?.length) {
+                  <span class="badge badge-neutral" [title]="'Salle partagée avec ' + g.coachsSalle!.join(', ')"><i class="bi bi-people" aria-hidden="true"></i> salle partagée</span>
+                }
+                <span class="groupe-meta">{{ nbMembres(g) }} membre(s)</span>
+                <span class="note">{{ noteSur20(g) }}</span>
+              </button>
+              <ng-container *ngTemplateOutlet="menuGroupe; context: { $implicit: g }" />
+            </div>
+
+            @if (ouvertsGroupe.has(g.id)) {
+              <!-- Niveau 3 : actions et membres du groupe -->
+              <div class="groupe-detail">
+                @if (canEditGroup) {
+                  <div class="groupe-actions">
+                    @if (can('GROUPES_MODIFIER')) { <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirAjoutMembre(g)"><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter un membre</button> }
+                    @if (can('THEMATIQUES')) { <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirTheme(g)"><i class="bi bi-lightbulb" aria-hidden="true"></i> Ajuster la thématique</button> }
+                    @if (can('COACHS_JURYS')) {
+                      <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirCoach(g, 'coach')"><i class="bi bi-person-badge" aria-hidden="true"></i> Changer de coach</button>
+                      <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirCoach(g, 'deplacer')"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Déplacer le groupe</button>
+                    }
+                    <button type="button" class="btn btn-ghost btn-sm" (click)="copierLienGroupe(g)"><i class="bi bi-link-45deg" aria-hidden="true"></i> Copier le lien du groupe</button>
+                  </div>
+                }
+                <table class="table membres mb-0">
+                  <thead>
+                    <tr>
+                      <th scope="col">Matricule</th>
+                      <th scope="col">Nom</th>
+                      <th scope="col">Sexe</th>
+                      <th scope="col">Classe (département)</th>
+                      @if (voitNotes) { <th scope="col">Note du membre</th><th scope="col">Note finale</th> }
+                      @if (canEditGroup && (can('ETUDIANTS_TRANSFERER') || can('GROUPES_MODIFIER'))) { <th scope="col"><span class="visually-hidden">Actions</span></th> }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @if (chargementMembres.has(g.id)) {
+                      <tr><td colspan="7" class="vide" role="status">Chargement des membres…</td></tr>
+                    }
+                    @for (m of membresDe(g); track m.id) {
+                      <tr>
+                        <td class="mat">{{ m.matricule }}</td>
+                        <td>{{ m.nom }} {{ m.prenom }}</td>
+                        <td><span class="badge badge-neutral">{{ m.sexe }}</span></td>
+                        <td>{{ m.classe }}</td>
+                        @if (voitNotes) { <td>{{ m.noteEtd ?? '—' }}</td><td>{{ m.noteFinal ?? '—' }}</td> }
+                        @if (canEditGroup && (can('ETUDIANTS_TRANSFERER') || can('GROUPES_MODIFIER'))) {
+                          <td class="actions-cell">
+                            @if (can('ETUDIANTS_TRANSFERER')) {
+                              <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirTransfert(m, g)">Déplacer</button>
+                            }
+                            @if (can('GROUPES_MODIFIER')) {
+                              <div class="menu-wrap">
+                                <button type="button" class="btn-dots" (click)="basculerMenu('m-' + m.id, $event)" [attr.aria-expanded]="menu === 'm-' + m.id"
+                                        aria-haspopup="menu" [attr.aria-label]="'Autres actions pour ' + m.prenom + ' ' + m.nom"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                                @if (menu === 'm-' + m.id) {
+                                  <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
+                                    <button role="menuitem" type="button" class="danger" (click)="ouvrirRetrait(m, g)"><i class="bi bi-person-dash" aria-hidden="true"></i> Retirer du groupe…</button>
+                                  </div>
+                                }
+                              </div>
+                            }
+                          </td>
+                        }
+                      </tr>
+                    } @empty {
+                      @if (!chargementMembres.has(g.id)) { <tr><td colspan="7" class="vide">Aucun membre dans ce groupe.</td></tr> }
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          }
+        }
+      }
+    </div>
+
+    @if (nbPages > 1) {
+      <nav class="pagination-wrapper" aria-label="Pages de coachs">
+        <ul class="pagination">
+          <li class="page-item" [class.disabled]="page === 0">
+            <button type="button" class="page-link" (click)="changerPage(page - 1)" aria-label="Page précédente"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+          </li>
+          <li class="page-item disabled"><span class="page-link">{{ page + 1 }} / {{ nbPages }}</span></li>
+          <li class="page-item" [class.disabled]="page + 1 >= nbPages">
+            <button type="button" class="page-link" (click)="changerPage(page + 1)" aria-label="Page suivante"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+          </li>
+        </ul>
+      </nav>
+    }
+  }
+</main>
+
+<ng-template #menuGroupe let-g>
+  @if (canEditGroup) {
+    <div class="menu-wrap">
+      <button type="button" class="btn-dots" (click)="basculerMenu('g-' + g.id, $event)" [attr.aria-expanded]="menu === 'g-' + g.id"
+              aria-haspopup="menu" [attr.aria-label]="'Actions pour ' + g.libelle"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+      @if (menu === 'g-' + g.id) {
+        <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
+          @if (can('GROUPES_MODIFIER')) { <button role="menuitem" type="button" (click)="ouvrirAjoutMembre(g)"><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter un membre</button> }
+          @if (can('THEMATIQUES')) { <button role="menuitem" type="button" (click)="ouvrirTheme(g)"><i class="bi bi-lightbulb" aria-hidden="true"></i> Ajuster la thématique</button> }
+          @if (can('COACHS_JURYS')) {
+            <button role="menuitem" type="button" (click)="ouvrirCoach(g, 'coach')"><i class="bi bi-person-badge" aria-hidden="true"></i> Changer de coach</button>
+            <button role="menuitem" type="button" (click)="ouvrirCoach(g, 'deplacer')"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Déplacer le groupe</button>
+          }
+          <button role="menuitem" type="button" (click)="copierLienGroupe(g)"><i class="bi bi-link-45deg" aria-hidden="true"></i> Copier le lien du groupe</button>
+        </div>
+      }
+    </div>
+  }
+</ng-template>
+
+<app-coach-salle-actions #actions [liste]="liste" (changed)="charger()" />
+
+<!-- Ajouter un membre -->
+<app-dialog [open]="fenetre === 'membre'" title="Ajouter un membre" icon="bi-person-plus" (closed)="fermer()">
+  <form [formGroup]="etdForm" (ngSubmit)="ajouterMembre()" id="form-membre" class="form-membre">
+    <div>
+      <label class="form-label" for="m-matricule">Matricule</label>
+      <input id="m-matricule" class="form-control" formControlName="matricule" autocomplete="off" />
+    </div>
+    <div class="deux">
+      <div><label class="form-label" for="m-nom">Nom</label><input id="m-nom" class="form-control" formControlName="nom" /></div>
+      <div><label class="form-label" for="m-prenom">Prénom</label><input id="m-prenom" class="form-control" formControlName="prenom" /></div>
+    </div>
+    <fieldset>
+      <legend class="form-label">Sexe</legend>
+      <label class="form-check form-check-inline"><input class="form-check-input" type="radio" formControlName="sexe" [value]="false" /> Féminin</label>
+      <label class="form-check form-check-inline"><input class="form-check-input" type="radio" formControlName="sexe" [value]="true" /> Masculin</label>
+    </fieldset>
+    <div>
+      <label class="form-label" for="m-classe">Classe (département)</label>
+      <select id="m-classe" class="form-select" formControlName="classe">
+        <option [ngValue]="0">Choisir la classe…</option>
+        @for (c of classes; track c.id) { <option [ngValue]="c.id">{{ c.libelle }}</option> }
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="m-groupe">Groupe</label>
+      <select id="m-groupe" class="form-select" formControlName="groupe">
+        <option [ngValue]="0">Choisir le groupe…</option>
+        @for (gr of groupes; track gr.id) { <option [ngValue]="gr.id">{{ gr.libelle }}{{ gr.coach ? ' — ' + gr.coach : '' }}</option> }
+      </select>
+    </div>
+    @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  </form>
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="submit" form="form-membre" class="btn btn-primary" [disabled]="etdForm.invalid || enCours">Ajouter le membre</button>
   </div>
-</div>
+</app-dialog>
+
+<!-- Ajuster la thématique -->
+<app-dialog [open]="fenetre === 'theme'" [title]="'Ajuster la thématique — ' + (groupe?.libelle ?? '')" icon="bi-lightbulb" (closed)="fermer()">
+  <p>Une même thématique peut être attribuée à plusieurs groupes.</p>
+  @if (themeLoading) { <p role="status">Chargement des thématiques…</p> }
+  <label for="theme-choix" class="form-label">Thématique</label>
+  <select id="theme-choix" class="form-select" [(ngModel)]="themeChoice" [disabled]="themeLoading || enCours">
+    <option [ngValue]="null">Aucune thématique</option>
+    @if (groupe?.themeId && !hasCurrentTheme()) { <option [ngValue]="groupe?.themeId" disabled>{{ groupe?.theme }} (archivée)</option> }
+    @for (t of themeOptions; track t.id) { <option [ngValue]="t.id">{{ t.libelle }}</option> }
+  </select>
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="enregistrerTheme()" [disabled]="themeLoading || enCours">Enregistrer</button>
+  </div>
+</app-dialog>
+
+<!-- Changer de coach / Déplacer le groupe -->
+<app-dialog [open]="fenetre === 'coach' || fenetre === 'deplacer'" [title]="fenetre === 'coach' ? 'Changer de coach' : 'Déplacer le groupe'"
+            [icon]="fenetre === 'coach' ? 'bi-person-badge' : 'bi-box-arrow-right'" (closed)="fermer()">
+  <p class="contexte"><strong>{{ groupe?.libelle }}</strong> · actuellement {{ groupe?.coach || 'sans coach' }}{{ groupe?.salle ? ', ' + groupe?.salle : '' }}</p>
+  @if (fenetre === 'deplacer') {
+    <div class="segment segment-dialog" role="tablist" aria-label="Déplacer selon">
+      <button type="button" role="tab" [class.active]="deplacerPar === 'coach'" [attr.aria-selected]="deplacerPar === 'coach'" (click)="deplacerPar = 'coach'; newCoach = 0; newSalle = 0">Le coach</button>
+      <button type="button" role="tab" [class.active]="deplacerPar === 'salle'" [attr.aria-selected]="deplacerPar === 'salle'" (click)="deplacerPar = 'salle'; newCoach = 0; newSalle = 0">La salle</button>
+    </div>
+  }
+  @if (fenetre === 'coach' || deplacerPar === 'coach') {
+    <label class="form-label" for="nouveau-coach">{{ fenetre === 'coach' ? 'Nouveau coach' : 'Nouveau coach (sa salle suit)' }}</label>
+    <select id="nouveau-coach" class="form-select" [(ngModel)]="newCoach" (ngModelChange)="choisirCoach()" [disabled]="enCours">
+      <option [ngValue]="0">Choisir un coach…</option>
+      @for (c of coachsDispo; track c.id) {
+        <option [ngValue]="c.id">{{ c.nom }} {{ c.prenom }} — {{ sallesDe(c).length ? sallesDe(c)[0].libelle : 'sans salle' }}</option>
+      }
+    </select>
+    @if (sallesDe(coachChoisi).length > 1) {
+      <label class="form-label mt-2" for="newCoachRoom">Salle unique du coach</label>
+      <select id="newCoachRoom" class="form-select" [(ngModel)]="newCoachRoom" [disabled]="enCours">
+        <option [ngValue]="0">Choisir la salle…</option>
+        @for (s of sallesDe(coachChoisi); track s.id) { <option [ngValue]="s.id">{{ s.libelle }}</option> }
+      </select>
+    }
+  } @else {
+    <label class="form-label" for="nouvelle-salle">Nouvelle salle (son coach suit)</label>
+    <select id="nouvelle-salle" class="form-select" [(ngModel)]="newSalle" (ngModelChange)="choisirSalle()" [disabled]="enCours">
+      <option [ngValue]="0">Choisir une salle…</option>
+      @for (s of sallesAvecCoach; track s.salle) { <option [ngValue]="s.salle">{{ s.libelle }} — {{ s.coachNom }}</option> }
+    </select>
+  }
+  <p class="note-info"><i class="bi bi-info-circle" aria-hidden="true"></i>
+    @if (fenetre === 'coach') { Le groupe change aussi de salle : il rejoint celle du nouveau coach. }
+    @else { Chaque coach a une seule salle : choisir l’un détermine l’autre. }
+  </p>
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="changerCoach()" [disabled]="!newCoach || enCours">{{ fenetre === 'coach' ? 'Changer de coach' : 'Déplacer le groupe' }}</button>
+  </div>
+</app-dialog>
+
+<!-- Déplacer un membre -->
+<app-dialog [open]="fenetre === 'transfert'" [title]="'Déplacer ' + (membre ? membre.prenom + ' ' + membre.nom : '')" icon="bi-arrow-left-right" (closed)="fermer()">
+  <label class="form-label" for="dest">Groupe de destination</label>
+  <select id="dest" class="form-select" [(ngModel)]="transferDest" [disabled]="enCours">
+    <option [ngValue]="0">Choisir le groupe…</option>
+    @for (t of transferTargets; track t.id) { <option [ngValue]="t.id">{{ t.libelle }}{{ t.coach ? ' — ' + t.coach : '' }}</option> }
+  </select>
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="transferer()" [disabled]="!transferDest || enCours">Déplacer</button>
+  </div>
+</app-dialog>
+
+<!-- Retirer un membre -->
+<app-dialog [open]="fenetre === 'retirer'" title="Retirer le membre du groupe ?" icon="bi-person-dash" tone="danger" (closed)="fermer()">
+  <p class="mb-0">{{ membre?.prenom }} {{ membre?.nom }} ne fera plus partie de {{ groupe?.libelle }}. Ses notes dans ce groupe seront perdues.</p>
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-danger" (click)="retirer()" [disabled]="enCours">Retirer du groupe</button>
+  </div>
+</app-dialog>
+
+<!-- Émargement d'un coach : choix de la journée -->
+<app-dialog [open]="fenetre === 'emargement'" [title]="'Émargement — ' + (coachEmargement?.nom ?? '')" icon="bi-clipboard-check" (closed)="fermer()">
+  @if (!jours.length) {
+    <p class="mb-0">Aucune journée dans ce projet. Créez une journée à l’étape Journées &amp; émargement.</p>
+  } @else {
+    <label class="form-label" for="em-jour">Journée</label>
+    <select id="em-jour" class="form-select" [(ngModel)]="jourChoisi">
+      @for (j of jours; track j.id) { <option [ngValue]="j.id">{{ j.libelle }} ({{ j.date }})</option> }
+    </select>
+    <p class="form-text">L’émargement s’ouvre sur les groupes de ce coach uniquement.</p>
+  }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="allerEmargement()" [disabled]="!jourChoisi">Ouvrir l’émargement</button>
+  </div>
+</app-dialog>

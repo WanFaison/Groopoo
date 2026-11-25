@@ -1,54 +1,191 @@
-<div class="container-fluid min-vh-100">
-    <app-nav></app-nav>
+<div class="importer">
+  @if (errorMessage) {
+    <div class="alert alert-danger" role="alert" style="white-space: pre-line">
+      <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> {{ errorMessage }}
+    </div>
+  }
 
-    <div class="mt-5 row justify-content-center align-items-center h-100">
-        <div class="flex-center flex-column">
-            <h3 class="underline-bold">Importer des groupes</h3>
-            <p class="w-50 fst-italic text-center flex-center">Après avoir téléchargé le template, saisissez les détails du groupe en fonction des en-têtes disponibles, puis supprimez les en-têtes comme indiqué dans l'exemple du template.</p>
+  <form (ngSubmit)="onSubmit()" class="import-layout">
+    <div class="import-main">
+      <!-- 1. Fichier et rattachement -->
+      <section class="card step">
+        <h2 class="step-title"><span class="step-num">1</span> Fichier et rattachement</h2>
+
+        <label class="dropzone" [class.drag]="dragOver" [class.loaded]="studentCount > 0" [class.disabled]="submitting"
+               (dragover)="$event.preventDefault(); dragOver = true" (dragleave)="dragOver = false" (drop)="onDrop($event)">
+          <input type="file" accept=".xlsx,.xls" [disabled]="submitting" (change)="onFileSelected($event)" aria-describedby="file-status" />
+          @if (reading) {
+            <span class="drop-icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
+            <span class="drop-text"><strong>Lecture du fichier…</strong><span id="file-status">{{ fileName }}</span></span>
+          } @else if (studentCount) {
+            <span class="drop-icon ok" aria-hidden="true"><i class="bi bi-file-earmark-check"></i></span>
+            <span class="drop-text">
+              <strong>{{ fileName }}</strong>
+              <span id="file-status"><span class="badge badge-success">Chargé</span> Cliquez pour remplacer le fichier</span>
+            </span>
+          } @else {
+            <span class="drop-icon" aria-hidden="true"><i class="bi bi-cloud-arrow-up"></i></span>
+            <span class="drop-text">
+              <strong>Déposez votre fichier ici ou <u>parcourez</u></strong>
+              <span id="file-status">Excel (.xlsx ou .xls) · colonnes du modèle d’import</span>
+            </span>
+          }
+        </label>
+        <button type="button" class="btn-link-action" (click)="printTemplate()" [disabled]="submitting">
+          <i class="bi bi-download" aria-hidden="true"></i> Télécharger le modèle d’import
+        </button>
+
+        <div class="form-grid fields">
+          <div class="span-3">
+            <label for="import-name" class="form-label">Nom du projet</label>
+            <input id="import-name" name="nomProjet" class="form-control" [(ngModel)]="nomProjet" [disabled]="submitting"
+                   placeholder="Prérempli avec le nom du fichier" />
+          </div>
+          <div>
+            <label for="import-school" class="form-label">Organisation</label>
+            <select id="import-school" name="ecole" [ngModel]="ecole" (ngModelChange)="saveEcole($event)" class="form-select" [disabled]="submitting">
+              <option [ngValue]="0">Choisir une organisation</option>
+              @for (item of ecoleResponse?.results; track item.id) {
+                <option [ngValue]="item.id">{{ item.libelle }}</option>
+              }
+            </select>
+            @if (ecoleResponse && !ecoleResponse.results.length) {
+              <p class="field-error">Aucune organisation disponible.</p>
+            }
+          </div>
+          <div>
+            <label for="import-year" class="form-label">Année</label>
+            <select id="import-year" name="annee" [ngModel]="annee" (ngModelChange)="saveAnnee($event)" class="form-select" [disabled]="submitting">
+              <option [ngValue]="0">Choisir une année</option>
+              @for (item of anneeResponse?.results; track item.id) {
+                <option [ngValue]="item.id">{{ item.libelle }}</option>
+              }
+            </select>
+            @if (anneeResponse && !anneeResponse.results.length) {
+              <p class="field-error">Aucune année disponible.</p>
+            }
+          </div>
         </div>
-        <div class="flex-column w-75">
-            <h5 class="mt-5">Televerser un fichier excel</h5>
-            <div *ngIf="error" class="my-1">
-                <p class="fw-bold text-danger">Erreur de la liste fournit </p>
-            </div>
+      </section>
 
-            <div class="my-1">
-                <p class="fw-bold">{{fileName}}</p>
-            </div>
-            <div class="d-flex">
-                <div class="file-upload w-50 mb-2">
-                    <div class="file-select">
-                      <div class="file-select-button" id="fileName">Choisir Fichier</div>
-                      <div class="file-select-name" id="noFile">Aucun choisi...</div> 
-                      <input type="file" (change)="onFileSelected($event)" name="chooseFile" id="chooseFile">
-                    </div>
+      <!-- 2. Vérifier et importer -->
+      <section class="card step">
+        <h2 class="step-title"><span class="step-num">2</span> Vérifier et importer</h2>
+
+        @if (!etudiantGroups.length) {
+          <p class="form-text mb-0">Chargez un fichier : Groopoo vérifie son contenu avant l’import.</p>
+        } @else {
+          <div class="checks">
+            @if (groupedByClass) {
+              <div class="check info" role="status">
+                <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+                <p>Aucune colonne Groupe : <strong>un groupe sera créé par classe</strong> · {{ etudiantGroups.length }} groupe(s) et {{ studentCount }} membre(s) détectés.
+                  Pour garder votre répartition, ajoutez une colonne Groupe.</p>
+              </div>
+            } @else {
+              <div class="check ok" role="status">
+                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                <p>Groupes trouvés · <strong>{{ etudiantGroups.length }} groupe(s) et {{ studentCount }} membre(s)</strong> détectés.</p>
+              </div>
+            }
+            @if (coachsInconnus.length) {
+              <div class="check warn" role="alert">
+                <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                <div>
+                  <p><strong>{{ coachsInconnus.length }} groupe(s) avec un coach sans compte coach dans l’organisation.</strong>
+                    L’import sera refusé tant que ces coachs n’ont pas de compte : créez-les, ou effacez leur nom dans le fichier
+                    pour les affecter plus tard à l’étape Coachs &amp; salles.</p>
+                  <ul>
+                    @for (c of coachsInconnus.slice(0, 5); track $index) {
+                      <li>{{ c.groupe }} : « {{ c.coach }} »{{ c.ambigu ? ' (plusieurs comptes portent ce nom)' : '' }}</li>
+                    }
+                    @if (coachsInconnus.length > 5) { <li>… et {{ coachsInconnus.length - 5 }} autre(s)</li> }
+                  </ul>
+                  @if (isAdmin) {
+                    <a routerLink="/app/form-user" class="btn-link-action">Créer les comptes</a>
+                  } @else {
+                    <p class="mt-1">Demandez à un administrateur de créer ces comptes coach.</p>
+                  }
                 </div>
-                <div *ngIf="user?.role == 'ROLE_ADMIN'" class="input-group col-md-2">
-                    <select [(ngModel)]="ecole" (ngModelChange)="saveEcole($event)" class="form-select form-select-sm" aria-label=".form-select-sm example">
-                      <option selected value="0">Choisir l'organisation...</option>
-                      <option *ngFor="let item of ecoleResponse?.results" [value]="item.id">{{ item.libelle }}</option>
-                    </select>
-                </div>
-                <div class="input-group col-md-2">
-                    <select [(ngModel)]="annee" (ngModelChange)="saveAnnee($event)" class="form-select form-select-sm" aria-label=".form-select-sm example">
-                      <option selected value="0">Choisir l'année...</option>
-                      <option *ngFor="let item of anneeResponse?.results" [value]="item.id">{{ item.libelle }}</option>
-                    </select>
-                </div>
-            </div>
-            <div class="d-flex">
-                <a id="orange-btn" class="btn btn-orange col-md-2 me-2" 
-                [class.disabled]="ecole === 0 || !fileName.trim() || annee == 0 || etudiantGroups.length < 1"
-                (click)="onSubmit()" role="button">Importer les groupes</a>
-                <a (click)="printTemplate()" class="btn btn-info col-md-2 text-white" 
-                role="button">Télécharger template</a>
-            </div>
+              </div>
+            } @else if (hasCoaches) {
+              <div class="check ok">
+                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                <p>Tous les coachs du fichier ont un compte dans l’organisation. Sans salle indiquée, chaque coach reçoit une salle libre.</p>
+              </div>
+            }
+            @if (hasAbsences) {
+              <div class="check info">
+                <i class="bi bi-calendar-x" aria-hidden="true"></i>
+                <p>Le fichier contient des absences. Aucune note n’est calculée à l’import : à chaque journée créée ensuite,
+                  ces membres seront cochés <strong>absents</strong> à l’émargement 1, puis 2, jusqu’à épuiser leur nombre d’absences.</p>
+              </div>
+            }
+          </div>
+
+          <div class="preview-table">
+            <table class="table table-sm mb-0">
+              <thead>
+                <tr>
+                  <th scope="col">Groupe</th>
+                  <th scope="col">Membres</th>
+                  <th scope="col">Note / 20</th>
+                  @if (hasAbsences) { <th scope="col">Absences</th> }
+                  @if (hasCoaches) { <th scope="col">Coach</th><th scope="col">Salle</th> }
+                </tr>
+              </thead>
+              <tbody>
+                @for (group of etudiantGroups; track $index) {
+                  <tr>
+                    <td class="fw-500">{{ group.groupName }}</td>
+                    <td>{{ group.etudiants.length }}</td>
+                    <td>{{ group.groupNote }}</td>
+                    @if (hasAbsences) { <td>{{ absencesOf(group) }}</td> }
+                    @if (hasCoaches) {
+                      <td>{{ group.coach || '—' }}</td>
+                      <td>{{ group.salle || (group.coach ? 'Automatique' : '—') }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <div class="submit-row">
+          <span class="tip" [attr.data-tip]="raisonImport || null">
+            <button type="submit" class="btn btn-primary btn-main" [disabled]="!canImport"
+                    [attr.aria-describedby]="raisonImport ? 'raison-import' : null">
+              <i class="bi bi-cloud-upload" aria-hidden="true"></i> {{ submitting ? 'Import en cours…' : 'Importer les groupes' }}
+            </button>
+          </span>
+          @if (raisonImport && !submitting) { <p class="reason" id="raison-import">{{ raisonImport }}</p> }
         </div>
-
-        <hr class="w-75 mx-auto simple-line mt-3">
-        
+      </section>
     </div>
 
-    <app-foot></app-foot>
+    <!-- Colonnes attendues -->
+    <aside class="card columns-help">
+      <h2 class="help-title">Colonnes attendues</h2>
+      <table class="table table-sm mb-2">
+        <thead><tr><th scope="col">Colonne</th><th scope="col">Statut</th></tr></thead>
+        <tbody>
+          <tr><td>Matricule</td><td><span class="badge badge-neutral">Obligatoire</span></td></tr>
+          <tr><td>Nom</td><td><span class="badge badge-neutral">Obligatoire</span></td></tr>
+          <tr><td>Prénom</td><td><span class="badge badge-neutral">Obligatoire</span></td></tr>
+          <tr><td>Sexe</td><td><span class="badge badge-neutral">Obligatoire</span></td></tr>
+          <tr><td>Classe (département)</td><td><span class="badge badge-neutral">Obligatoire</span></td></tr>
+          <tr><td>Niveau</td><td><span class="badge badge-neutral">Obligatoire</span></td></tr>
+          <tr><td>Filière (spécialité)</td><td><span class="badge badge-neutral">Obligatoire</span></td></tr>
+          <tr><td>Groupe</td><td><span class="badge badge-info">Conseillée</span></td></tr>
+          <tr><td>Nationalité</td><td><span class="badge badge-neutral">Facultative</span></td></tr>
+          <tr><td>Absences</td><td><span class="badge badge-neutral">Facultative</span></td></tr>
+        </tbody>
+      </table>
+      <p class="help-note"><strong>Groupe</strong> : nom du groupe, ex. « L2 - Groupe 31 ». Sans cette colonne, un groupe est créé par classe.</p>
+      <p class="help-note"><strong>Note, coach et salle</strong> : sur la ligne de chaque groupe, écrivez
+        <em>nom du groupe | note sur 20 | NOM Prénom du coach | salle</em>. Le coach doit avoir un compte coach dans l’organisation ;
+        la salle (facultative) doit exister dans Paramètres › Lieux.</p>
+    </aside>
+  </form>
 </div>
-

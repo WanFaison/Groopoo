@@ -4,7 +4,7 @@ import { Observable } from "rxjs";
 import { FiliereModel } from "../../models/filiere.model";
 import { RestResponse } from "../../models/rest.response";
 import { HttpClient } from "@angular/common/http";
-import { environment } from "../../../../environments/environment.development";
+import { environment } from "../../../../environments/environment";
 import { ClasseService } from "../classe.service";
 import { ClasseModel } from "../../models/classe.model";
 

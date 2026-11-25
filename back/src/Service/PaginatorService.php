@@ -18,6 +18,9 @@ class PaginatorService
      */
     public static function pageInator(Query $query, int $page = 0, int $limit = 10): Paginator
     {
+        if ($page < 0 || $limit < 1 || $limit > 250) {
+            throw new \InvalidArgumentException('Pagination invalide');
+        }
         $paginator = new Paginator($query);
         
         $paginator->getQuery()

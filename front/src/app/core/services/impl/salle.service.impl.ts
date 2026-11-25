@@ -4,7 +4,7 @@ import { SalleModel } from "../../models/salle.model";
 import { SalleService } from "../salle.service";
 import { Injectable } from "@angular/core";
 import { HttpClient, HttpHeaders } from "@angular/common/http";
-import { environment } from "../../../../environments/environment.development";
+import { environment } from "../../../../environments/environment";
 
 @Injectable({
     providedIn: 'root'
@@ -19,7 +19,7 @@ export class SalleServiceImpl implements SalleService{
     }
 
     modifSalle(salle: number = 0, keyword: string=''): Observable<any> {
-        return this.http.get<any>(`${environment.APIURL}/salle-modif?salle=${salle}&keyword=${encodeURIComponent(keyword)}`);
+        return this.http.patch<any>(`${environment.APIURL}/salle-modif?salle=${salle}&keyword=${encodeURIComponent(keyword)}`, null);
     }
 
     findByEcole(ecole: number=0):Observable<RestResponse<SalleModel[]>>{

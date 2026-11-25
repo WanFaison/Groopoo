@@ -18,6 +18,7 @@ services:
         exclude:
             - '../src/DependencyInjection/'
             - '../src/Entity/'
+            - '../src/DataFixtures/'
             - '../src/Kernel.php'
 
     # add more service definitions when explicit configuration is needed
@@ -28,3 +29,17 @@ services:
         arguments:
             $jwtManager: '@lexik_jwt_authentication.jwt_manager'
             $tokenExtractor: '@lexik_jwt_authentication.extractor.authorization_header_extractor'
+
+when@dev:
+    services:
+        App\DataFixtures\:
+            resource: '../src/DataFixtures/'
+            autowire: true
+            autoconfigure: true
+
+when@test:
+    services:
+        App\DataFixtures\:
+            resource: '../src/DataFixtures/'
+            autowire: true
+            autoconfigure: true

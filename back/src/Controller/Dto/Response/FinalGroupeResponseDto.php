@@ -60,7 +60,7 @@ class FinalGroupeResponseDto
 
         $dto->setId($groupe->getId())
             ->setLibelle($groupe->getLibelle())
-            ->setCoach($groupe->getCoach()->getNom().' '.$groupe->getCoach()->getPrenom());
+            ->setCoach($groupe->getCoach() ? trim($groupe->getCoach()->getNom().' '.$groupe->getCoach()->getPrenom()) : 'Non affecté');
         $n = $groupe->getNote();
         $dto->setNote($n !== null ? $n : 0);
 

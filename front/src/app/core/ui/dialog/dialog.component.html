@@ -1,0 +1,19 @@
+@if (open()) {
+  <div class="dialog-backdrop" (click)="closed.emit()" aria-hidden="true"></div>
+  <div class="dialog" role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId" tabindex="-1" #panel
+       [class.tone-warning]="tone() === 'warning'" [class.tone-danger]="tone() === 'danger'">
+    <div class="dialog-head">
+      <span class="dialog-icon" aria-hidden="true"><i [class]="'bi ' + icon()"></i></span>
+      <h2 class="dialog-title" [id]="titleId">{{ title() }}</h2>
+      <button type="button" class="dialog-close" (click)="closed.emit()" aria-label="Fermer">
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <ng-content />
+    </div>
+    <div class="dialog-actions">
+      <ng-content select="[dialog-actions]" />
+    </div>
+  </div>
+}

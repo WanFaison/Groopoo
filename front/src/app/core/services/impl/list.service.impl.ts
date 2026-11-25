@@ -4,7 +4,7 @@ import { RequestResponse, RestResponse } from "../../models/rest.response";
 import { ListeService } from "../list.service";
 import { Injectable } from "@angular/core";
 import { HttpClient, HttpHeaders } from "@angular/common/http";
-import { environment } from "../../../../environments/environment.development";
+import { environment } from "../../../../environments/environment";
 
 @Injectable({
     providedIn: 'root'
@@ -24,11 +24,11 @@ export class ListeServiceImpl implements ListeService{
     }
 
     transferListe(liste: number, ecole: number): Observable<RequestResponse> {
-        return this.http.get<RequestResponse>(`${environment.APIURL}/liste-transfer?liste=${liste}&ecole=${ecole}`);
+        return this.http.patch<RequestResponse>(`${environment.APIURL}/liste-transfer?liste=${liste}&ecole=${ecole}`, null);
     }
 
     deleteListe(liste: number): Observable<RequestResponse> {
-        return this.http.get<RequestResponse>(`${environment.APIURL}/liste-delete?liste=${liste}`);
+        return this.http.delete<RequestResponse>(`${environment.APIURL}/liste-delete?liste=${liste}`);
     }
 
     importList(data: any): Observable<any> {
@@ -51,11 +51,11 @@ export class ListeServiceImpl implements ListeService{
     }
 
     modifListe(liste: number, motif:string='archive', keyword:string=''): Observable<any> {
-        return this.http.get<any>(`${this.apiUrlModif}?liste=${liste}&keyword=${encodeURIComponent(keyword)}&motif=${motif}`);
+        return this.http.patch<any>(`${this.apiUrlModif}?liste=${liste}&keyword=${encodeURIComponent(keyword)}&motif=${motif}`, null);
     }
 
     reDoListe(liste: number): Observable<any> {
-        return this.http.get<any>(`${this.apiUrlRedo}?liste=${liste}`);
+        return this.http.post<any>(`${this.apiUrlRedo}?liste=${liste}`, null);
     }
 
     findAll(page:number=0, keyword:string='', annee:number=0, ecole:number=0, complete:number=0, coach:number=0, archived:number=0): Observable<RestResponse<ListeModel[]>> {

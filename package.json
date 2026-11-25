@@ -2,11 +2,16 @@
   "name": "groopoo",
   "version": "0.0.0",
   "scripts": {
-    "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build",
-    "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "ng": "npm --prefix front run ng --",
+    "start": "npm --prefix front start",
+    "build": "npm --prefix front run build",
+    "watch": "npm --prefix front run watch",
+    "test": "npm --prefix front test",
+    "deploy": "python3 deploy/o2switch/deploy_frontend.py",
+    "deploy:check": "python3 deploy/o2switch/deploy_frontend.py --check",
+    "deploy:preview": "python3 deploy/o2switch/deploy_frontend.py --dry-run",
+    "deploy:back": "python3 deploy/o2switch/deploy_backend.py",
+    "deploy:back:preview": "python3 deploy/o2switch/deploy_backend.py --dry-run"
   },
   "private": true,
   "dependencies": {

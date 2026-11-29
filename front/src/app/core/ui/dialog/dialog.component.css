@@ -82,6 +82,16 @@
 .dialog-actions:empty {
   display: none;
 }
+/* Les boutons sont dans l'élément projeté [dialog-actions] : c'est lui qui les aligne.
+   Confirmation à droite, « Annuler » juste à sa gauche ; une action secondaire peut aller à gauche (me-auto). */
+.dialog-actions ::ng-deep > [dialog-actions] {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
 
 @media (max-width: 767px) {
   /* Mobile : la fenêtre devient une feuille qui monte du bas. */
@@ -94,8 +104,10 @@
     border-radius: 18px 18px 0 0;
     padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
   }
-  .dialog-actions {
+  .dialog-actions,
+  .dialog-actions ::ng-deep > [dialog-actions] {
     flex-direction: column-reverse;
+    align-items: stretch;
   }
   .dialog-actions ::ng-deep .btn {
     width: 100%;

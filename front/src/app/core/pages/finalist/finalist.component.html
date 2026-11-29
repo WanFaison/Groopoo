@@ -164,7 +164,7 @@
 
 <!-- Quitter avec des modifications -->
 <app-dialog [open]="quitter" title="Quitter sans enregistrer ?" icon="bi-exclamation-triangle" tone="warning" (closed)="repondreQuitter('rester')">
-  <p class="mb-0">{{ nbModifs }} modification(s) de la sélection des finalistes ne sont pas enregistrées.</p>
+  <p class="mb-0">{{ nbModifs }} {{ nbModifs > 1 ? 'modifications de la sélection des finalistes ne sont pas enregistrées' : 'modification de la sélection des finalistes n’est pas enregistrée' }}. Si vous quittez, {{ nbModifs > 1 ? 'elles seront perdues' : 'elle sera perdue' }}.</p>
   <div dialog-actions>
     <button type="button" class="btn btn-secondary" (click)="repondreQuitter('quitter')">Quitter sans enregistrer</button>
     <button type="button" class="btn btn-primary" (click)="repondreQuitter('enregistrer')" [disabled]="saving">Enregistrer et continuer</button>

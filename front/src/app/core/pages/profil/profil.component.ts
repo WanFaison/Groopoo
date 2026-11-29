@@ -56,6 +56,8 @@ export class ProfilComponent implements OnInit {
     return Array.isArray(e) ? e.join(', ') : (e || '');
   }
   get identifiantModifie(): boolean { return this.username.trim() !== (this.user?.username ?? ''); }
+  /** Garde « Quitter sans enregistrer ? ». */
+  modifsEnAttente(): string | null { return this.modifie && !this.enCours ? 'Les modifications de votre profil ne sont pas enregistrées' : null; }
   get modifie(): boolean { return this.identifiantModifie || !!this.nouveau; }
   /** Raison pour laquelle « Enregistrer » est désactivé (affichée en infobulle). */
   get raison(): string {

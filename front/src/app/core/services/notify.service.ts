@@ -56,6 +56,22 @@ export class NotifyService {
     return this.dialog('error', 'Erreur', NotifyService.message(error, fallback));
   }
 
+  /**
+   * Échec d'un enregistrement (planche « Dialogues ») : connexion perdue → message en bas avec « Réessayer » ;
+   * autre erreur → fenêtre habituelle. Renvoie true si l'utilisateur demande à réessayer.
+   */
+  async echecEnregistrement(error: unknown, fallback: string): Promise<boolean> {
+    if ((error as { status?: number } | null)?.status === 0) {
+      const r = await this.toast.fire({
+        icon: 'error', title: 'Enregistrement impossible : connexion perdue. Vos saisies sont conservées.', timer: 12000,
+        showConfirmButton: true, confirmButtonText: 'Réessayer', confirmButtonColor: this.accent,
+      });
+      return r.isConfirmed;
+    }
+    await this.error(error, fallback);
+    return false;
+  }
+
   async confirm(title: string, text?: string, confirmText = 'Confirmer', danger = false): Promise<boolean> {
     const result = await Swal.fire({
       icon: danger ? 'warning' : 'question',

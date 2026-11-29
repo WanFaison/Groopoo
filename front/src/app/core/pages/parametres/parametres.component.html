@@ -119,24 +119,28 @@
 </app-dialog>
 
 <!-- Supprimer / Archiver -->
-<app-dialog [open]="fenetre === 'supprimer'" title="Supprimer cet élément ?" icon="bi-trash3" [tone]="deps?.utilise ? 'warning' : 'danger'" (closed)="fermer()">
+<app-dialog [open]="fenetre === 'supprimer'" [title]="'Supprimer « ' + (cible?.libelle ?? '') + ' » ?'" icon="bi-trash3" [tone]="deps?.utilise ? 'warning' : 'danger'" (closed)="fermer()">
   @if (!deps && !erreur) {
     <p class="muted" role="status">Vérification de ce qui dépend de « {{ cible?.libelle }} »…</p>
   } @else if (deps?.utilise) {
     <p><strong>« {{ cible?.libelle }} »</strong> est utilisé :</p>
     <p class="deps">{{ deps!.dependances.join(' · ') }}</p>
-    <p class="mb-0">La suppression est bloquée pour ne rien casser. Archivez-le pour le masquer des nouveaux projets sans rien casser.</p>
+    <p class="mb-0">Supprimez ou déplacez-les d’abord. Vous pouvez aussi l’archiver : il sera masqué des nouveaux projets sans rien casser.</p>
   } @else if (deps) {
     <p class="mb-0"><strong>« {{ cible?.libelle }} »</strong> n’est utilisé nulle part. La suppression est définitive.</p>
   }
   @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
   <div dialog-actions>
-    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
     @if (deps?.utilise) {
-      <button type="button" class="btn btn-primary" (click)="archiver()" [disabled]="enCours">Archiver</button>
+      <button type="button" class="btn btn-ghost me-auto" (click)="archiver()" [disabled]="enCours"><i class="bi bi-archive" aria-hidden="true"></i> Archiver</button>
+      <button type="button" class="btn btn-secondary" (click)="fermer()">Fermer</button>
+      <button type="button" class="btn btn-danger" disabled title="Suppression impossible : l’élément est utilisé.">Supprimer</button>
     } @else if (deps) {
-      <button type="button" class="btn btn-secondary" (click)="archiver()" [disabled]="enCours">Archiver plutôt</button>
+      <button type="button" class="btn btn-ghost me-auto" (click)="archiver()" [disabled]="enCours"><i class="bi bi-archive" aria-hidden="true"></i> Archiver plutôt</button>
+      <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
       <button type="button" class="btn btn-danger" (click)="supprimer()" [disabled]="enCours">Supprimer</button>
+    } @else {
+      <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
     }
   </div>
 </app-dialog>

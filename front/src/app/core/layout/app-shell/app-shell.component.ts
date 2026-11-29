@@ -23,14 +23,18 @@ type NavKey = 'accueil' | 'projets' | 'parametres' | 'utilisateurs' | 'monitorin
  * barre latérale sur PC (réduite aux icônes sur tablette), barre du bas + feuille « Menu » sur mobile.
  * Les pages s'affichent dans le <router-outlet>.
  */
+import { DialogComponent } from '../../ui/dialog/dialog.component';
+import { QuitterService } from '../../services/quitter.service';
+
 @Component({
   selector: 'app-shell',
-  imports: [RouterLink, RouterOutlet],
+  imports: [RouterLink, RouterOutlet, DialogComponent],
   templateUrl: './app-shell.component.html',
   styleUrl: './app-shell.component.css',
 })
 export class AppShellComponent implements OnInit {
   private auth = inject(AuthServiceImpl);
+  readonly quitter = inject(QuitterService);
   private router = inject(Router);
   private ecoles = inject(EcoleServiceImpl);
   private route = inject(ActivatedRoute);

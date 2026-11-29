@@ -149,13 +149,13 @@
 </app-dialog>
 
 <app-dialog [open]="dialogue === 'regenerer'" title="Régénérer les groupes ?" icon="bi-shuffle" tone="danger" (closed)="fermer()">
-  <p>Les {{ projet?.count ?? '' }} groupes actuels seront remplacés par une nouvelle répartition. Les affectations de coachs, salles et thématiques
-    et les notes de groupe seront perdues.</p>
-  <p class="mb-0">Pour garder ce projet intact, utilisez plutôt <strong>Réutiliser</strong>.</p>
+  <p>Les {{ etats?.groupes?.court ?? 'groupes' }} actuels seront remplacés par une nouvelle répartition. Les affectations de coachs, salles et thématiques
+    ainsi que les notes de groupe seront perdues.</p>
+  <p class="mb-0 muted">Astuce : « Réutiliser » crée un nouveau projet sans toucher à celui-ci.</p>
   @if (erreurDialogue) { <p class="field-error" role="alert">{{ erreurDialogue }}</p> }
   <div dialog-actions>
     <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
-    <button type="button" class="btn btn-danger" (click)="regenerer()" [disabled]="enCours">Régénérer les groupes</button>
+    <button type="button" class="btn btn-danger" (click)="regenerer()" [disabled]="enCours">Régénérer</button>
   </div>
 </app-dialog>
 
@@ -168,15 +168,16 @@
 </app-dialog>
 
 <app-dialog [open]="dialogue === 'supprimer'" title="Supprimer le projet ?" icon="bi-trash3" tone="danger" (closed)="fermer()">
-  <p>Le projet <strong>{{ projet?.libelle }}</strong>, ses groupes, ses journées et ses notes seront supprimés. Cette action est définitive.</p>
+  <p>Le projet <strong>{{ projet?.libelle }}</strong>, ses {{ etats?.groupes?.court ?? 'groupes' }}, ses journées et ses notes seront supprimés. Cette action est définitive.</p>
   <label class="form-label" for="confirm-nom-projet">Pour confirmer, saisissez le nom du projet : <strong>{{ projet?.libelle }}</strong></label>
   <input id="confirm-nom-projet" class="form-control" [(ngModel)]="nomSaisi" autocomplete="off" spellcheck="false" (keydown.enter)="supprimer()" />
+  <p class="form-text mb-0">Le bouton s’active quand le nom est exact.</p>
   @if (erreurDialogue) { <p class="field-error" role="alert">{{ erreurDialogue }}</p> }
   <div dialog-actions>
-    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
     @if (!projet?.isArchived) {
-      <button type="button" class="btn btn-secondary" (click)="fermer(); archiver()"><i class="bi bi-archive" aria-hidden="true"></i> Archiver plutôt</button>
+      <button type="button" class="btn btn-ghost me-auto" (click)="fermer(); archiver()"><i class="bi bi-archive" aria-hidden="true"></i> Archiver plutôt</button>
     }
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
     <button type="button" class="btn btn-danger" (click)="supprimer()" [disabled]="!nomConfirme || enCours"
             [title]="nomConfirme ? '' : 'Saisissez exactement le nom du projet pour activer la suppression.'">Supprimer définitivement</button>
   </div>

@@ -77,6 +77,8 @@ export class FormTheme implements OnInit {
     return this.auth.can('THEMATIQUES', this.auth.getUser()) && !!this.details && !this.details.isArchived && !this.details.isComplet;
   }
   get nbChanges(): number { return Object.keys(this.changes).length; }
+  /** Garde « Quitter sans enregistrer ? ». */
+  modifsEnAttente(): string | null { return this.dirty ? `${this.nbChanges} ajustement${this.nbChanges > 1 ? 's' : ''} de thématique ${this.nbChanges > 1 ? 'ne sont pas enregistrés' : 'n’est pas enregistré'}` : null; }
   get dirty(): boolean { return this.nbChanges > 0; }
   get dejaAttribuees(): number { return this.groups.filter(g => g.themeId).length; }
 

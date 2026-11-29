@@ -33,6 +33,7 @@ import { FinalistComponent } from './core/pages/finalist/finalist.component';
 import { FormSalleComponent } from './core/pages/form-salle/form-salle.component';
 import { FormTheme } from './core/pages/form-theme/form-theme';
 import { AuthServiceImpl } from './core/services/impl/auth.service.impl';
+import { QuitterService, confirmerSortie } from './core/services/quitter.service';
 import { ANCIENS_ONGLETS, ETAPES, projetCourant } from './core/services/projet-nav.service';
 import { AppShellComponent, Fil } from './core/layout/app-shell/app-shell.component';
 
@@ -43,6 +44,8 @@ const NOUVEAU = { label: 'Nouveau projet', lien: '/app/projets/nouveau' };
 const PARAMETRES = { label: 'Paramètres', lien: '/app/parametres' };
 const UTILISATEURS = { label: 'Utilisateurs', lien: '/app/utilisateurs' };
 const fil = (...items: Fil[]) => ({ fil: items });
+/** « Quitter sans enregistrer ? » (planche Dialogues, fenêtre 5). */
+const sortie = confirmerSortie(() => inject(QuitterService));
 
 /** Le coach n'a pas de tableau de bord : il arrive sur son espace. */
 const accueilGuard: CanActivateFn = () => roleConnecte() === 'ROLE_COACH' ? inject(Router).parseUrl('/app/coach') : true;
@@ -71,7 +74,7 @@ const ETAPES_ROUTES: Routes = [
   { path: 'coachs', component: FormCoachComponent, data: { etape: 'coachs' } },
   { path: 'coachs/jurys', component: JuryComponent, data: { etape: 'coachs', sous: 'Jurys' } },
   { path: 'coachs/salles', component: FormSalleComponent, data: { etape: 'coachs', sous: 'Répartition des salles' } },
-  { path: 'thematiques', component: FormTheme, data: { etape: 'thematiques' } },
+  { path: 'thematiques', component: FormTheme, data: { etape: 'thematiques' }, canDeactivate: [sortie] },
   { path: 'journees', component: JoursComponent, data: { etape: 'journees' } },
   { path: 'journees/emargement', component: AttendanceComponent, data: { etape: 'journees', sous: 'Émargement' } },
   // Émargement d'une journée (spécifications §3.2) : …/journees/{journee}
@@ -93,7 +96,7 @@ export const routes: Routes = [
             // Un coach arrive sur son espace ; les autres comptes sur les projets.
             { path: "", pathMatch: "full", component: AccueilComponent, canActivate: [AuthGuard, accueilGuard], data: fil({ label: 'Accueil' }) },
             { path: "accueil", redirectTo: "/app" },
-            { path: "coach", component: EspaceCoachComponent, canActivate: [AuthGuard], data: fil({ label: 'Mon espace', lien: '/app/coach' }) },
+            { path: "coach", component: EspaceCoachComponent, canActivate: [AuthGuard], canDeactivate: [sortie], data: fil({ label: 'Mon espace', lien: '/app/coach' }) },
             { path: "projets", component: ProjetsComponent, canActivate: [AuthGuard], data: fil(ACCUEIL, { label: 'Projets' }) },
             { path: "projets/nouveau", component: NouveauProjetComponent, canActivate: [AuthGuard], data: { mode: 'generer', ...fil(ACCUEIL, PROJETS, { label: 'Nouveau projet' }) } },
             { path: "projets/nouveau/import", component: NouveauProjetComponent, canActivate: [AuthGuard], data: { mode: 'importer', ...fil(ACCUEIL, PROJETS, NOUVEAU, { label: 'Importer des groupes' }) } },
@@ -118,11 +121,11 @@ export const routes: Routes = [
             { path: "donnees", redirectTo: () => '/app/parametres/' + (['pedagogie', 'lieux', 'lieux', 'lieux', 'coachs', 'pedagogie'][Number(localStorage.getItem('stateMenu')) || 0] ?? 'lieux') },
             // Utilisateurs & rôles (§4.16) ; les anciennes adresses y mènent.
             { path: "utilisateurs", component: UtilisateursComponent, canActivate: [AuthGuard], data: fil(ACCUEIL, { label: 'Utilisateurs' }) },
-            { path: "utilisateurs/roles", component: RolesComponent, canActivate: [AuthGuard], data: fil(ACCUEIL, UTILISATEURS, { label: 'Rôles & permissions' }) },
+            { path: "utilisateurs/roles", component: RolesComponent, canActivate: [AuthGuard], canDeactivate: [sortie], data: fil(ACCUEIL, UTILISATEURS, { label: 'Rôles & permissions' }) },
             { path: "users", redirectTo: () => Number(localStorage.getItem('userMenu')) === 2 ? '/app/utilisateurs/roles' : '/app/utilisateurs' },
             { path: "monitoring", component: MonitoringComponent, canActivate: [AuthGuard], data: fil(ACCUEIL, { label: 'Monitoring' }) },
             { path: "form-user", redirectTo: "/app/utilisateurs" },
-            { path: "profil", component: ProfilComponent, canActivate: [AuthGuard], data: fil(ACCUEIL, { label: 'Mon profil' }) },
+            { path: "profil", component: ProfilComponent, canActivate: [AuthGuard], canDeactivate: [sortie], data: fil(ACCUEIL, { label: 'Mon profil' }) },
             { path: "form-update", redirectTo: "/app/profil" },
             { path: "not-found", component: NotFoundComponent },
         ]

@@ -70,6 +70,8 @@ export class RolesComponent implements OnInit {
     { code: 'ROLE_VISITEUR', libelle: 'Visiteur' },
   ];
 
+  /** Garde « Quitter sans enregistrer ? ». */
+  modifsEnAttente(): string | null { return this.roleModifie || this.compteModifie ? 'Des droits modifiés ne sont pas enregistrés' : null; }
   get roleModifie(): boolean {
     const init = this.role?.permissions ?? [];
     return init.length !== this.coches.size || init.some(c => !this.coches.has(c));

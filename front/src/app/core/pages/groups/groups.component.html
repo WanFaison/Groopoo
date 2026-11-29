@@ -347,7 +347,8 @@
 </app-dialog>
 
 <!-- Déplacer un membre -->
-<app-dialog [open]="fenetre === 'transfert'" [title]="'Déplacer ' + (membre ? membre.prenom + ' ' + membre.nom : '')" icon="bi-arrow-left-right" (closed)="fermer()">
+<app-dialog [open]="fenetre === 'transfert'" title="Déplacer le membre" icon="bi-arrow-left-right" (closed)="fermer()">
+  @if (membre) { <p class="mb-3"><strong>{{ membre.nom }} {{ membre.prenom }}</strong> · actuellement dans {{ groupe?.libelle }}</p> }
   <label class="form-label" for="dest">Groupe de destination</label>
   <select id="dest" class="form-select" [(ngModel)]="transferDest" [disabled]="enCours">
     <option [ngValue]="0">Choisir le groupe…</option>

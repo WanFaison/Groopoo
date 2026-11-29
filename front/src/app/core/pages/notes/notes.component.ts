@@ -173,7 +173,7 @@ export class NotesComponent implements OnInit {
           this.notify.success(`${notes.length} note(s) enregistrée(s).`);
           resolve(true);
         },
-        error: e => { this.saving = false; void this.notify.error(e, 'Les notes n’ont pas été enregistrées. Vos saisies sont conservées.'); resolve(false); },
+        error: e => { this.saving = false; void this.notify.echecEnregistrement(e, 'Les notes n’ont pas été enregistrées. Vos saisies sont conservées.').then(r => { if (r) void this.enregistrer(); }); resolve(false); },
       });
     });
   }

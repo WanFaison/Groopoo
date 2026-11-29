@@ -76,7 +76,7 @@ describe('ParametresComponent', () => {
     expect(c.erreur).toContain('existe déjà');
   });
 
-  it('élément utilisé : liste les dépendances et ne propose qu’« Archiver »', () => {
+  it('élément utilisé : liste les dépendances et ne permet qu’« Archiver »', () => {
     spyOn(params, 'dependances').and.returnValue(of({ utilise: true, dependances: ['3 projets', '2 étages ou salles rattachés'] }));
     const del = spyOn(params, 'supprimer');
     c.ouvrirSuppression('ecole', { id: 1, libelle: 'Ecole de management' });
@@ -84,7 +84,9 @@ describe('ParametresComponent', () => {
     expect(texte()).toContain('3 projets · 2 étages ou salles rattachés');
     const boutons = [...document.querySelectorAll('button')].map(b => b.textContent?.trim());
     expect(boutons).toContain('Archiver');
-    expect(boutons).not.toContain('Supprimer');
+    // « Supprimer » reste visible mais désactivé (planche Dialogues : suppression impossible).
+    const sup = [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Supprimer') as HTMLButtonElement;
+    expect(sup.disabled).toBeTrue();
     c.supprimer();
     expect(del).not.toHaveBeenCalled();
   });

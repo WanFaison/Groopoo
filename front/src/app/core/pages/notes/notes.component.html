@@ -122,7 +122,7 @@
 
 <!-- Quitter avec des modifications -->
 <app-dialog [open]="quitter" title="Quitter sans enregistrer ?" icon="bi-exclamation-triangle" tone="warning" (closed)="repondreQuitter('rester')">
-  <p class="mb-0">{{ nbModifs }} note(s) modifiée(s) ne sont pas enregistrées.@if (nbErreurs) { Corrigez d’abord {{ nbErreurs }} note(s) en erreur pour pouvoir les enregistrer. }</p>
+  <p class="mb-0">{{ nbModifs }} {{ nbModifs > 1 ? 'notes modifiées ne sont pas enregistrées' : 'note modifiée n’est pas enregistrée' }}. Si vous quittez, {{ nbModifs > 1 ? 'elles seront perdues' : 'elle sera perdue' }}.@if (nbErreurs) { Corrigez d’abord {{ nbErreurs }} note(s) en erreur pour pouvoir les enregistrer. }</p>
   <div dialog-actions>
     <button type="button" class="btn btn-secondary" (click)="repondreQuitter('quitter')">Quitter sans enregistrer</button>
     <button type="button" class="btn btn-primary" (click)="repondreQuitter('enregistrer')" [disabled]="!!nbErreurs || saving">Enregistrer et continuer</button>

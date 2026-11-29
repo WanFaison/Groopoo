@@ -125,6 +125,14 @@ export class EspaceCoachComponent implements OnInit {
   absencesGroupe(g: GroupeJourModel): number { return g.etudiants.reduce((n, e) => n + (e.emargement1 ? 0 : 1) + (e.emargement2 ? 0 : 1), 0); }
   get peutEnregistrerAppel(): boolean { return this.peutAppel && !this.savingAppel && !!this.appel.length && (this.modifs.length > 0 || !this.pointe.ok); }
 
+  /** Garde « Quitter sans enregistrer ? » : appel et notes saisis mais pas enregistrés. */
+  modifsEnAttente(): string | null {
+    if (this.demo) return null;
+    if (this.modifs.length && this.nbNotesModifiees) return 'L’appel et des notes modifiés ne sont pas enregistrés';
+    if (this.modifs.length) return `L’appel de ${this.modifs.length} membre${this.modifs.length > 1 ? 's' : ''} n’est pas enregistré`;
+    if (this.nbNotesModifiees) return `${this.nbNotesModifiees} note${this.nbNotesModifiees > 1 ? 's modifiées ne sont pas enregistrées' : ' modifiée n’est pas enregistrée'}`;
+    return null;
+  }
   get nbNotesModifiees(): number { return Object.keys(this.saisies).length; }
   get nbNotesErreur(): number { return Object.values(this.saisies).filter(t => !noteValide(lireNote(t))).length; }
 
@@ -229,7 +237,7 @@ export class EspaceCoachComponent implements OnInit {
         // Enregistrer l'appel pointe le coach : on relit la journée.
         this.jourService.findJour(jour.id).subscribe(r => { if (r.result) jour.pointage = r.result.pointage; });
       },
-      error: e => this.notify.error(e, 'Échec de l’enregistrement. Vos modifications sont conservées : vous pouvez réessayer.'),
+      error: e => void this.notify.echecEnregistrement(e, 'Échec de l’enregistrement. Vos modifications sont conservées : vous pouvez réessayer.').then(r => { if (r) this.enregistrerAppel(); }),
     });
   }
 
@@ -265,7 +273,7 @@ export class EspaceCoachComponent implements OnInit {
         this.saisies = {};
         this.notify.success('Notes de vos groupes enregistrées.');
       },
-      error: e => this.notify.error(e, 'Impossible d’enregistrer les notes. Vos saisies sont conservées.'),
+      error: e => void this.notify.echecEnregistrement(e, 'Impossible d’enregistrer les notes. Vos saisies sont conservées.').then(r => { if (r) this.enregistrerNotes(); }),
     });
   }
 

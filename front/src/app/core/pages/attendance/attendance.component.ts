@@ -169,7 +169,7 @@ export class AttendanceComponent implements OnInit {
         // Le coach de ces groupes est maintenant pointé : on relit le pointage de la journée.
         this.jourService.findJour(this.jour).subscribe(r => this.journee = r.result);
       },
-      error: e => { this.saving = false; void this.notify.error(e, 'Échec de l’enregistrement. Vos modifications sont conservées : vous pouvez réessayer.'); },
+      error: e => { this.saving = false; void this.notify.echecEnregistrement(e, 'Échec de l’enregistrement. Vos modifications sont conservées : vous pouvez réessayer.').then(r => { if (r) this.setAbsences(); }); },
     });
   }
 

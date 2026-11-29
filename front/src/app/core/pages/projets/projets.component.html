@@ -240,13 +240,14 @@
   <label class="form-label confirm-label" for="confirm-nom">Pour confirmer, saisissez le nom du projet : <strong>{{ cible?.libelle }}</strong></label>
   <input id="confirm-nom" class="form-control" [(ngModel)]="nomSaisi" autocomplete="off" spellcheck="false"
          [attr.aria-invalid]="nomSaisi && !nomConfirme ? true : null" (keydown.enter)="supprimer()" />
+  <p class="form-text mb-0">Le bouton s’active quand le nom est exact.</p>
   <div dialog-actions>
-    <button type="button" class="btn btn-secondary" (click)="fermerDialogue()">Annuler</button>
     @if (isAdmin && cible && !cible.isArchived) {
-      <button type="button" class="btn btn-secondary" (click)="basculerArchive(cible)">
+      <button type="button" class="btn btn-ghost me-auto" (click)="basculerArchive(cible)">
         <i class="bi bi-archive" aria-hidden="true"></i> Archiver plutôt
       </button>
     }
+    <button type="button" class="btn btn-secondary" (click)="fermerDialogue()">Annuler</button>
     <button type="button" class="btn btn-danger" [disabled]="!nomConfirme || enCours"
             [title]="nomConfirme ? '' : 'Saisissez exactement le nom du projet pour activer la suppression.'"
             (click)="supprimer()">

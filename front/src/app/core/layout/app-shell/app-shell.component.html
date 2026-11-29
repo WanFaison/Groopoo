@@ -176,3 +176,17 @@
     </button>
   </div>
 }
+
+<!-- « Quitter sans enregistrer ? » commun (planche Dialogues, fenêtre 5) -->
+<app-dialog [open]="!!quitter.demande()" title="Quitter sans enregistrer ?" icon="bi-exclamation-triangle" tone="warning" (closed)="quitter.repondre('rester')">
+  <p class="mb-0">{{ quitter.demande()?.texte }}. Si vous quittez, elles seront perdues.</p>
+  <div dialog-actions>
+    @if (quitter.demande()?.peutEnregistrer) {
+      <button type="button" class="btn btn-secondary" (click)="quitter.repondre('quitter')">Quitter sans enregistrer</button>
+      <button type="button" class="btn btn-primary" (click)="quitter.repondre('enregistrer')">Enregistrer et continuer</button>
+    } @else {
+      <button type="button" class="btn btn-secondary" (click)="quitter.repondre('quitter')">Quitter sans enregistrer</button>
+      <button type="button" class="btn btn-primary" (click)="quitter.repondre('rester')">Rester sur la page</button>
+    }
+  </div>
+</app-dialog>

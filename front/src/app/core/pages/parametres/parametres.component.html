@@ -1,0 +1,141 @@
+<main class="page-content-wide parametres" (click)="menuImport = ''">
+  <header class="p-tete">
+    <div>
+      <h1>Paramètres</h1>
+      <p>Lieux, pédagogie et coachs utilisés par tous les projets.</p>
+    </div>
+    <div class="p-actions">
+      @if (onglet === 'pedagogie') {
+        <!-- Deux référentiels : on choisit lequel dans un petit menu. -->
+        <div class="menu-wrap">
+          <button type="button" class="btn btn-secondary btn-sm" (click)="basculerMenu('modele', $event)" [attr.aria-expanded]="menuImport === 'modele'" aria-haspopup="menu">
+            <i class="bi bi-download" aria-hidden="true"></i> Télécharger le modèle <i class="bi bi-chevron-down" aria-hidden="true"></i>
+          </button>
+          @if (menuImport === 'modele') {
+            <div class="action-menu" role="menu">
+              <button role="menuitem" type="button" (click)="impAnnee.downloadTemplate(); menuImport = ''">Années</button>
+              <button role="menuitem" type="button" (click)="impTheme.downloadTemplate(); menuImport = ''">Thématiques</button>
+            </div>
+          }
+        </div>
+        <div class="menu-wrap">
+          <button type="button" class="btn btn-secondary btn-sm" (click)="basculerMenu('import', $event)" [attr.aria-expanded]="menuImport === 'import'" aria-haspopup="menu">
+            <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Importer Excel <i class="bi bi-chevron-down" aria-hidden="true"></i>
+          </button>
+          @if (menuImport === 'import') {
+            <div class="action-menu" role="menu">
+              <button role="menuitem" type="button" (click)="impAnnee.toggle(); impTheme.open = false; menuImport = ''">Années</button>
+              <button role="menuitem" type="button" (click)="impTheme.toggle(); impAnnee.open = false; menuImport = ''">Thématiques</button>
+            </div>
+          }
+        </div>
+      } @else if (onglet === 'lieux') {
+        <button type="button" class="btn btn-secondary btn-sm" (click)="impLieux.downloadTemplate()" [disabled]="impLieux.templateLoading"
+                title="Modèle Excel : organisation, étage et salle sur chaque ligne">
+          <i class="bi bi-download" aria-hidden="true"></i> Télécharger le modèle
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="impLieux.toggle()" [attr.aria-expanded]="impLieux.open">
+          <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Importer Excel
+        </button>
+      } @else {
+        <button type="button" class="btn btn-secondary btn-sm" (click)="impCoach.downloadTemplate()" [disabled]="impCoach.templateLoading">
+          <i class="bi bi-download" aria-hidden="true"></i> Télécharger le modèle
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="impCoach.toggle()" [attr.aria-expanded]="impCoach.open">
+          <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Importer Excel
+        </button>
+      }
+    </div>
+  </header>
+
+  <nav class="onglets" aria-label="Rubriques des paramètres">
+    @for (o of onglets; track o.cle) {
+      <a [routerLink]="['/app/parametres', o.cle]" [class.active]="onglet === o.cle" [attr.aria-current]="onglet === o.cle ? 'page' : null">
+        <i class="bi" [class]="o.icone" aria-hidden="true"></i> {{ o.label }}
+      </a>
+    }
+  </nav>
+
+  <!-- Imports Excel (le panneau s'ouvre sous les onglets) -->
+  <div [hidden]="onglet !== 'lieux'"><app-excel-import #impLieux kind="salle" (imported)="importe()"></app-excel-import></div>
+  <div [hidden]="onglet !== 'pedagogie'">
+    <app-excel-import #impAnnee kind="annee" (imported)="importe()"></app-excel-import>
+    <app-excel-import #impTheme kind="theme" (imported)="importe()"></app-excel-import>
+  </div>
+  <div [hidden]="onglet !== 'coachs'"><app-excel-import #impCoach kind="coach" (imported)="coachs()?.charger()"></app-excel-import></div>
+
+  @switch (onglet) {
+    @case ('lieux') {
+      <div class="cascade">
+        <app-param-colonne titre="Organisations" [sousTitre]="listeEcoles.length + ' organisation(s)'" icone="bi-building"
+          [items]="listeEcoles" [choisi]="ecole?.id ?? 0" [selectionnable]="true" [chargement]="chargeEcoles"
+          ajoutTitre="Ajouter une organisation" vide="Aucune organisation. Ajoutez-en une ou importez un fichier Excel."
+          (choisir)="choisirEcole($event)" (ajouter)="ouvrirSaisie('ecole')"
+          (modifier)="ouvrirSaisie('ecole', $event)" (supprimer)="ouvrirSuppression('ecole', $event)" />
+        <app-param-colonne titre="Étages" [sousTitre]="ecole?.libelle ?? ''" icone="bi-layers"
+          [items]="listeEtages" [choisi]="etage?.id ?? 0" [selectionnable]="true" [chargement]="chargeEtages"
+          [attente]="ecole ? '' : 'Choisissez une organisation.'" [ajoutActif]="!!ecole"
+          [ajoutTitre]="ecole ? 'Ajouter un étage à « ' + ecole.libelle + ' »' : 'Choisissez d’abord une organisation'"
+          vide="Aucun étage dans cette organisation."
+          (choisir)="choisirEtage($event)" (ajouter)="ouvrirSaisie('etage')"
+          (modifier)="ouvrirSaisie('etage', $event)" (supprimer)="ouvrirSuppression('etage', $event)" />
+        <app-param-colonne titre="Salles" [sousTitre]="etage ? etage.libelle + ' · ' + ecole?.libelle : ''" icone="bi-door-open"
+          [items]="sallesEtage" [chargement]="chargeSalles"
+          [attente]="etage ? '' : (ecole ? 'Choisissez un étage.' : 'Choisissez une organisation puis un étage.')" [ajoutActif]="!!etage"
+          [ajoutTitre]="etage ? 'Ajouter une salle à « ' + etage.libelle + ' » (' + ecole?.libelle + ')' : 'Choisissez d’abord un étage'"
+          vide="Aucune salle à cet étage."
+          (ajouter)="ouvrirSaisie('salle')"
+          (modifier)="ouvrirSaisie('salle', $event)" (supprimer)="ouvrirSuppression('salle', $event)" />
+      </div>
+    }
+    @case ('pedagogie') {
+      <div class="cascade deux">
+        <app-param-colonne titre="Années" [sousTitre]="listeAnnees.length + ' année(s)'" icone="bi-calendar4-week"
+          [items]="listeAnnees" [chargement]="chargePedagogie" ajoutTitre="Ajouter une année" vide="Aucune année."
+          (ajouter)="ouvrirSaisie('annee')" (modifier)="ouvrirSaisie('annee', $event)" (supprimer)="ouvrirSuppression('annee', $event)" />
+        <app-param-colonne titre="Thématiques" [sousTitre]="listeThemes.length + ' thématique(s)'" icone="bi-lightbulb"
+          [items]="listeThemes" [chargement]="chargePedagogie" ajoutTitre="Ajouter une thématique" vide="Aucune thématique."
+          (ajouter)="ouvrirSaisie('theme')" (modifier)="ouvrirSaisie('theme', $event)" (supprimer)="ouvrirSuppression('theme', $event)" />
+      </div>
+    }
+    @case ('coachs') {
+      <app-param-coachs #coachs />
+    }
+  }
+</main>
+
+<!-- Ajouter / Modifier -->
+<app-dialog [open]="fenetre === 'saisie'" [title]="titreSaisie" [icon]="cible ? 'bi-pencil' : 'bi-plus-lg'" (closed)="fermer()">
+  @if (contexteAjout) { <p class="contexte">Ajout {{ contexteAjout }}</p> }
+  <label class="form-label" for="p-libelle">Nom</label>
+  <input id="p-libelle" type="text" class="form-control" [(ngModel)]="libelle" (keydown.enter)="enregistrer()" maxlength="120"
+         [placeholder]="type === 'annee' ? '2026-2027' : type === 'salle' ? '201' : type === 'etage' ? 'Étage 1' : ''" />
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="enregistrer()" [disabled]="!libelle.trim() || enCours">{{ cible ? 'Enregistrer' : 'Ajouter' }}</button>
+  </div>
+</app-dialog>
+
+<!-- Supprimer / Archiver -->
+<app-dialog [open]="fenetre === 'supprimer'" title="Supprimer cet élément ?" icon="bi-trash3" [tone]="deps?.utilise ? 'warning' : 'danger'" (closed)="fermer()">
+  @if (!deps && !erreur) {
+    <p class="muted" role="status">Vérification de ce qui dépend de « {{ cible?.libelle }} »…</p>
+  } @else if (deps?.utilise) {
+    <p><strong>« {{ cible?.libelle }} »</strong> est utilisé :</p>
+    <p class="deps">{{ deps!.dependances.join(' · ') }}</p>
+    <p class="mb-0">La suppression est bloquée pour ne rien casser. Archivez-le pour le masquer des nouveaux projets sans rien casser.</p>
+  } @else if (deps) {
+    <p class="mb-0"><strong>« {{ cible?.libelle }} »</strong> n’est utilisé nulle part. La suppression est définitive.</p>
+  }
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    @if (deps?.utilise) {
+      <button type="button" class="btn btn-primary" (click)="archiver()" [disabled]="enCours">Archiver</button>
+    } @else if (deps) {
+      <button type="button" class="btn btn-secondary" (click)="archiver()" [disabled]="enCours">Archiver plutôt</button>
+      <button type="button" class="btn btn-danger" (click)="supprimer()" [disabled]="enCours">Supprimer</button>
+    }
+  </div>
+</app-dialog>

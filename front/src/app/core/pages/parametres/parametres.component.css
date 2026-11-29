@@ -1,0 +1,131 @@
+.parametres {
+  padding-top: 1.25rem;
+}
+.muted {
+  color: var(--color-text-secondary);
+}
+.p-tete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.p-tete h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.p-tete p {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+.p-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Onglets */
+.onglets {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+}
+.onglets a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 3px solid transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.onglets a:hover {
+  color: var(--color-text-primary);
+}
+.onglets a.active {
+  border-bottom-color: var(--brand-petrol);
+  color: var(--brand-petrol);
+}
+
+/* Colonnes */
+.cascade {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.cascade.deux {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Menus des imports (Pédagogie) */
+.menu-wrap {
+  position: relative;
+}
+.action-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 50;
+  min-width: 180px;
+  padding: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+}
+.action-menu button {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+  text-align: left;
+}
+.action-menu button:hover {
+  background: var(--color-bg);
+}
+
+/* Fenêtres */
+.contexte {
+  margin: 0 0 10px;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+.deps {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  font-weight: 600;
+}
+.field-error {
+  margin: 8px 0 0;
+}
+
+@media (max-width: 1023px) {
+  .cascade,
+  .cascade.deux {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 767px) {
+  .p-actions {
+    width: 100%;
+  }
+  .p-actions > * {
+    flex: 1;
+  }
+}

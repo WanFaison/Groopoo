@@ -1,170 +1,191 @@
-import { NotifyService } from '../../services/notify.service';
-import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
-import { FormArray, FormBuilder, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
-import { FootComponent } from '../../components/foot/foot.component';
-import { EtudiantCreateXlsx } from '../../models/etudiant.model';
-import { GroupeJourModel, GroupeModel, GroupeReqModel } from '../../models/groupe.model';
-import { ListeModel } from '../../models/liste.model';
-import { FindRequestResponse, RestResponse } from '../../models/rest.response';
-import { LogUser } from '../../models/user.model';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { NotifyService } from '../../services/notify.service';
 import { AuthServiceImpl } from '../../services/impl/auth.service.impl';
 import { ListeServiceImpl } from '../../services/impl/list.service.impl';
 import { GroupeServiceImpl } from '../../services/impl/groupe.service.impl';
+import { CoachServiceImpl } from '../../services/impl/coach.service.impl';
 import { AbsenceImplService } from '../../services/impl/absence.service.impl';
-import { JourModel } from '../../models/jour.model';
-import { quand } from '../../models/jour-pointage';
 import { JourServiceImpl } from '../../services/impl/jour.service.impl';
-import { PaginatorService } from '../../services/pagination.service';
+import { GroupeJourModel } from '../../models/groupe.model';
+import { ListeModel } from '../../models/liste.model';
+import { LogUser } from '../../models/user.model';
+import { JourModel } from '../../models/jour.model';
+import { CoachModel } from '../../models/coach.model';
+import { EtudiantJourModel } from '../../models/etudiant.model';
+import { quand } from '../../models/jour-pointage';
 
+type Ligne = { id: number; emargement1: boolean; emargement2: boolean };
+export type FiltrePointage = 'tous' | 'non' | 'oui';
+
+const normaliser = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+/**
+ * Émargement d'une journée (spécifications §4.11) : …/journees/{journee}?coach=…
+ * À gauche, le pointage des coachs ; à droite, l'appel des groupes du coach choisi (deux émargements par journée).
+ */
 @Component({
-    selector: 'app-attendance',
-    imports: [FormsModule, ReactiveFormsModule, CommonModule, RouterModule],
-    templateUrl: './attendance.component.html',
-    styleUrl: './attendance.component.css'
+  selector: 'app-attendance',
+  imports: [FormsModule],
+  templateUrl: './attendance.component.html',
+  styleUrl: './attendance.component.css',
 })
-export class AttendanceComponent implements OnInit{
+export class AttendanceComponent implements OnInit {
+  /** « Salle 102 » : on n'ajoute « Salle » que si le nom ne le contient pas déjà. */
+  nomSalle(libelle?: string | null): string {
+    if (!libelle) return 'sans salle';
+    return /^salle\b/i.test(libelle.trim()) ? libelle : `Salle ${libelle}`;
+  }
+
   private notify = inject(NotifyService);
-  liste: number = 0;
-  grp:number = 0;
-  groupResponse?: RestResponse<GroupeJourModel[]>;
-  listeResponse?: RestResponse<ListeModel>;
-  grpReq?:RestResponse<GroupeReqModel[]>
-  jourResponse?:FindRequestResponse<JourModel>
-  user?:LogUser;
-  jour:any = 0
-  msg:string = ''
-  attendanceForm: { id: number; emargement1: boolean; emargement2: boolean }[] = [];
+  private route = inject(ActivatedRoute, { optional: true });
+  private router = inject(Router);
+  private auth = inject(AuthServiceImpl);
+  private listeService = inject(ListeServiceImpl);
+  private groupeService = inject(GroupeServiceImpl);
+  private coachService = inject(CoachServiceImpl);
+  private absenceService = inject(AbsenceImplService);
+  private jourService = inject(JourServiceImpl);
+
+  readonly quand = quand;
+  user?: LogUser;
+  liste = 0;
+  jour = 0;
+  projet?: ListeModel;
+  journee?: JourModel;
+  coachs: CoachModel[] = [];
+  coach = 0;
+  groupes: GroupeJourModel[] = [];
+  chargement = false;
+  /** Modifications non enregistrées, par membre. */
+  attendanceForm: Ligne[] = [];
   saving = false;
-  messageKind: 'success' | 'error' | 'info' = 'info';
-  constructor(private router:Router, private paginatorService:PaginatorService, private jourService:JourServiceImpl, private absenceService:AbsenceImplService, private fb: FormBuilder, private groupeService:GroupeServiceImpl, private listeService:ListeServiceImpl, private authService:AuthServiceImpl)
-  {}
+  recherche = '';
+  filtrePointage: FiltrePointage = 'tous';
+  pointageBusy = false;
+  msg = '';
+
+  get estCoach(): boolean { return this.user?.role === 'ROLE_COACH'; }
+  get modifiable(): boolean { return !!this.projet && !this.projet.isComplet && !this.projet.isArchived; }
+  get canPoint(): boolean { return this.modifiable && this.auth.can('ABSENCES', this.user); }
+  get coachChoisi(): CoachModel | undefined { return this.coachs.find(c => c.id === this.coach); }
 
   ngOnInit(): void {
-    this.user = this.authService.getUser();
-    if(!this.authService.can('ABSENCES')){
-      this.router.navigate(['/app/not-found'])
-      return;
-    }
+    this.user = this.auth.getUser();
+    if (!this.auth.can('ABSENCES', this.user)) { void this.router.navigate(['/app/not-found']); return; }
+    this.liste = parseInt(localStorage.getItem('newListe') || '0', 10);
+    this.jour = Number(this.route?.snapshot?.paramMap.get('jour')) || parseInt(localStorage.getItem('jrListe') || '0', 10);
+    if (!this.liste || !this.jour) { this.msg = 'Choisissez une journée à l’étape Journées pour faire l’appel.'; return; }
+    localStorage.setItem('jrListe', String(this.jour));
+    this.listeService.findById(this.liste).subscribe(r => this.projet = r.results);
+    this.jourService.findJour(this.jour).subscribe(r => this.journee = r.result);
+    const demande = Number(this.route?.snapshot?.queryParamMap.get('coach')) || 0;
+    this.coachService.findCoachsListe(this.liste).subscribe({
+      next: r => {
+        const avecGroupes = (r.results ?? []).filter(c => (c.nbGroupes ?? 0) > 0);
+        this.coachs = this.estCoach ? avecGroupes.filter(c => c.id === this.user?.id) : avecGroupes;
+        this.coach = this.estCoach ? (this.user?.id ?? 0) : (this.coachs.some(c => c.id === demande) ? demande : (this.coachs[0]?.id ?? 0));
+        this.chargerGroupes();
+      },
+      error: e => this.notify.error(e, 'Impossible de charger les coachs.'),
+    });
+  }
 
-    if (typeof window !== 'undefined' && localStorage){
-      this.liste = parseInt(localStorage.getItem('newListe') || '0', 10);
-      this.jour = parseInt(localStorage.getItem('jrListe') || '0', 10);
-      if (!this.liste || !this.jour) {
-        this.msg = 'Sélectionne une journée depuis ta liste pour saisir les présences.';
-        return;
-      }
-      this.jourService.findJour(this.jour).subscribe(data=>this.jourResponse=data)
-      this.groupeService.findAllReq(this.liste, this.user.id).subscribe(data=>this.grpReq=data)
-      this.listeService.findById(this.liste).subscribe(data=>this.listeResponse=data);
-      this.refresh(this.jour);
+  // ---- Pointage des coachs (colonne de gauche) ----
+  estPointe(c: CoachModel): boolean { return !!this.journee?.pointage?.pointes.some(p => p.id === c.id); }
+  get coachsFiltres(): CoachModel[] {
+    return this.coachs.filter(c => this.filtrePointage === 'tous' || (this.filtrePointage === 'oui') === this.estPointe(c));
+  }
+  get nbPointes(): number { return this.coachs.filter(c => this.estPointe(c)).length; }
+
+  async choisirCoach(id: number): Promise<void> {
+    if (id === this.coach) return;
+    if (this.attendanceForm.length && !(await this.notify.confirm('Changer de coach ?',
+      `${this.attendanceForm.length} présence(s) modifiée(s) ne sont pas enregistrées et seront perdues.`, 'Changer de coach', true))) return;
+    this.coach = id;
+    this.attendanceForm = [];
+    void this.router.navigate([], { relativeTo: this.route ?? undefined, queryParams: { coach: id }, replaceUrl: true });
+    this.chargerGroupes();
+  }
+
+  chargerGroupes(): void {
+    if (!this.coach) { this.groupes = []; return; }
+    this.chargement = true;
+    this.groupeService.findByJour(this.jour, this.coach, 0, 200, 0).subscribe({
+      next: r => { this.groupes = r.results ?? []; this.chargement = false; },
+      error: e => { this.chargement = false; this.msg = e.error?.error || 'Impossible de charger les présences de cette journée.'; },
+    });
+  }
+
+  // ---- Appel (colonne de droite) ----
+  membresVisibles(g: GroupeJourModel): EtudiantJourModel[] {
+    const t = normaliser(this.recherche);
+    return t ? g.etudiants.filter(e => normaliser(`${e.nom} ${e.prenom} ${e.prenom} ${e.nom} ${e.matricule}`).includes(t)) : g.etudiants;
+  }
+  get groupesVisibles(): GroupeJourModel[] { return this.groupes.filter(g => this.membresVisibles(g).length); }
+  get nbAbsents(): number { return this.groupes.flatMap(g => g.etudiants).filter(e => !e.emargement1 || !e.emargement2).length; }
+  get nbMembres(): number { return this.groupes.reduce((t, g) => t + g.etudiants.length, 0); }
+  modifie(e: EtudiantJourModel): boolean { return this.attendanceForm.some(l => l.id === e.id); }
+
+  marquer(e: EtudiantJourModel, emargement: 1 | 2, present: boolean): void {
+    if (this.saving || !this.modifiable) return;
+    if (emargement === 1) e.emargement1 = present; else e.emargement2 = present;
+    const ligne = this.attendanceForm.find(l => l.id === e.id);
+    if (ligne) { ligne.emargement1 = e.emargement1; ligne.emargement2 = e.emargement2; }
+    else this.attendanceForm.push({ id: e.id, emargement1: e.emargement1, emargement2: e.emargement2 });
+  }
+
+  /** « Tous présents » : les membres affichés (recherche comprise), aux deux émargements. */
+  tousPresents(): void {
+    for (const g of this.groupesVisibles) for (const e of this.membresVisibles(g)) {
+      if (!e.emargement1) this.marquer(e, 1, true);
+      if (!e.emargement2) this.marquer(e, 2, true);
     }
   }
 
-  onAttendanceChange(etdId: number, emargement: number, event:Event): void {
-    if (this.saving) return;
-    const checked = (event.target as HTMLInputElement).checked;
-    const student = this.groupResponse?.results.flatMap(group => group.etudiants).find(student => student.id === etdId);
-    if (!student) return;
-    this.msg = '';
-    const existingEntry = this.attendanceForm.find(entry => entry.id === etdId);
-    
-    if (existingEntry) {
-      if (emargement === 1) {
-        existingEntry.emargement1 = checked;
-      } else {
-        existingEntry.emargement2 = checked;
-      }
-    } else {
-      this.attendanceForm.push({
-        id: etdId,
-        emargement1: emargement === 1 ? checked : student.emargement1,
-        emargement2: emargement === 2 ? checked : student.emargement2
-      });
-    }
-    
-    if (emargement === 1) student.emargement1 = checked;
-    else student.emargement2 = checked;
+  /** Le coach affiché est-il déjà pointé pour cette journée ? */
+  get coachPointe(): boolean { const c = this.coachChoisi; return !!c && this.estPointe(c); }
+
+  /**
+   * Enregistrer : les modifications, ou — sans modification — l'appel tel qu'affiché (ex. tous présents),
+   * pour que le coach soit marqué « pointé » (le serveur pointe le coach dont l'appel est enregistré).
+   */
+  get peutEnregistrer(): boolean {
+    return this.modifiable && !this.saving && (this.attendanceForm.length > 0 || (this.groupes.length > 0 && !this.coachPointe));
   }
 
-  setAbsences() {
-    if (this.saving || this.listeResponse?.results?.isComplet) return;
-    if (!this.attendanceForm.length) {
-      this.messageKind = 'info';
-      this.msg = 'Aucune modification à enregistrer.';
-      return;
-    }
+  setAbsences(): void {
+    if (!this.peutEnregistrer) return;
+    const lignes = this.attendanceForm.length ? this.attendanceForm
+      : this.groupes.flatMap(g => g.etudiants).map(e => ({ id: e.id, emargement1: e.emargement1, emargement2: e.emargement2 }));
     this.saving = true;
-    this.msg = '';
-    this.absenceService.sendAbsences({ jour: this.jour, absences: this.attendanceForm.map(row => ({ ...row })) }).subscribe({
+    this.absenceService.sendAbsences({ jour: this.jour, absences: lignes.map(r => ({ ...r })) }).subscribe({
       next: () => {
         this.saving = false;
+        const modifs = this.attendanceForm.length;
         this.attendanceForm = [];
-        this.messageKind = 'success';
-        this.msg = 'Les présences et absences ont été enregistrées.';
+        this.notify.success(modifs ? `Absences enregistrées (${modifs} membre(s) mis à jour).` : 'Appel enregistré.');
+        // Le coach de ces groupes est maintenant pointé : on relit le pointage de la journée.
+        this.jourService.findJour(this.jour).subscribe(r => this.journee = r.result);
       },
-      error: error => {
-        this.saving = false;
-        this.messageKind = 'error';
-        this.msg = error.error?.error || 'Échec de l’enregistrement. Tes modifications sont conservées : tu peux réessayer.';
-      }
+      error: e => { this.saving = false; void this.notify.error(e, 'Échec de l’enregistrement. Vos modifications sont conservées : vous pouvez réessayer.'); },
     });
   }
 
-
-  quand = quand;
-  pointageBusy = false;
-  get canPoint(): boolean {
-    return this.authService.can('ABSENCES', this.user) && !this.listeResponse?.results?.isArchived && !this.listeResponse?.results?.isComplet;
-  }
   togglePointage(): void {
-    const jour = this.jourResponse?.result;
-    if (!jour || this.pointageBusy) return;
-    const pointee = !jour.pointage?.moi.pointee;
+    const j = this.journee;
+    if (!j || this.pointageBusy || !this.canPoint) return;
+    const pointee = !j.pointage?.moi.pointee;
     this.pointageBusy = true;
-    this.jourService.setPointage(jour.id, pointee).subscribe({
-      next: response => {
-        jour.pointage = response.data;
-        this.pointageBusy = false;
-        this.notify.success(pointee ? 'Votre pointage est enregistré.' : 'Votre pointage est annulé.');
-      },
-      error: error => { this.pointageBusy = false; this.notify.error(error, 'Impossible de modifier le pointage.'); }
+    this.jourService.setPointage(j.id, pointee).subscribe({
+      next: r => { j.pointage = r.data; this.pointageBusy = false; this.notify.success(pointee ? 'Votre pointage est enregistré.' : 'Votre pointage est annulé.'); },
+      error: e => { this.pointageBusy = false; this.notify.error(e, 'Impossible de modifier le pointage.'); },
     });
   }
-  refresh(jour:number=0, page:number=0, limit:number = 1, groupe:number=0){
-    if (!this.user) return;
-    // ?coach=ID (menu « ⋯ » d'un coach, étape Groupes) : émargement des groupes de ce coach.
-    const coach = Number(new URLSearchParams(window.location.search).get('coach')) || this.user.id;
-    this.groupeService.findByJour(jour, coach, page, limit, groupe)
-                      .subscribe({
-                        next: data => {
-                          for (const group of data.results) {
-                            for (const student of group.etudiants) {
-                              const pending = this.attendanceForm.find(row => row.id === student.id);
-                              if (pending) {
-                                student.emargement1 = pending.emargement1;
-                                student.emargement2 = pending.emargement2;
-                              }
-                            }
-                          }
-                          this.groupResponse = data;
-                        },
-                        error: error => {
-                          this.messageKind = 'error';
-                          this.msg = error.error?.error || 'Impossible de charger les présences de cette journée.';
-                        }
-                      });
-  }
-  paginate(page:number){
-    if (this.saving || page < 0 || page >= (this.groupResponse?.totalPages ?? 0)) return;
-    this.refresh(this.jour, page, 1, Number(this.grp));
-  }
-  filter() {
-    this.refresh(this.jour, 0, 1, this.grp)
-  }
 
-  reloadPage() {
-    return this.paginatorService.reloadPage();
+  dateFr(d?: string | null): string {
+    const m = (d ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}-${m[2]}-${m[1]}` : (d ?? '');
   }
 }

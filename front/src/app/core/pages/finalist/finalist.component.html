@@ -1,337 +1,172 @@
-<main class="page-content-wide">
-  <div class="page-header">
-    <div class="page-header-info">
-      <p class="eyebrow">Résultats & évaluation</p>
-      <h1>Finalistes</h1>
-      <p>
-        {{
-          listeResponse?.results?.libelle ||
-            "Classement des groupes et composition du jury finaliste."
-        }}
-      </p>
+<main class="page-content-wide finalistes" [class.avec-barre]="nbModifs">
+  <!-- Classement provisoire -->
+  @if (nbSansNote) {
+    <div class="encadre" role="note">
+      <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+      <p><strong>Classement provisoire — {{ nbSansNote }} groupe(s) n’ont pas encore de note.</strong>
+        Vous pouvez déjà retenir des finalistes et constituer le jury ; le classement se met à jour à chaque note enregistrée.</p>
+      <button type="button" class="btn-link-action" (click)="allerNotes()">Saisir les notes</button>
     </div>
-    <div
-      class="page-header-actions"
-      *ngIf="!listeResponse?.results?.isArchived"
-    >
-      <button
-        type="button"
-        [disabled]="exporting || loading || !juryResponse?.totalItems"
-        (click)="printJuryXls()"
-        class="btn btn-secondary"
-      >
-        <i class="bi bi-download" aria-hidden="true"></i> Exporter le jury</button
-      ><button
-        type="button"
-        [disabled]="exporting || loading || !groupResponse?.totalItems"
-        (click)="printFinalistes()"
-        class="btn btn-primary"
-      >
-        <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
-        Exporter les finalistes
-      </button>
-    </div>
-  </div>
-  <div *ngIf="errorMessage" class="alert alert-danger" role="alert">
-    {{ errorMessage }}
-  </div>
-  <div *ngIf="juryError" class="alert alert-danger" role="alert">
-    {{ juryError }}
-  </div>
-  <div class="results-layout">
-    <section class="card">
-      <div class="card-header-clean">
-        <div>
-          <h2 class="card-title">Classement des groupes</h2>
-          <p class="form-text mb-0">{{ description }}</p>
-        </div>
-        <span class="badge badge-accent" *ngIf="groupResponse"
-          >{{ groupResponse.totalItems }} groupe(s)</span
-        >
-      </div>
-      <div class="filter-bar">
-        <div
-          class="segmented-control"
-          role="group"
-          aria-label="Mode de classement"
-        >
-          <button
-            type="button"
-            (click)="refresh('100')"
-            [class.active]="mode === '100'"
-            [attr.aria-pressed]="mode === '100'"
-          >
-            Voir top 100</button
-          ><button
-            type="button"
-            (click)="refresh('2')"
-            [class.active]="mode === '2'"
-            [attr.aria-pressed]="mode === '2'"
-          >
-            Voir top 2 par coach</button
-          ><button
-            type="button"
-            (click)="refresh('final')"
-            [class.active]="mode === 'final'"
-            [attr.aria-pressed]="mode === 'final'"
-          >
-            <i class="bi bi-trophy" aria-hidden="true"></i> Finalistes retenus ({{ savedFinalIds.size }})
+  }
+
+  <div class="disposition">
+    <section class="classement">
+      <!-- Barre -->
+      <div class="toolbar">
+        <div class="segment" role="tablist" aria-label="Groupes affichés">
+          <button type="button" role="tab" [class.active]="vue === 'top'" [attr.aria-selected]="vue === 'top'" (click)="afficher('top')">Top 100</button>
+          <button type="button" role="tab" [class.active]="vue === 'coach'" [attr.aria-selected]="vue === 'coach'" (click)="afficher('coach')">Meilleurs par coach</button>
+          <button type="button" role="tab" [class.active]="vue === 'retenus'" [attr.aria-selected]="vue === 'retenus'" (click)="afficher('retenus')">
+            Finalistes retenus <span class="count">{{ savedFinalIds.size }}</span>
           </button>
         </div>
+        @if (peutChoisir) {
+          <button type="button" class="btn btn-primary btn-main" (click)="enregistrer()" [disabled]="!nbModifs || saving"
+                  [title]="nbModifs ? '' : 'Cochez ou décochez des groupes pour modifier la sélection.'">
+            <i class="bi bi-trophy" aria-hidden="true"></i> {{ saving ? 'Enregistrement…' : 'Enregistrer les finalistes' }}@if (nbModifs) { ({{ nbModifs }}) }
+          </button>
+        }
       </div>
 
-      <!-- Critères au choix : top N global, par coach, par thématique ou par jury -->
-      <form class="criteria-bar" (submit)="$event.preventDefault(); applyCriteria()" aria-label="Classement personnalisé">
-        <label for="critere-n" class="criteria-label">Afficher les</label>
-        <input id="critere-n" name="critereN" type="number" min="1" max="200" step="1"
-          class="form-control criteria-number" [(ngModel)]="critereN" aria-label="Nombre de groupes">
-        <label for="critere-rubrique" class="criteria-label">meilleurs groupes</label>
-        <select id="critere-rubrique" name="critereRubrique" class="form-select criteria-select" [(ngModel)]="critereRubrique">
-          <option *ngFor="let r of rubriques" [ngValue]="r.value">{{ r.label }}</option>
-        </select>
-        <button type="submit" class="btn btn-primary btn-sm" [class.active]="mode === 'custom'">
-          <i class="bi bi-funnel" aria-hidden="true"></i> Afficher
-        </button>
-      </form>
-      <div class="final-bar" *ngIf="canSelectFinal && !loading && groupResponse" [class.final-bar-pending]="finalChanged" role="status">
-        <span class="final-bar-text">
-          <i class="bi" [class.bi-exclamation-triangle-fill]="finalChanged" [class.bi-trophy]="!finalChanged" aria-hidden="true"></i>
-          @if (finalChanged) {
-            <strong>{{ pendingCount }} modification(s) non enregistrée(s)</strong> — cliquez sur « Enregistrer les finalistes » pour les retenir.
-          } @else {
-            {{ savedFinalIds.size }} finaliste(s) retenu(s). Cochez des groupes puis enregistrez pour modifier la sélection.
-          }
-        </span>
-        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="selectShown()" [disabled]="!groupResponse.totalItems">
-          <i class="bi bi-check2-all" aria-hidden="true"></i> Cocher les groupes affichés
-        </button>
-        <button *ngIf="finalChanged" type="button" class="btn btn-outline-secondary btn-sm" (click)="cancelFinalChanges()" [disabled]="savingFinal">
-          Annuler
-        </button>
-        <button type="button" class="btn btn-success btn-sm" (click)="saveFinalists()" [disabled]="savingFinal || !finalChanged">
-          <i class="bi bi-trophy" aria-hidden="true"></i> {{ savingFinal ? 'Enregistrement…' : 'Enregistrer les finalistes' }}
-        </button>
-      </div>
-      <div *ngIf="loading" class="empty-state" role="status">
-        <div class="loader"></div>
-        <p>Chargement du classement…</p>
-      </div>
-      <div class="table-responsive">
-        <table
-          *ngIf="!loading && groupResponse && groupResponse.totalItems > 0"
-          class="table mb-0"
-        >
-          <thead>
-            <tr>
-              <th>Rang</th>
-              <th *ngIf="showRubrique">{{ mode === '2' ? 'Coach' : (shownRubrique === 'coach' ? 'Coach' : shownRubrique === 'theme' ? 'Thématique' : 'Jury') }}</th>
-              <th>Groupe</th>
-              <th>Note / 20</th>
-              <th *ngIf="!showRubrique || shownRubrique !== 'coach'">Coach</th>
-              <th *ngIf="!showRubrique || shownRubrique !== 'theme'">Thématique</th>
-              <th>Finaliste</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let group of groupResponse.results; let i = index">
-              <td>
-                <span class="rank-number" [class.top-rank]="i < 3">{{
-                  i + 1
-                }}</span>
-              </td>
-              <td *ngIf="showRubrique" class="text-secondary-custom">{{ group.rubrique ?? group.coach ?? 'Sans coach' }}</td>
-              <td class="fw-500">{{ group.libelle }}</td>
-              <td>
-                <span class="score-badge">{{ group.note }}</span>
-              </td>
-              <td *ngIf="!showRubrique || shownRubrique !== 'coach'">{{ group.coach || "Non affecté" }}</td>
-              <td *ngIf="!showRubrique || shownRubrique !== 'theme'">{{ group.theme || "—" }}</td>
-              <td>
-                <div class="final-cell">
-                  <input *ngIf="canSelectFinal" class="form-check-input" type="checkbox" [checked]="finalIds.has(group.id)"
-                    (change)="toggleFinal(group.id, $any($event.target).checked)" [attr.aria-label]="'Finaliste : ' + group.libelle">
-                  @switch (finalStatus(group.id)) {
-                    @case ('retenu') { <span class="badge badge-success"><i class="bi bi-trophy-fill" aria-hidden="true"></i> Retenu</span> }
-                    @case ('ajout') { <span class="badge badge-warning">À enregistrer</span> }
-                    @case ('retrait') { <span class="badge badge-danger">Sera retiré</span> }
-                  }
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div
-        *ngIf="
-          !loading &&
-          !errorMessage &&
-          groupResponse &&
-          !groupResponse.totalItems
-        "
-        class="empty-state"
-        role="status"
-      >
-        <span class="empty-state-icon"
-          ><i class="bi bi-trophy" aria-hidden="true"></i
-        ></span>
-        <h3 class="empty-state-title">
-          {{
-            mode === "2"
-              ? "Aucun groupe avec un coach attribué"
-              : "Aucun groupe disponible"
-          }}
-        </h3>
-        <p class="empty-state-desc">
-          {{
-            mode === "2"
-              ? "Affectez des coachs dans « Coachs & Jurys » pour afficher le top 2 par coach."
-              : "Ajoutez des groupes à cette liste pour consulter leur classement."
-          }}
-        </p>
-      </div>
-    </section>
-    <section class="card" *ngIf="juryResponse && juryResponse.totalItems > 0">
-      <div *ngFor="let jury of juryResponse.results">
-        <div class="card-header-clean">
-          <div>
-            <h2 class="card-title">{{ jury.libelle }}</h2>
-            <p class="form-text mb-0">
-              {{ jury.coachs?.length || 0 }} membre(s) dans le jury
-            </p>
-          </div>
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm"
-            *ngIf="
-              !listeResponse?.results?.isComplet &&
-              !listeResponse?.results?.isArchived &&
-              can('COACHS_JURYS')
-            "
-            (click)="findCoachesLeft(jury)"
-            data-bs-toggle="modal"
-            data-bs-target="#addModal"
-          >
-            <i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter coach
+      @if (vue === 'coach') {
+        <form class="par-coach" (submit)="$event.preventDefault(); afficher('coach')">
+          <label for="f-n">Afficher les</label>
+          <input id="f-n" name="n" type="number" min="1" max="200" step="1" class="form-control nombre" [(ngModel)]="n" aria-label="Nombre de groupes par coach" />
+          <span>meilleurs groupes par coach</span>
+          <button type="submit" class="btn btn-secondary btn-sm">Afficher</button>
+        </form>
+      }
+
+      <div class="liste-tete">
+        <p class="muted mb-0">{{ description }}@if (!chargement) { · <strong>{{ groupes.length }}</strong> groupe(s) }</p>
+        @if (peutChoisir && groupes.length && vue !== 'retenus') {
+          <button type="button" class="btn btn-ghost btn-sm" (click)="cocherAffiches()" [disabled]="tousCoches">
+            <i class="bi bi-check2-all" aria-hidden="true"></i> Cocher les groupes affichés
           </button>
+        }
+      </div>
+
+      @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+
+      @if (chargement) {
+        <p class="muted" role="status">Chargement du classement…</p>
+      } @else if (!groupes.length && !erreur) {
+        <div class="empty-state">
+          <div class="empty-state-icon"><i class="bi bi-trophy" aria-hidden="true"></i></div>
+          <p class="empty-state-title">{{ vue === 'retenus' ? 'Aucun finaliste retenu' : vue === 'coach' ? 'Aucun groupe avec un coach' : 'Aucun groupe' }}</p>
+          <p class="empty-state-desc">{{ vue === 'retenus' ? 'Cochez des groupes dans « Top 100 » ou « Meilleurs par coach », puis enregistrez.'
+            : vue === 'coach' ? 'Affectez des coachs aux groupes à l’étape Coachs & salles.' : 'Ce projet ne contient pas encore de groupe.' }}</p>
         </div>
-        <div class="table-responsive">
-          <table *ngIf="jury.coachs?.length" class="table mb-0">
+      } @else if (groupes.length) {
+        <div class="card table-card">
+          <table class="table mb-0">
             <thead>
               <tr>
-                <th>Coach</th>
-                <th>Contact</th>
-                <th>État</th>
-                <th>Action</th>
+                <th scope="col" class="c-rang">Rang</th>
+                <th scope="col">Groupe</th>
+                <th scope="col" class="c-note">Note /20</th>
+                <th scope="col">Coach</th>
+                <th scope="col" class="c-theme">Thématique</th>
+                <th scope="col" class="c-final">Finaliste</th>
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let coach of jury.coachs">
-                <td class="fw-500">{{ coach.nom }} {{ coach.prenom }}</td>
-                <td>
-                  <span class="contact-line">{{
-                    coach.email || "E-mail non renseigné"
-                  }}</span
-                  ><small class="text-secondary-custom">{{
-                    coach.tel || "Téléphone non renseigné"
-                  }}</small>
-                </td>
-                <td>
-                  <span class="badge badge-neutral">{{
-                    coach.etat || "Non renseigné"
-                  }}</span>
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    *ngIf="
-                      !listeResponse?.results?.isComplet &&
-                      !listeResponse?.results?.isArchived &&
-                      can('COACHS_JURYS')
-                    "
-                    class="btn btn-ghost btn-sm text-danger-custom"
-                    (click)="retirerCoach(coach.id, jury.id)"
-                    [attr.aria-label]="'Retirer ' + coach.prenom + ' du jury'"
-                  >
-                    <i class="bi bi-person-dash" aria-hidden="true"></i> Retirer
-                  </button>
-                </td>
-              </tr>
+              @for (g of groupes; track g.id; let i = $index) {
+                <tr [class.coche]="finalIds.has(g.id)">
+                  <td class="c-rang"><span class="rang" [class.podium]="i < 3 && vue === 'top'">{{ i + 1 }}</span></td>
+                  <td class="c-groupe">{{ g.libelle }}</td>
+                  <td class="c-note"><span [class.sans]="note(g) === '—'">{{ note(g) }}</span></td>
+                  <td class="c-sec">{{ g.coach || 'Sans coach' }}</td>
+                  <td class="c-sec c-theme">{{ g.theme || '—' }}</td>
+                  <td class="c-final">
+                    <label class="final-cell">
+                      @if (peutChoisir) {
+                        <input class="form-check-input" type="checkbox" [checked]="finalIds.has(g.id)" (change)="basculer(g.id, $any($event.target).checked)"
+                               [attr.aria-label]="'Retenir ' + g.libelle + ' comme finaliste'" />
+                      }
+                      @if (finalIds.has(g.id) && savedFinalIds.has(g.id)) {
+                        <span class="badge badge-highlight"><i class="bi bi-trophy-fill" aria-hidden="true"></i> Retenu</span>
+                      } @else if (finalIds.has(g.id)) {
+                        <span class="etat">à enregistrer</span>
+                      } @else if (savedFinalIds.has(g.id)) {
+                        <span class="etat retrait">sera retiré</span>
+                      }
+                    </label>
+                  </td>
+                </tr>
+              }
             </tbody>
           </table>
         </div>
-        <div *ngIf="!jury.coachs?.length" class="empty-state">
-          <span class="empty-state-icon"
-            ><i class="bi bi-person-badge" aria-hidden="true"></i
-          ></span>
-          <h3 class="empty-state-title">Composez votre jury</h3>
-          <p class="empty-state-desc">
-            Ajoutez les coachs qui participeront à l’évaluation finale.
-          </p>
-        </div>
-      </div>
+      }
     </section>
-  </div>
-  <div
-    *ngIf="juryResponse && juryResponse.totalItems < 1"
-    class="alert alert-info mt-4"
-  >
-    Aucun jury finaliste disponible pour cette liste.
+
+    <!-- Jury final -->
+    <aside class="card jury-card" aria-labelledby="jury-titre">
+      <h2 id="jury-titre"><i class="bi bi-award" aria-hidden="true"></i> Jury final</h2>
+      <p class="muted">Les coachs du jury final évaluent les groupes finalistes. Il est distinct des jurys du premier tour.</p>
+      @if (jury?.coachs?.length) {
+        <ul class="jury-liste">
+          @for (c of jury!.coachs!; track c.id) { <li><span class="avatar">{{ (c.prenom || c.nom || '?').charAt(0) }}</span> {{ c.nom }} {{ c.prenom }}</li> }
+        </ul>
+      } @else {
+        <p class="jury-vide">Aucun coach dans le jury final.</p>
+      }
+      <div class="jury-actions">
+        <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirJury()"><i class="bi bi-people" aria-hidden="true"></i> Consulter les jurys</button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="exporterJury()" [disabled]="exportEnCours"><i class="bi bi-download" aria-hidden="true"></i> Exporter le jury</button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="exporterFinalistes()" [disabled]="exportEnCours || !groupes.length"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Exporter les finalistes</button>
+      </div>
+    </aside>
   </div>
 </main>
-<div
-  class="modal fade"
-  id="addModal"
-  tabindex="-1"
-  aria-labelledby="add-jury-coach-title"
-  aria-hidden="true"
->
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2 class="modal-title" id="add-jury-coach-title">
-          Ajouter un coach au {{ juryName }}
-        </h2>
-        <button
-          type="button"
-          class="btn-close"
-          data-bs-dismiss="modal"
-          aria-label="Fermer"
-        ></button>
-      </div>
-      <div class="modal-body">
-        <label class="form-label" for="final-jury-coach">Coach disponible</label
-        ><select
-          id="final-jury-coach"
-          [(ngModel)]="newCoach"
-          class="form-select"
-        >
-          <option [ngValue]="0">Choisir un coach</option>
-          <option
-            *ngFor="let item of coachRequest?.results"
-            [ngValue]="item.id"
-          >
-            {{ item.nom }} {{ item.prenom }}
-          </option>
-        </select>
-        <p
-          *ngIf="coachRequest && !coachRequest.results.length"
-          class="form-text"
-        >
-          Aucun autre coach disponible pour cette organisation.
-        </p>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-          Annuler</button
-        ><button
-          (click)="transferCoach(newCoach, newJury)"
-          type="button"
-          [disabled]="!newCoach"
-          class="btn btn-primary"
-        >
-          Ajouter au jury
-        </button>
-      </div>
-    </div>
+
+<!-- Barre collante tant qu'il reste des modifications -->
+@if (nbModifs) {
+  <div class="barre-modifs" role="status">
+    <span><strong>{{ nbModifs }} modification(s) non enregistrée(s)</strong></span>
+    <button type="button" class="btn btn-ghost btn-sm" (click)="annuler()" [disabled]="saving">Annuler les modifications</button>
+    <button type="button" class="btn btn-primary btn-sm" (click)="enregistrer()" [disabled]="saving">Enregistrer les finalistes</button>
   </div>
-</div>
+}
+
+<!-- Jury final : composition -->
+<app-dialog [open]="fenetreJury" [title]="jury?.libelle || 'Jury final'" icon="bi-award" (closed)="fenetreJury = false">
+  @if (jury?.coachs?.length) {
+    <ul class="jury-dialog">
+      @for (c of jury!.coachs!; track c.id) {
+        <li>
+          <span><strong>{{ c.nom }} {{ c.prenom }}</strong><small>{{ c.email || c.tel || 'Contact non renseigné' }}</small></span>
+          @if (peutComposerJury) {
+            <button type="button" class="btn btn-ghost btn-sm danger" (click)="retirerDuJury(c)" [disabled]="juryBusy" [attr.aria-label]="'Retirer ' + c.nom + ' ' + c.prenom + ' du jury final'">Retirer</button>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="muted">Le jury final ne compte encore aucun coach.</p>
+  }
+  @if (peutComposerJury) {
+    <label class="form-label" for="f-coach">Ajouter un coach</label>
+    <div class="ajout">
+      <select id="f-coach" class="form-select" [(ngModel)]="coachAjout">
+        <option [ngValue]="0">{{ coachsDispo.length ? 'Choisir un coach…' : 'Aucun autre coach disponible' }}</option>
+        @for (c of coachsDispo; track c.id) { <option [ngValue]="c.id">{{ c.nom }} {{ c.prenom }}</option> }
+      </select>
+      <button type="button" class="btn btn-primary" (click)="ajouterAuJury()" [disabled]="!coachAjout || juryBusy">Ajouter</button>
+    </div>
+  }
+  <p class="form-text">Les jurys du premier tour se gèrent à l’étape Coachs & salles.</p>
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fenetreJury = false">Fermer</button>
+  </div>
+</app-dialog>
+
+<!-- Quitter avec des modifications -->
+<app-dialog [open]="quitter" title="Quitter sans enregistrer ?" icon="bi-exclamation-triangle" tone="warning" (closed)="repondreQuitter('rester')">
+  <p class="mb-0">{{ nbModifs }} modification(s) de la sélection des finalistes ne sont pas enregistrées.</p>
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="repondreQuitter('quitter')">Quitter sans enregistrer</button>
+    <button type="button" class="btn btn-primary" (click)="repondreQuitter('enregistrer')" [disabled]="saving">Enregistrer et continuer</button>
+  </div>
+</app-dialog>

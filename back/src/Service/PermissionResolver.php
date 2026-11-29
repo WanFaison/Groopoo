@@ -37,7 +37,50 @@ class PermissionResolver
             return Permission::fromCodes($stored);
         }
         $role = self::primaryRole($user->getRoles());
-        return $role ? $this->roleDefaults($role) : [];
+        if ($role) {
+            return $this->roleDefaults($role);
+        }
+        $perso = self::rolePerso($user->getRoles());
+        return $perso ? $this->persoDefaults($perso) : [];
+    }
+
+    /** Code ROLE_PERSO_<n> du compte, s'il a un rôle personnalisé (et aucun rôle standard). */
+    public static function rolePerso(array $roles): ?string
+    {
+        foreach ($roles as $r) {
+            if (\App\Entity\RolePerso::estCode($r)) return $r;
+        }
+        return null;
+    }
+
+    /** @return list<Permission> droits d'un rôle personnalisé (aucun s'ils n'ont jamais été réglés) */
+    public function persoDefaults(string $code): array
+    {
+        $config = $this->configCode($code);
+        return $config ? Permission::fromCodes($config->getPermissions()) : [];
+    }
+
+    /** @param list<Permission> $permissions droits de tous les comptes d'un rôle personnalisé */
+    public function setPersoDefaults(string $code, array $permissions): void
+    {
+        if (!\App\Entity\RolePerso::estCode($code) || !$this->em) {
+            throw new \InvalidArgumentException('Rôle non réglable.');
+        }
+        $config = $this->configCode($code) ?? new RolePermission($code);
+        $config->setPermissions(array_map(static fn (Permission $p) => $p->value, $permissions));
+        $this->em->persist($config);
+        $this->cache[$code] = $config;
+        $this->em->flush();
+    }
+
+    /** Supprime les droits enregistrés d'un rôle personnalisé (à sa suppression). */
+    public function oublierPerso(string $code): void
+    {
+        if ($this->em && ($config = $this->configCode($code))) {
+            $this->em->remove($config);
+            $this->em->flush();
+        }
+        $this->cache[$code] = null;
     }
 
     /** @return list<string> */
@@ -93,14 +136,19 @@ class PermissionResolver
 
     private function config(Role $role): ?RolePermission
     {
-        if (!array_key_exists($role->value, $this->cache)) {
+        return $this->configCode($role->value);
+    }
+
+    private function configCode(string $code): ?RolePermission
+    {
+        if (!array_key_exists($code, $this->cache)) {
             try {
-                $this->cache[$role->value] = $this->repository->findOneByRole($role->value);
+                $this->cache[$code] = $this->repository->findOneByRole($code);
             } catch (\Doctrine\DBAL\Exception\TableNotFoundException) {
                 // Table pas encore créée (SQL de mise à jour non exécuté) : droits d'origine plutôt qu'une panne générale.
-                $this->cache[$role->value] = null;
+                $this->cache[$code] = null;
             }
         }
-        return $this->cache[$role->value];
+        return $this->cache[$code];
     }
 }

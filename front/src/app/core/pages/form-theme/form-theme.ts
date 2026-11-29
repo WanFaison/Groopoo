@@ -1,108 +1,165 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { forkJoin, finalize } from 'rxjs';
-import { ThemeServiceImpl, GroupTheme } from '../../services/impl/theme.service.impl';
+import { RouterLink } from '@angular/router';
+import { forkJoin, finalize, map } from 'rxjs';
+import { ThemeServiceImpl } from '../../services/impl/theme.service.impl';
 import { ListeServiceImpl } from '../../services/impl/list.service.impl';
+import { GroupeServiceImpl } from '../../services/impl/groupe.service.impl';
 import { AuthServiceImpl } from '../../services/impl/auth.service.impl';
+import { NotifyService } from '../../services/notify.service';
 import { ThemeModel } from '../../models/theme.model';
 import { ListeModel } from '../../models/liste.model';
+import { DialogComponent } from '../../ui/dialog/dialog.component';
 
+/** Un groupe et sa thématique (avec son coach, pour s'y retrouver). */
+export type GroupeTheme = { id: number; libelle: string; coach: string | null; themeId: number | null; theme: string | null };
+
+const normaliser = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+/**
+ * Étape 3 — Thématiques (spécifications §4.10) : répartition aléatoire, puis ajustements groupe par groupe.
+ */
 @Component({
   selector: 'app-form-theme',
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule, RouterLink, DialogComponent],
   templateUrl: './form-theme.html',
-  styleUrl: './form-theme.css'
+  styleUrl: './form-theme.css',
 })
 export class FormTheme implements OnInit {
+  private themeService = inject(ThemeServiceImpl);
+  private listeService = inject(ListeServiceImpl);
+  private groupeService = inject(GroupeServiceImpl);
+  private auth = inject(AuthServiceImpl);
+  private notify = inject(NotifyService);
+
   liste = 0;
   details?: ListeModel;
-  groups: GroupTheme[] = [];
+  groups: GroupeTheme[] = [];
   themes: ThemeModel[] = [];
   selected: number[] = [];
   changes: Record<number, number | null> = {};
   keyword = '';
+  /** '' = toutes · '__aucune' = sans thématique · sinon identifiant de thématique. */
+  filtre = '';
   page = 0;
   readonly pageSize = 20;
   loading = false;
   saving = false;
   error = '';
-  success = '';
-  private role = '';
-
-  constructor(private themeService: ThemeServiceImpl, private listeService: ListeServiceImpl, private auth: AuthServiceImpl) {}
+  confirmation = false;
 
   ngOnInit(): void {
     this.liste = Number(localStorage.getItem('newListe') || 0);
-    this.role = this.auth.getUser()?.role || '';
-    if (!this.liste) { this.error = 'Sélectionnez une liste pour gérer ses thématiques.'; return; }
+    if (!this.liste) { this.error = 'Sélectionnez un projet pour gérer ses thématiques.'; return; }
     this.loading = true;
-    forkJoin({ list: this.listeService.findById(this.liste), themes: this.themeService.findAll(), groups: this.themeService.findGroups(this.liste) })
+    forkJoin({ list: this.listeService.findById(this.liste), themes: this.themeService.findAll(), groups: this.chargerGroupes() })
       .pipe(finalize(() => this.loading = false)).subscribe({
         next: data => {
           this.details = data.list.results;
           this.themes = data.themes.results;
-          this.groups = data.groups.results;
-          const assigned = new Set(this.groups.map(group => group.themeId));
-          this.selected = this.themes.filter(theme => assigned.has(theme.id)).map(theme => theme.id);
-          if (!this.selected.length) this.selected = this.themes.map(theme => theme.id);
+          this.groups = data.groups;
+          const assigned = new Set(this.groups.map(g => g.themeId));
+          this.selected = this.themes.filter(t => assigned.has(t.id)).map(t => t.id);
+          if (!this.selected.length) this.selected = this.themes.map(t => t.id);
         },
-        error: err => this.error = err.error?.message || err.error?.error || 'Impossible de charger les thématiques.'
+        error: err => this.error = err.error?.message || err.error?.error || 'Impossible de charger les thématiques.',
       });
   }
 
-  get canEdit(): boolean {
-    return ['ROLE_ADMIN', 'ROLE_ECOLE_ADMIN'].includes(this.role) && !!this.details && !this.details.isArchived && !this.details.isComplet;
+  /** Groupes du projet (réponse légère : coach et thématique, sans les membres). */
+  private chargerGroupes() {
+    return this.groupeService.findParCoach(this.liste).pipe(map(r => (r.results ?? []).map(g => ({
+      id: g.id, libelle: g.libelle, coach: g.coach ?? null, themeId: g.themeId ?? null, theme: g.theme ?? null,
+    }) as GroupeTheme)));
   }
-  get dirty(): boolean { return Object.keys(this.changes).length > 0; }
-  get filtered(): GroupTheme[] {
-    const term = this.keyword.trim().toLocaleLowerCase();
-    return this.groups.filter(group => group.libelle.toLocaleLowerCase().includes(term));
+
+  get canEdit(): boolean {
+    return this.auth.can('THEMATIQUES', this.auth.getUser()) && !!this.details && !this.details.isArchived && !this.details.isComplet;
+  }
+  get nbChanges(): number { return Object.keys(this.changes).length; }
+  get dirty(): boolean { return this.nbChanges > 0; }
+  get dejaAttribuees(): number { return this.groups.filter(g => g.themeId).length; }
+
+  get filtered(): GroupeTheme[] {
+    const t = normaliser(this.keyword);
+    return this.groups.filter(g => {
+      const theme = this.value(g);
+      if (this.filtre === '__aucune' && theme !== null) return false;
+      if (this.filtre && this.filtre !== '__aucune' && String(theme) !== this.filtre) return false;
+      return !t || normaliser(g.libelle).includes(t) || normaliser(g.coach).includes(t);
+    });
   }
   get pages(): number { return Math.ceil(this.filtered.length / this.pageSize); }
-  get visible(): GroupTheme[] { return this.filtered.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize); }
-  value(group: GroupTheme): number | null { return Object.hasOwn(this.changes, group.id) ? this.changes[group.id] : group.themeId; }
-  change(group: GroupTheme, theme: number | null): void {
+  get visible(): GroupeTheme[] { return this.filtered.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize); }
+  /** Nombre de groupes par thématique (choix en cours compris). */
+  compte(themeId: number | null): number { return this.groups.filter(g => this.value(g) === themeId).length; }
+
+  value(g: GroupeTheme): number | null { return Object.hasOwn(this.changes, g.id) ? this.changes[g.id] : g.themeId; }
+  change(g: GroupeTheme, theme: number | null): void {
     if (!this.canEdit || this.saving) return;
-    if (theme === group.themeId) delete this.changes[group.id];
-    else this.changes[group.id] = theme;
-    this.success = '';
+    if (theme === g.themeId) delete this.changes[g.id];
+    else this.changes[g.id] = theme;
   }
-  isActive(id: number): boolean { return this.themes.some(theme => theme.id === id); }
+  annulerAjustements(): void { this.changes = {}; }
+  isActive(id: number): boolean { return this.themes.some(t => t.id === id); }
   toggle(id: number, checked: boolean): void {
-    this.selected = checked ? [...this.selected, id] : this.selected.filter(value => value !== id);
+    this.selected = checked ? [...this.selected, id] : this.selected.filter(v => v !== id);
   }
+
+  /** Raison du bouton « Appliquer les thématiques » désactivé ; '' s'il est actif. */
+  get raisonAppliquer(): string {
+    if (!this.canEdit) return 'Projet en consultation seule.';
+    if (!this.groups.length) return 'Ce projet n’a aucun groupe.';
+    if (!this.selected.length) return 'Cochez au moins une thématique.';
+    if (this.dirty) return 'Enregistrez ou annulez vos ajustements avant une nouvelle répartition.';
+    return '';
+  }
+
+  /** « Appliquer les thématiques » : avertissement si des thématiques sont déjà attribuées. */
+  demanderRepartition(): void {
+    if (this.raisonAppliquer || this.saving) return;
+    if (this.dejaAttribuees) this.confirmation = true;
+    else this.applyRandom();
+  }
+
   applyRandom(): void {
-    if (!this.canEdit || this.saving || this.dirty || !this.selected.length || !this.groups.length) return;
+    this.confirmation = false;
+    if (this.raisonAppliquer || this.saving) return;
     this.save({ liste: this.liste, themes: this.selected.map(id => ({ id })) }, true);
   }
+
   saveChanges(): void {
     if (!this.canEdit || this.saving || !this.dirty) return;
     this.save({ liste: this.liste, assignments: Object.entries(this.changes).map(([id, theme]) => ({ groupe: Number(id), theme })) }, false);
   }
+
   private save(payload: object, random: boolean): void {
-    this.saving = true; this.error = ''; this.success = '';
+    this.saving = true; this.error = '';
     this.themeService.assignThemes(payload).subscribe({
       next: response => {
         if (response.data !== 0) { this.error = response.message || 'Enregistrement impossible.'; this.saving = false; return; }
         if (!random) {
-          for (const group of this.groups) {
-            if (Object.hasOwn(this.changes, group.id)) {
-              group.themeId = this.changes[group.id];
-              group.theme = this.themes.find(theme => theme.id === group.themeId)?.libelle || null;
+          const n = this.nbChanges;
+          for (const g of this.groups) {
+            if (Object.hasOwn(this.changes, g.id)) {
+              g.themeId = this.changes[g.id];
+              g.theme = this.themes.find(t => t.id === g.themeId)?.libelle || null;
             }
           }
           this.changes = {};
-          this.success = 'Les ajustements ont été enregistrés.';
           this.saving = false;
+          this.notify.success(`${n} ajustement(s) enregistré(s).`);
         } else {
-          this.themeService.findGroups(this.liste).pipe(finalize(() => this.saving = false)).subscribe({
-            next: data => { this.groups = data.results; this.success = 'Les thématiques ont été réparties aléatoirement.'; },
-            error: () => this.error = 'Répartition enregistrée. Rechargez la page pour actualiser les groupes.'
+          this.chargerGroupes().pipe(finalize(() => this.saving = false)).subscribe({
+            next: groups => {
+              this.groups = groups;
+              this.notify.success(`Thématiques réparties sur ${groups.filter(g => g.themeId).length} groupes.`);
+            },
+            error: () => this.error = 'Répartition enregistrée. Rechargez la page pour actualiser les groupes.',
           });
         }
       },
-      error: err => { this.error = err.error?.message || err.error?.error || 'Impossible d’enregistrer les thématiques.'; this.saving = false; }
+      error: err => { this.error = err.error?.message || err.error?.error || 'Impossible d’enregistrer les thématiques.'; this.saving = false; },
     });
   }
 }

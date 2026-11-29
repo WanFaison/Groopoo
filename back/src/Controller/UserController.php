@@ -26,7 +26,7 @@ class UserController extends AbstractController
     private $userService;
     private $userRepository;
     private $ecoleRepository;
-    public function __construct(EntityManagerInterface $entityManager, UserService $userService, UserRepository $userRepository, EcoleRepository $ecoleRepository)
+    public function __construct(EntityManagerInterface $entityManager, UserService $userService, UserRepository $userRepository, EcoleRepository $ecoleRepository, private ?\App\Repository\RolePersoRepository $rolePersoRepository = null)
     {
         $this->entityManager = $entityManager;
         $this->ecoleRepository = $ecoleRepository;
@@ -63,24 +63,30 @@ class UserController extends AbstractController
             }
         }
         $email = mb_strtolower(trim($data['email']));
-        $role = Role::fromName($data['profil']);
+        // Profil : nom d'un rôle standard (COACH, ECOLE_ADMIN…) ou code d'un rôle personnalisé.
+        $perso = $this->rolePerso($data['profil']);
+        $role = $perso ? null : Role::fromName($data['profil']);
         $telephone = $data['telephone'] ?? '';
         if (!is_string($telephone) || mb_strlen(trim($telephone)) > 20) {
             throw new \InvalidArgumentException('Téléphone invalide (20 caractères maximum)');
         }
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 60 || !$role) {
+        if ($role && in_array($role, [Role::ADMIN, Role::PRE_ADMIN], true) && !$this->isGranted('ROLE_ADMIN')) {
+            throw $this->createAccessDeniedException('Seul un administrateur peut créer un compte administrateur.');
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 60 || (!$role && !$perso)) {
             throw new \InvalidArgumentException('Email ou profil invalide');
         }
         if ($this->userRepository->findOneBy(['email' => $email])) {
             return new JsonResponse(['error' => 'Cet email existe déjà'], 409);
         }
         $ecoles = $data['ecole'] ?? [];
-        if (!is_array($ecoles) || (in_array($role, [Role::ECOLE_ADMIN, Role::COACH], true) && !$ecoles)) {
+        if (!is_array($ecoles) || (($perso || in_array($role, [Role::ECOLE_ADMIN, Role::COACH], true)) && !$ecoles)) {
             throw new \InvalidArgumentException('Sélectionnez au moins une école');
         }
         $password = bin2hex(random_bytes(10));
         $user = $this->userRepository->createUser($password, $email, trim($data['nom']), trim($data['prenom']));
-        $user->setArchived(false)->addRole($role);
+        $user->setArchived(false);
+        $perso ? $user->setRoles([$perso]) : $user->addRole($role);
         if (trim($telephone) !== '') {
             $user->setTelephone(trim($telephone));
         }
@@ -174,8 +180,11 @@ class UserController extends AbstractController
             }
             $ecoles[] = $ecole;
         }
+        if (isset($data['profil']) && $data['profil'] !== '') {
+            $this->changerProfil($user, $data['profil']);
+        }
         $roles = $user->getRoles();
-        if (!$ecoles && (in_array(Role::ECOLE_ADMIN->value, $roles, true) || in_array(Role::COACH->value, $roles, true))) {
+        if (!$ecoles && (in_array(Role::ECOLE_ADMIN->value, $roles, true) || in_array(Role::COACH->value, $roles, true) || \App\Service\PermissionResolver::rolePerso($roles))) {
             throw new \InvalidArgumentException('Sélectionnez au moins une organisation pour ce profil');
         }
         if ($conflict = $this->applyIdentity($user, $data)) {
@@ -220,6 +229,40 @@ class UserController extends AbstractController
      * Nom, prénom, email et téléphone. Un email déjà utilisé par un autre compte est refusé (409)
      * et l'utilisateur n'est alors pas modifié.
      */
+    /** Code d'un rôle personnalisé existant, ou null si $profil n'en est pas un. */
+    private function rolePerso(mixed $profil): ?string
+    {
+        if (!\App\Entity\RolePerso::estCode($profil)) {
+            return null;
+        }
+        return $this->rolePersoRepository?->findOneByCode($profil)?->getCode()
+            ?? throw new \InvalidArgumentException('Rôle personnalisé introuvable');
+    }
+
+    /** Nouveau profil (rôle standard ou personnalisé). On ne change pas son propre profil. */
+    private function changerProfil(User $user, mixed $profil): void
+    {
+        $actuel = $this->getUser();
+        $perso = $this->rolePerso($profil);
+        $role = $perso ? null : (is_string($profil) ? (Role::fromName($profil) ?? Role::tryFrom($profil)) : null);
+        if (!$perso && (!$role || $role === Role::PRE_ADMIN)) {
+            throw new \InvalidArgumentException('Profil inconnu');
+        }
+        if (!$this->isGranted('ROLE_ADMIN')) {
+            throw $this->createAccessDeniedException('Seul un administrateur peut changer le profil d’un compte.');
+        }
+        $nouveau = $perso ?? $role->value;
+        if (($user->getRoles()[0] ?? null) === $nouveau) {
+            return;
+        }
+        if ($actuel instanceof User && $actuel->getId() === $user->getId()) {
+            throw new \InvalidArgumentException('Vous ne pouvez pas changer votre propre profil.');
+        }
+        $user->setRoles([$nouveau]);
+        // Les exceptions éventuelles portaient sur l'ancien profil.
+        $user->setPermissions(null);
+    }
+
     private function applyIdentity(User $user, array $data): ?JsonResponse
     {
         foreach (['nom' => 50, 'prenom' => 50, 'email' => 60] as $field => $max) {
@@ -261,8 +304,8 @@ class UserController extends AbstractController
         if (!$passwordHasher->isPasswordValid($user, $oldPassword)) {
             return RestResponse::requestResponse('Mot de passe incorrect', 2, JsonResponse::HTTP_BAD_REQUEST);
         }
-        if ($newPassword !== '' && strlen($newPassword) < 6) {
-            throw new \InvalidArgumentException('Le mot de passe doit contenir au moins 6 caractères');
+        if ($newPassword !== '' && mb_strlen($newPassword) < 10) {
+            throw new \InvalidArgumentException('Le nouveau mot de passe doit contenir au moins 10 caractères');
         }
         $existing = $this->userRepository->findOneBy(['username' => trim($username)]);
         if ($existing && $existing->getId() !== $user->getId()) {

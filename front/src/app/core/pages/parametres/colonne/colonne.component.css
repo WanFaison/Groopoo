@@ -1,0 +1,131 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.colonne {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 360px;
+  padding: 14px;
+  border-radius: 14px;
+}
+.col-tete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.col-titres {
+  min-width: 0;
+}
+.col-titres h2 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.col-titres p {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.btn-ajout {
+  flex: none;
+  border-radius: 8px;
+}
+.col-filtre {
+  flex: none;
+  max-width: none;
+  width: 100%;
+  margin-bottom: 8px;
+}
+.col-attente,
+.col-vide {
+  margin: 12px 4px;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+.col-liste {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  max-height: 520px;
+}
+.col-liste li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 10px;
+}
+.col-liste li:hover {
+  background: var(--color-bg);
+}
+.col-liste li.choisi {
+  background: var(--color-accent-light);
+}
+.ligne {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+  text-align: left;
+}
+.ligne > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+li.choisi .ligne {
+  font-weight: 700;
+}
+.ligne .bi {
+  color: var(--color-text-secondary);
+}
+.chev {
+  font-size: 0.75rem;
+}
+.ligne-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding-right: 4px;
+}
+.btn-icone {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.btn-icone:hover {
+  background: var(--brand-surface-2);
+  color: var(--color-text-primary);
+}
+.btn-icone.danger:hover {
+  color: var(--color-danger);
+}
+@media (max-width: 767px) {
+  .colonne {
+    min-height: 0;
+  }
+  .btn-icone {
+    width: 40px;
+    height: 40px;
+  }
+}

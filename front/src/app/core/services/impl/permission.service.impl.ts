@@ -33,4 +33,21 @@ export class PermissionServiceImpl {
     save(user: number, permissions: string[] | null): Observable<RequestResponse & {data: UserPermissions}> {
         return this.http.put<RequestResponse & {data: UserPermissions}>(this.apiUrl, {user, permissions});
     }
+
+    /** Rôles personnalisés (§7.6). modele : ROLE_ECOLE_ADMIN, ROLE_COACH, ROLE_VISITEUR ou null (aucun droit). */
+    creerRole(libelle: string, description: string, modele: string | null): Observable<RequestResponse & {data: RolePermissions}> {
+        return this.http.post<RequestResponse & {data: RolePermissions}>(`${environment.APIURL}/roles-perso`, {libelle, description, modele});
+    }
+
+    modifierRole(code: string, libelle: string, description: string | null | undefined): Observable<RequestResponse & {data: RolePermissions}> {
+        return this.http.patch<RequestResponse & {data: RolePermissions}>(`${environment.APIURL}/roles-perso`, {code, libelle, description});
+    }
+
+    dupliquerRole(code: string): Observable<RequestResponse & {data: RolePermissions}> {
+        return this.http.post<RequestResponse & {data: RolePermissions}>(`${environment.APIURL}/roles-perso-dupliquer`, {code});
+    }
+
+    supprimerRole(code: string): Observable<RequestResponse> {
+        return this.http.delete<RequestResponse>(`${environment.APIURL}/roles-perso`, {params: {code}});
+    }
 }

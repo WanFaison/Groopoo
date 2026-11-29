@@ -1,0 +1,240 @@
+.notes {
+  padding-top: 1.25rem;
+}
+.notes.avec-barre {
+  padding-bottom: 80px;
+}
+.muted {
+  color: var(--color-text-secondary);
+}
+.small {
+  font-size: 0.8125rem;
+}
+.encadre {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+  font-size: 0.875rem;
+}
+.encadre > div {
+  flex: 1;
+}
+.encadre p {
+  margin: 0;
+}
+.enc-titre {
+  font-weight: 700;
+}
+.futur {
+  opacity: 0.6;
+}
+.incomplet {
+  color: var(--color-warning-text);
+  font-weight: 700;
+}
+.btn-link-action {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rappel {
+  margin: 0 0 12px;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.search {
+  flex: 1 1 220px;
+  max-width: 300px;
+}
+.filtre {
+  width: auto;
+  max-width: 200px;
+}
+.segment {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--brand-surface-2);
+}
+.segment button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.segment button.active {
+  background: var(--brand-petrol);
+  color: #fff;
+}
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+}
+.segment button.active .count {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.btn-main {
+  margin-left: auto;
+  height: 38px;
+  border-radius: 10px;
+}
+.table-card {
+  border-radius: 14px;
+  overflow: hidden;
+}
+.table th {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+.table td {
+  vertical-align: middle;
+  font-size: 0.875rem;
+}
+.c-groupe {
+  font-weight: 600;
+}
+.c-groupe .badge {
+  margin-left: 8px;
+}
+.c-coach,
+.c-salle {
+  color: var(--color-text-secondary);
+}
+.c-note {
+  width: 210px;
+}
+.note {
+  display: inline-block;
+  width: 90px;
+  height: 36px;
+  text-align: center;
+  font-weight: 700;
+}
+tr.modifie .note {
+  border: 2px solid var(--color-accent);
+}
+tr.erreur .note {
+  border: 2px solid var(--color-danger);
+}
+.msg {
+  margin-left: 8px;
+  font-size: 0.75rem;
+}
+.msg.mod {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.msg.err,
+.err {
+  color: var(--color-danger-text);
+}
+.msg.err {
+  display: block;
+  margin: 4px 0 0;
+}
+.bas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.par-page {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+.par-page .form-select {
+  width: auto;
+}
+
+.barre-modifs {
+  position: fixed;
+  left: var(--sidebar-width);
+  right: 0;
+  bottom: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 24px;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  box-shadow: 0 -6px 18px rgba(23, 36, 38, 0.08);
+  font-size: 0.875rem;
+}
+.barre-modifs > span:first-child {
+  margin-right: auto;
+}
+
+@media (max-width: 1023px) {
+  .barre-modifs {
+    left: var(--sidebar-width-compact);
+  }
+}
+@media (max-width: 767px) {
+  .barre-modifs {
+    left: 0;
+    bottom: calc(var(--bottombar-height) + env(safe-area-inset-bottom));
+    flex-wrap: wrap;
+    padding: 10px 16px;
+  }
+  .btn-main {
+    margin-left: 0;
+    width: 100%;
+    height: 48px;
+  }
+  .search,
+  .filtre {
+    max-width: none;
+    flex: 1 1 100%;
+  }
+  .note {
+    width: 100%;
+    height: 48px;
+  }
+  .c-note {
+    width: auto;
+  }
+  .c-salle {
+    display: none;
+  }
+}

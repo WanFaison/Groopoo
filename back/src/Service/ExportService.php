@@ -447,14 +447,17 @@ class ExportService{
             
         $sheet->mergeCells("B1:E1");
         $groupNames = '';
-        $ranked = $mode === '2'
-            ? $this->groupService->getArrayTopNPerCoach($liste, 2)
-            : $this->groupService->getTop100GroupesByNote($this->groupeRepository->findAllByListe($liste));
+        // « final » : les finalistes retenus (étape 6) ; « 100 » et « 2 » gardent leur comportement d'origine.
+        $ranked = match ($mode) {
+            'final' => array_map(static fn (array $i) => $i['groupe'], $this->finalistes->classement($liste, 'final', 0)),
+            '2' => $this->groupService->getArrayTopNPerCoach($liste, 2),
+            default => $this->groupService->getTop100GroupesByNote($this->groupeRepository->findAllByListe($liste)),
+        };
         foreach ($ranked as $group) {
             $groupNames .= $group->getLibelle().' - ';
         }
         $groupNames = rtrim($groupNames, ' - ');
-        $sheet->setCellValue('B1', $groupNames);
+        $sheet->setCellValue('B1', $groupNames !== '' ? $groupNames : ($mode === 'final' ? 'Aucun finaliste retenu' : ''));
 
         $writer = new Xlsx($spreadsheet);
         $temp_file = tempnam(sys_get_temp_dir(), $liste->getLibelle().'- Jury Finalistes.xlsx');

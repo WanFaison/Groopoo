@@ -23,6 +23,11 @@ export class JourServiceImpl implements JourService{
         return this.http.get<FindRequestResponse<JourModel>>(`${environment.APIURL}/find-jour?jour=${jour}`);
     }
 
+    /** « Modifier la date… » (date au format AAAA-MM-JJ). */
+    changerDate(jour: number, date: string): Observable<{message: string; data: number}> {
+        return this.http.patch<{message: string; data: number}>(`${environment.APIURL}/jour-date`, {jour, date});
+    }
+
     modifJr(jour: any): Observable<any> {
         return this.http.patch<any>(`${environment.APIURL}/jour-modif?jour=${jour}`, null);
     }

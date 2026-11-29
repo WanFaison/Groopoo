@@ -12,7 +12,16 @@ export type PermissionCatalogue = {
 
 /** Droits de tous les comptes d'un rôle. */
 export type RolePermissions = {
+    /** Code : ROLE_COACH… ou ROLE_PERSO_<n> pour un rôle personnalisé. */
     role: string,
+    libelle: string,
+    /** Rôle personnalisé (créé dans Rôles & permissions). */
+    perso: boolean,
+    description?: string | null,
+    /** Rôle de départ d'un rôle personnalisé (null : aucun droit). */
+    modele?: string | null,
+    /** Comptes (actifs ou archivés) qui ont ce rôle. */
+    utilisateurs: number,
     /** Vrai si l'administrateur a modifié les droits d'origine du rôle. */
     personnalise: boolean,
     permissions: string[],

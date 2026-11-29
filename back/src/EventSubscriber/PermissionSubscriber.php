@@ -18,7 +18,7 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 final class PermissionSubscriber implements EventSubscriberInterface
 {
     /** Écritures ouvertes à tout compte connecté (son propre profil, export de sélection). */
-    private const OPEN_WRITES = ['api_login', 'api_modif_user', 'api_etudiant_export'];
+    private const OPEN_WRITES = ['api_login', 'api_modif_user', 'api_etudiant_export', 'api_demande_devis'];
 
     public function __construct(private TokenStorageInterface $tokens, private ?\App\Service\PermissionResolver $resolver = null) {}
 

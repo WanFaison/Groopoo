@@ -2,7 +2,7 @@
 
 <!-- PC / tablette : barre latérale -->
 <aside class="sidebar" aria-label="Navigation principale">
-  <a class="sidebar-logo" routerLink="/app/projets" aria-label="Groopoo — accueil">
+  <a class="sidebar-logo" [routerLink]="isCoach ? '/app/coach' : '/app/projets'" aria-label="Groopoo — accueil">
     @if (logoBlanc) {
       <img class="logo-full" src="assets/images/Groopoo-logo-blanc.png" alt="Groopoo" (error)="logoBlanc = false" />
     } @else {
@@ -16,7 +16,20 @@
   </a>
 
   <nav class="sidebar-nav">
-    <a class="side-link" routerLink="/app/projets" data-label="Accueil"
+    @if (isCoach) {
+    <a class="side-link" routerLink="/app/coach" data-label="Mon espace"
+       [class.active]="active === 'coach' || active === 'projets'" [attr.aria-current]="active === 'coach' ? 'page' : null">
+      <i class="bi bi-house" aria-hidden="true"></i><span>Mon espace</span>
+    </a>
+    <a class="side-link" routerLink="/app/profil" data-label="Mon profil"
+       [class.active]="active === 'profil'" [attr.aria-current]="active === 'profil' ? 'page' : null">
+      <i class="bi bi-person" aria-hidden="true"></i><span>Mon profil</span>
+    </a>
+    <button type="button" class="side-link" data-label="Déconnexion" (click)="logout()">
+      <i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Déconnexion</span>
+    </button>
+    } @else {
+    <a class="side-link" routerLink="/app" data-label="Accueil"
        [class.active]="active === 'accueil'" [attr.aria-current]="active === 'accueil' ? 'page' : null">
       <i class="bi bi-house" aria-hidden="true"></i><span>Accueil</span>
     </a>
@@ -24,14 +37,15 @@
        [class.active]="active === 'projets'" [attr.aria-current]="active === 'projets' ? 'page' : null">
       <i class="bi bi-folder2" aria-hidden="true"></i><span>Projets</span>
     </a>
+    }
 
     @if (isAdmin) {
       <p class="side-section">Administration</p>
-      <a class="side-link" routerLink="/app/donnees" data-label="Paramètres"
+      <a class="side-link" routerLink="/app/parametres" data-label="Paramètres"
          [class.active]="active === 'parametres'" [attr.aria-current]="active === 'parametres' ? 'page' : null">
         <i class="bi bi-gear" aria-hidden="true"></i><span>Paramètres</span>
       </a>
-      <a class="side-link" routerLink="/app/users" data-label="Utilisateurs & rôles"
+      <a class="side-link" routerLink="/app/utilisateurs" data-label="Utilisateurs & rôles"
          [class.active]="active === 'utilisateurs'" [attr.aria-current]="active === 'utilisateurs' ? 'page' : null">
         <i class="bi bi-people" aria-hidden="true"></i><span>Utilisateurs &amp; rôles</span>
       </a>
@@ -45,7 +59,10 @@
   <div class="account">
     @if (accountOpen) {
       <div class="account-menu" id="account-menu" role="menu">
-        <a role="menuitem" routerLink="/app/form-update"><i class="bi bi-person" aria-hidden="true"></i> Mon profil</a>
+        <a role="menuitem" routerLink="/app/profil"><i class="bi bi-person" aria-hidden="true"></i> Mon profil</a>
+        @if (isAdmin) {
+          <a role="menuitem" routerLink="/app/coach"><i class="bi bi-eye" aria-hidden="true"></i> Voir l’espace coach <small>(démonstration)</small></a>
+        }
         <hr />
         <button role="menuitem" type="button" (click)="logout()"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Déconnexion</button>
       </div>
@@ -66,7 +83,7 @@
 
 <!-- Mobile : en-tête -->
 <header class="mobile-header">
-  <a routerLink="/app/projets" aria-label="Groopoo — accueil">
+  <a routerLink="/app" aria-label="Groopoo — accueil">
     <img src="assets/images/Groopoo.png" alt="Groopoo" />
   </a>
 </header>
@@ -92,7 +109,16 @@
 
 <!-- Mobile : barre du bas -->
 <nav class="bottom-bar" aria-label="Navigation principale">
-  <a routerLink="/app/projets" [class.active]="active === 'accueil'"
+  @if (isCoach) {
+  <a routerLink="/app/coach" [class.active]="active === 'coach'" [attr.aria-current]="active === 'coach' ? 'page' : null">
+    <i class="bi bi-house" aria-hidden="true"></i><span>Mon espace</span>
+  </a>
+  <a routerLink="/app/profil" [class.active]="active === 'profil'" [attr.aria-current]="active === 'profil' ? 'page' : null">
+    <i class="bi bi-person" aria-hidden="true"></i><span>Mon profil</span>
+  </a>
+  <button type="button" (click)="logout()"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Déconnexion</span></button>
+  } @else {
+  <a routerLink="/app" [class.active]="active === 'accueil'"
      [attr.aria-current]="active === 'accueil' ? 'page' : null">
     <i class="bi bi-house" aria-hidden="true"></i><span>Accueil</span>
   </a>
@@ -109,6 +135,7 @@
           (click)="sheetOpen = true" [attr.aria-expanded]="sheetOpen" aria-controls="menu-sheet">
     <i class="bi bi-list" aria-hidden="true"></i><span>Menu</span>
   </button>
+  }
 </nav>
 
 @if (sheetOpen) {
@@ -127,12 +154,13 @@
     </div>
     @if (isAdmin) {
       <p class="sheet-section">Administration</p>
-      <a class="sheet-link" routerLink="/app/donnees"><i class="bi bi-gear" aria-hidden="true"></i> Paramètres</a>
-      <a class="sheet-link" routerLink="/app/users"><i class="bi bi-people" aria-hidden="true"></i> Utilisateurs &amp; rôles</a>
+      <a class="sheet-link" routerLink="/app/parametres"><i class="bi bi-gear" aria-hidden="true"></i> Paramètres</a>
+      <a class="sheet-link" routerLink="/app/utilisateurs"><i class="bi bi-people" aria-hidden="true"></i> Utilisateurs &amp; rôles</a>
       <a class="sheet-link" routerLink="/app/monitoring"><i class="bi bi-activity" aria-hidden="true"></i> Monitoring</a>
     }
     <p class="sheet-section">Compte</p>
-    <a class="sheet-link" routerLink="/app/form-update"><i class="bi bi-person" aria-hidden="true"></i> Mon profil</a>
+    <a class="sheet-link" routerLink="/app/profil"><i class="bi bi-person" aria-hidden="true"></i> Mon profil</a>
+    @if (isAdmin) { <a class="sheet-link" routerLink="/app/coach"><i class="bi bi-eye" aria-hidden="true"></i> Voir l’espace coach (démonstration)</a> }
     <button type="button" class="sheet-link sheet-logout" (click)="logout()">
       <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Déconnexion
     </button>

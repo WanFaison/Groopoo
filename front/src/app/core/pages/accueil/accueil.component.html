@@ -1,0 +1,169 @@
+<main class="page-content-wide accueil">
+  <header class="page-header">
+    <div class="page-header-info">
+      <h1>Bonjour {{ prenom }}</h1>
+      <p>Voici où en sont vos projets aujourd’hui.</p>
+    </div>
+    @if (peutCreer) {
+      <div class="page-header-actions">
+        <button type="button" class="btn btn-primary btn-main" (click)="nouveauProjet()">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> Nouveau projet
+        </button>
+      </div>
+    }
+  </header>
+
+  <!-- Indicateurs généraux -->
+  <section class="cartes" aria-label="Indicateurs">
+    @if (chargement && !cartes.length) {
+      @for (i of [1, 2, 3]; track i) { <div class="card carte squelette" aria-hidden="true"></div> }
+    }
+    @for (c of cartes; track c.cle) {
+      <a class="card carte" [routerLink]="c.lien">
+        <span class="c-icone" aria-hidden="true"><i class="bi" [class]="c.icone"></i></span>
+        <span class="c-texte">
+          <span class="c-ligne"><strong>{{ c.valeur }}</strong> {{ c.titre }}</span>
+          <small>{{ c.precision }}</small>
+        </span>
+        <i class="bi bi-chevron-right c-fleche" aria-hidden="true"></i>
+      </a>
+    }
+  </section>
+
+  <div class="grille">
+    <!-- Projets en cours -->
+    <section class="card bloc projets-bloc" aria-labelledby="t-encours">
+      <div class="bloc-tete">
+        <h2 id="t-encours">Projets en cours</h2>
+        <a routerLink="/app/projets" class="lien">Voir tous les projets</a>
+      </div>
+      @if (chargement) {
+        <p class="muted">Chargement…</p>
+      } @else if (!enCours.length) {
+        <div class="vide">
+          <p><strong>Aucun projet en cours</strong></p>
+          <p class="muted">Créez un projet pour composer vos premiers groupes.</p>
+          @if (peutCreer) { <button type="button" class="btn btn-primary" (click)="nouveauProjet()">Nouveau projet</button> }
+        </div>
+      } @else {
+        <div class="table-responsive">
+          <table class="table">
+            <thead><tr><th scope="col">Projet</th><th scope="col">Avancement</th><th scope="col">Étape en cours</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
+            <tbody>
+              @for (p of enCours; track p.projet.id) {
+                <tr (click)="ouvrir(p)">
+                  <td>
+                    <strong>{{ p.projet.libelle }}</strong>
+                    <small class="muted d-block">{{ p.projet.date }}@if (p.projet.isComplet) { · <i class="bi bi-lock-fill" aria-hidden="true"></i> Verrouillé }</small>
+                  </td>
+                  <td>
+                    <div class="segments" role="img" [attr.aria-label]="p.terminees + ' étapes sur 6 terminées'">
+                      @for (e of etapes; track e.cle) {
+                        <span class="seg" [class]="'seg ' + segment(p, e.cle)" [title]="e.num + '. ' + e.label + ' — ' + p.etats[e.cle].detail"></span>
+                      }
+                    </div>
+                    <small class="muted">{{ p.terminees }} sur 6 terminées</small>
+                  </td>
+                  <td>
+                    @if (p.etape) {
+                      <span class="badge" [class.badge-warning]="p.etats[p.etape.cle].statut === 'surveiller'" [class.badge-info]="p.etats[p.etape.cle].statut !== 'surveiller'">{{ p.etape.label }}</span>
+                    } @else {
+                      <span class="badge badge-success">Terminé</span>
+                    }
+                  </td>
+                  <td class="t-action">
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="$event.stopPropagation(); ouvrir(p)" [attr.aria-label]="'Ouvrir ' + p.projet.libelle">Ouvrir</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <div class="colonne">
+      <!-- À surveiller -->
+      <section class="card bloc" aria-labelledby="t-alertes">
+        <div class="bloc-tete"><h2 id="t-alertes">À surveiller</h2></div>
+        @if (chargement) {
+          <p class="muted">Chargement…</p>
+        } @else if (!alertes.length) {
+          <p class="rien"><i class="bi bi-check-circle" aria-hidden="true"></i> Rien à signaler pour l’instant.</p>
+        } @else {
+          <ul class="alertes">
+            @for (a of alertes; track $index) {
+              <li>
+                <button type="button" class="alerte" [class]="'alerte ' + a.ton" (click)="allerA(a.lien)">
+                  <i class="bi" [class]="a.icone" aria-hidden="true"></i>
+                  <span><strong>{{ a.texte }}</strong>@if (a.projet) { <small>{{ a.projet }}</small> }</span>
+                  <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <!-- Journées -->
+      <section class="card bloc" aria-labelledby="t-journees">
+        <div class="bloc-tete"><h2 id="t-journees">Journées</h2></div>
+        @if (chargement) {
+          <p class="muted">Chargement…</p>
+        } @else {
+          @if (!journees.length) { <p class="muted">Aucune journée passée dans les projets en cours.</p> }
+          <ul class="journees">
+            @for (j of journees; track j.jour.id) {
+              <li>
+                <div class="j-tete">
+                  <span><strong>{{ j.jour.libelle || 'Journée ' + j.numero }}</strong> <small class="muted">{{ j.projet.libelle }} · {{ date(j.date) }}</small></span>
+                </div>
+                @if (j.jour.pointage) {
+                  <div class="barre" role="progressbar" [attr.aria-valuenow]="j.jour.pointage.faits" aria-valuemin="0" [attr.aria-valuemax]="j.jour.pointage.attendus"
+                       [attr.aria-label]="'Pointage des coachs : ' + j.jour.pointage.faits + ' sur ' + j.jour.pointage.attendus">
+                    <span [style.width.%]="pourcent(j.jour)" [class.complet]="j.jour.pointage.faits >= j.jour.pointage.attendus"></span>
+                  </div>
+                }
+                <div class="j-bas">
+                  <small class="muted">@if (j.jour.pointage) { {{ j.jour.pointage.faits }}/{{ j.jour.pointage.attendus }} coachs pointés }</small>
+                  <button type="button" class="lien" (click)="allerA('/app/projets/' + j.projet.id + '/journees/' + j.jour.id)">Voir l’émargement</button>
+                </div>
+              </li>
+            }
+          </ul>
+          <div class="planif">
+            <p class="muted">
+              @if (prochaine) {
+                Prochaine journée : {{ prochaine.jour.libelle }} ({{ prochaine.projet.libelle }}) le {{ date(prochaine.date) }}.
+              } @else if (derniereDate) {
+                Aucune journée planifiée après le {{ date(derniereDate) }}.
+              } @else {
+                Aucune journée planifiée.
+              }
+            </p>
+            @if (peutPlanifier) {
+              <button type="button" class="btn btn-secondary btn-sm" (click)="planifier()"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Planifier une journée</button>
+            }
+          </div>
+        }
+      </section>
+    </div>
+  </div>
+</main>
+
+<app-dialog [open]="fenetre" title="Planifier une journée" icon="bi-calendar-plus" (closed)="fermer()">
+  <label class="form-label" for="pl-projet">Projet</label>
+  <select id="pl-projet" class="form-select mb-3" [(ngModel)]="planProjet">
+    @for (p of projetsPlanifiables; track p.id) { <option [ngValue]="p.id">{{ p.libelle }}</option> }
+  </select>
+  <label class="form-label" for="pl-nom">Nom</label>
+  <input id="pl-nom" class="form-control mb-1" [value]="nomPlanifie" readonly />
+  <p class="form-text mb-3">Le nom est donné automatiquement dans l’ordre des dates.</p>
+  <label class="form-label" for="pl-date">Date</label>
+  <input id="pl-date" type="date" class="form-control" [(ngModel)]="planDate" (keydown.enter)="enregistrerJournee()" />
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="enregistrerJournee()" [disabled]="!planProjet || !planDate || envoi">Créer la journée</button>
+  </div>
+</app-dialog>

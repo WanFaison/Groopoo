@@ -27,8 +27,13 @@ export class UserServiceImpl implements UserService{
         return this.http.post<{message: string; data: ImportedCredentials[]}>(`${environment.APIURL}/import-users`, {users});
     }
 
-    findAllArchived(page: number, keyword: string, ecole: number): Observable<RestResponse<UserModel[]>> {
-        return this.http.get<RestResponse<UserModel[]>>(`${this.apiUrlPg}?page=${page}&keyword=${keyword}&ecole=${ecole}&arch=${true}`);
+    findAllArchived(page: number, keyword: string, ecole: number, role = ''): Observable<RestResponse<UserModel[]>> {
+        return this.http.get<RestResponse<UserModel[]>>(`${this.apiUrlPg}?page=${page}&keyword=${keyword}&ecole=${ecole}&role=${role}&arch=${true}`);
+    }
+
+    /** Création d'un compte ; profil : COACH, ECOLE_ADMIN, VISITEUR, ADMIN ou code d'un rôle personnalisé. */
+    addUser(data: {nom: string; prenom: string; email: string; telephone: string; profil: string; ecole: number[]}): Observable<{message: string; data: {username: string; initialPassword: string}}> {
+        return this.http.post<{message: string; data: {username: string; initialPassword: string}}>(`${environment.APIURL}/add-user`, data);
     }
 
     modifUser(user: number, motif:number = 0): Observable<any> {
@@ -41,7 +46,7 @@ export class UserServiceImpl implements UserService{
     }
 
     /** Identité et organisations ; les organisations envoyées remplacent les anciennes. */
-    updateUser(data: {id: number; nom: string; prenom: string; email: string; telephone: string; ecoles: number[]}): Observable<any> {
+    updateUser(data: {id: number; nom: string; prenom: string; email: string; telephone: string; ecoles: number[]; profil?: string}): Observable<any> {
         return this.http.patch<any>(`${environment.APIURL}/user-update`, data);
     }
 

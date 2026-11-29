@@ -1,115 +1,113 @@
-<div class="page-content-wide">
+<main class="page-content-wide emargement">
+  @if (msg) { <div class="alert alert-info" role="status">{{ msg }}</div> }
 
-  <!-- En-tête -->
-  <div class="tools-bar">
-    <div class="tools-bar-left">
-      <div *ngIf="groupResponse && jourResponse">
-        <h2 class="page-title mb-0">
-          <i class="bi bi-clipboard-check text-accent me-2" aria-hidden="true"></i>
-          Émargement — {{ (listeResponse?.results?.libelle || groupResponse.results.at(0)?.listeT || '') + ' : ' + jourResponse.result.date }}
-        </h2>
+  @if (journee) {
+    <div class="em-head">
+      <div>
+        <h2 class="em-titre">Émargement — {{ journee.libelle }} <span class="muted">({{ dateFr(journee.date) }})</span></h2>
+        <p class="muted mb-0">Les absences sont prises en compte dans le calcul de la note finale individuelle.</p>
+      </div>
+      <div class="em-actions">
+        @if (canPoint) {
+          <button type="button" class="btn btn-secondary btn-sm" (click)="togglePointage()" [disabled]="pointageBusy" [attr.aria-pressed]="!!journee.pointage?.moi?.pointee">
+            @if (journee.pointage?.moi?.pointee) { <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Annuler mon pointage }
+            @else { <i class="bi bi-check2-circle" aria-hidden="true"></i> Marquer ma journée pointée }
+          </button>
+        }
+        @if (modifiable) {
+          <button type="button" class="btn btn-primary btn-main" (click)="setAbsences()" [disabled]="!peutEnregistrer"
+                  [title]="attendanceForm.length ? '' : coachPointe ? 'Aucune modification à enregistrer.' : 'Enregistre l’appel tel qu’affiché et marque le coach pointé.'">
+            <i class="bi bi-floppy" aria-hidden="true"></i> {{ saving ? 'Enregistrement…' : 'Enregistrer les absences' }}@if (attendanceForm.length) { ({{ attendanceForm.length }}) }
+          </button>
+        }
       </div>
     </div>
-    <div class="tools-bar-right">
-      <span *ngIf="jourResponse?.result?.pointage?.moi?.pointee" class="badge badge-success align-self-center">
-        <i class="bi bi-check2-circle" aria-hidden="true"></i> Vous avez pointé {{ quand(jourResponse!.result.pointage!.moi.le) }}
-      </span>
-      <button *ngIf="canPoint && jourResponse" type="button" class="btn"
-        [class.btn-outline-success]="!jourResponse.result.pointage?.moi?.pointee" [class.btn-outline-secondary]="jourResponse.result.pointage?.moi?.pointee"
-        (click)="togglePointage()" [disabled]="pointageBusy">
-        <i class="bi" [class.bi-check2-circle]="!jourResponse.result.pointage?.moi?.pointee" [class.bi-arrow-counterclockwise]="jourResponse.result.pointage?.moi?.pointee" aria-hidden="true"></i>
-        {{ jourResponse.result.pointage?.moi?.pointee ? 'Annuler mon pointage' : 'Marquer ma journée pointée' }}
-      </button>
-      <button type="button" class="btn btn-primary"
-        [disabled]="saving || listeResponse?.results?.isComplet || !attendanceForm.length"
-        (click)="setAbsences()">
-        <i class="bi bi-floppy" aria-hidden="true"></i>
-        {{ saving ? 'Enregistrement…' : 'Enregistrer' }}
-      </button>
-    </div>
-  </div>
+  }
 
-  <!-- Info -->
-  <div class="mx-3 mt-2">
-    <div class="alert alert-info">
-      <i class="bi bi-info-circle-fill me-2" aria-hidden="true"></i>
-      <strong>Case cochée = présent.</strong> Case décochée = absent. Les deux émargements sont indépendants.
-    </div>
-  </div>
+  <div class="em-layout" [class.seul]="estCoach">
+    <!-- Pointage des coachs -->
+    @if (!estCoach) {
+      <aside class="card colonne-coachs" aria-labelledby="titre-pointage">
+        <div class="cc-head">
+          <h3 id="titre-pointage">Pointage des coachs</h3>
+          <span class="badge" [class.badge-success]="nbPointes === coachs.length && coachs.length" [class.badge-warning]="nbPointes < coachs.length">{{ nbPointes }}/{{ coachs.length }}</span>
+        </div>
+        <div class="segment" role="tablist" aria-label="Filtrer les coachs">
+          <button type="button" role="tab" [class.active]="filtrePointage === 'tous'" [attr.aria-selected]="filtrePointage === 'tous'" (click)="filtrePointage = 'tous'">Tous</button>
+          <button type="button" role="tab" [class.active]="filtrePointage === 'non'" [attr.aria-selected]="filtrePointage === 'non'" (click)="filtrePointage = 'non'">Non pointés</button>
+          <button type="button" role="tab" [class.active]="filtrePointage === 'oui'" [attr.aria-selected]="filtrePointage === 'oui'" (click)="filtrePointage = 'oui'">Pointés</button>
+        </div>
+        <ul class="liste-coachs">
+          @for (c of coachsFiltres; track c.id) {
+            <li>
+              <button type="button" [class.actif]="c.id === coach" (click)="choisirCoach(c.id)" [attr.aria-current]="c.id === coach ? 'true' : null">
+                <span class="lc-nom">{{ c.nom }} {{ c.prenom }}<small>{{ nomSalle(c.salles?.[0]?.libelle) }}</small></span>
+                @if (estPointe(c)) { <span class="badge badge-success">Pointé</span> } @else { <span class="badge badge-warning">Non pointé</span> }
+              </button>
+            </li>
+          } @empty {
+            <li class="muted vide">Aucun coach dans ce filtre.</li>
+          }
+        </ul>
+      </aside>
+    }
 
-  <!-- Message statut -->
-  <div *ngIf="msg.length > 1" class="mx-3 mt-2">
-    <div class="alert" [class.alert-danger]="messageKind === 'error'" [class.alert-success]="messageKind === 'success'" role="status">
-      <i class="bi" [class.bi-exclamation-circle-fill]="messageKind === 'error'" [class.bi-check-circle-fill]="messageKind === 'success'" aria-hidden="true"></i>
-      {{ msg }}
-    </div>
-  </div>
-
-  <!-- Filtre groupe -->
-  <div class="filter-bar">
-    <select [(ngModel)]="grp" (ngModelChange)="filter()" [disabled]="saving" class="form-select" style="max-width: 240px;" aria-label="Groupe">
-      <option [ngValue]="0">Tous les groupes</option>
-      <option *ngFor="let item of grpReq?.results" [ngValue]="item.id">{{ item.libelle }}</option>
-    </select>
-  </div>
-
-  <!-- Tables d'émargement par groupe -->
-  <div class="mx-3">
-    <div *ngFor="let grp of groupResponse?.results; let i = index" class="group-card mb-4">
-      <div class="group-card-header">
-        <h3 class="group-card-title">{{ grp.libelle }}</h3>
+    <!-- Appel -->
+    <section class="appel">
+      <div class="toolbar">
+        @if (!estCoach) {
+          <select class="form-select coach-select" [ngModel]="coach" (ngModelChange)="choisirCoach($event)" aria-label="Coach · Salle">
+            @for (c of coachs; track c.id) {
+              <option [ngValue]="c.id">{{ c.nom }} {{ c.prenom }} · {{ nomSalle(c.salles?.[0]?.libelle) }}</option>
+            }
+          </select>
+        }
+        <div class="search-input-wrapper search">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input type="search" class="form-control" [(ngModel)]="recherche" placeholder="Rechercher un membre…" aria-label="Rechercher un membre" />
+        </div>
+        @if (modifiable) {
+          <button type="button" class="btn btn-secondary btn-sm" (click)="tousPresents()" [disabled]="saving || !groupes.length"><i class="bi bi-check2-all" aria-hidden="true"></i> Tous présents</button>
+        }
       </div>
-      <div class="table-responsive"><table class="table mb-0">
-        <thead>
-          <tr>
-            <th>Matricule</th>
-            <th>Nom</th>
-            <th>Classe</th>
-            <th class="text-center">Émargement 1</th>
-            <th class="text-center">Émargement 2</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let etd of grp.etudiants; let j = index">
-            <td class="text-secondary-custom">{{ etd.matricule }}</td>
-            <td class="fw-500">{{ etd.nom }} {{ etd.prenom }}</td>
-            <td class="text-secondary-custom">{{ etd.classe }}</td>
-            <td class="text-center">
-              <input [checked]="etd.emargement1" class="form-check-input"
-                (change)="onAttendanceChange(etd.id, 1, $event)"
-                [disabled]="saving || listeResponse?.results?.isComplet"
-                [attr.aria-label]="'Émargement 1, ' + etd.nom + ' ' + etd.prenom"
-                type="checkbox" [id]="'em1-' + etd.id">
-            </td>
-            <td class="text-center">
-              <input [checked]="etd.emargement2" class="form-check-input"
-                (change)="onAttendanceChange(etd.id, 2, $event)"
-                [disabled]="saving || listeResponse?.results?.isComplet"
-                [attr.aria-label]="'Émargement 2, ' + etd.nom + ' ' + etd.prenom"
-                type="checkbox" [id]="'em2-' + etd.id">
-            </td>
-          </tr>
-        </tbody>
-      </table></div>
-    </div>
-  </div>
+      @if (groupes.length) {
+        <p class="muted small">{{ nbMembres }} membre(s) · {{ nbAbsents }} absent(s) à au moins un émargement</p>
+      }
 
-  <!-- Pagination -->
-  <div class="pagination-wrapper" *ngIf="groupResponse && (groupResponse.totalPages ?? 0) > 1">
-    <nav>
-      <ul class="pagination">
-        <li class="page-item" [ngClass]="{'disabled': (groupResponse.currentPage ?? 0) === 0}">
-          <a class="page-link" (click)="paginate((groupResponse.currentPage ?? 0) - 1)">
-            <i class="bi bi-chevron-left" aria-hidden="true"></i>
-          </a>
-        </li>
-        <li class="page-item" [ngClass]="{'disabled': (groupResponse.currentPage ?? 0) + 1 === (groupResponse.totalPages ?? 0)}">
-          <a class="page-link" (click)="paginate((groupResponse.currentPage ?? 0) + 1)">
-            <i class="bi bi-chevron-right" aria-hidden="true"></i>
-          </a>
-        </li>
-      </ul>
-    </nav>
-  </div>
+      @if (chargement) {
+        <p class="muted" role="status">Chargement des groupes…</p>
+      } @else if (!groupes.length && coach) {
+        <div class="empty-state"><div class="empty-state-icon"><i class="bi bi-people" aria-hidden="true"></i></div>
+          <p class="empty-state-title">Aucun groupe</p><p class="empty-state-desc">Ce coach n’a pas de groupe dans ce projet.</p></div>
+      }
 
-</div>
+      @for (g of groupesVisibles; track g.id) {
+        <div class="card groupe">
+          <h3 class="g-titre">{{ g.libelle }}</h3>
+          <table class="table mb-0">
+            <thead>
+              <tr><th scope="col">Membre</th><th scope="col">Classe</th><th scope="col" class="c-em">Émargement 1</th><th scope="col" class="c-em">Émargement 2</th></tr>
+            </thead>
+            <tbody>
+              @for (e of membresVisibles(g); track e.id) {
+                <tr [class.modifie]="modifie(e)">
+                  <td class="m-nom">{{ e.nom }} {{ e.prenom }}<small>{{ e.matricule }}</small></td>
+                  <td class="m-classe">{{ e.classe }}</td>
+                  @for (em of [1, 2]; track em) {
+                    <td class="c-em">
+                      @let present = em === 1 ? e.emargement1 : e.emargement2;
+                      <div class="pa" role="radiogroup" [attr.aria-label]="'Émargement ' + em + ', ' + e.nom + ' ' + e.prenom">
+                        <button type="button" role="radio" class="p" [class.on]="present" [attr.aria-checked]="present" (click)="marquer(e, $any(em), true)" [disabled]="saving || !modifiable">Présent</button>
+                        <button type="button" role="radio" class="a" [class.on]="!present" [attr.aria-checked]="!present" (click)="marquer(e, $any(em), false)" [disabled]="saving || !modifiable">Absent</button>
+                      </div>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </div>
+</main>

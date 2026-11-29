@@ -171,7 +171,7 @@ class JuryController extends AbstractController
         $listeId = $request->query->getInt('liste', 0);
         $liste = $this->listeRepository->find($listeId);
         $mode = $request->query->getString('mode', '100');
-        if (!in_array($mode, ['100', '2'], true)) {
+        if (!in_array($mode, ['100', '2', 'final'], true)) {
             throw new \InvalidArgumentException('Classement invalide');
         }
         $excelFile = $this->exportService->makeFinalJurySheet($liste, $mode);

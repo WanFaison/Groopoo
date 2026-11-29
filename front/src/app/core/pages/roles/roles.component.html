@@ -1,0 +1,220 @@
+<main class="page-content-wide roles">
+  <header class="p-tete">
+    <div>
+      <h1>Rôles &amp; permissions</h1>
+      <p>Les fonctionnalités accordées à chaque rôle, et les exceptions pour un utilisateur.</p>
+    </div>
+  </header>
+
+  <nav class="onglets" aria-label="Utilisateurs et rôles">
+    <a routerLink="/app/utilisateurs"><i class="bi bi-people" aria-hidden="true"></i> Utilisateurs</a>
+    <a routerLink="/app/utilisateurs/roles" class="active" aria-current="page"><i class="bi bi-shield-lock" aria-hidden="true"></i> Rôles &amp; permissions</a>
+  </nav>
+
+  <div class="segment mb" role="tablist" aria-label="Réglage">
+    <button type="button" role="tab" [class.active]="vue === 'role'" [attr.aria-selected]="vue === 'role'" (click)="vue = 'role'">Par rôle</button>
+    <button type="button" role="tab" [class.active]="vue === 'user'" [attr.aria-selected]="vue === 'user'" (click)="vue = 'user'">Par utilisateur (exceptions)</button>
+  </div>
+
+  <div class="disposition">
+    <!-- Colonne de gauche : rôles, ou comptes -->
+    <aside class="card liste">
+      @if (vue === 'role') {
+        <h2 class="liste-titre">Rôles</h2>
+        <ul>
+          <li class="fixe">
+            <span class="r-nom">Administrateur</span>
+            <span class="r-sous">Toutes les fonctionnalités, toujours</span>
+          </li>
+          @for (r of roles; track r.role) {
+            <li [class.choisi]="role?.role === r.role">
+              <button type="button" class="r-btn" (click)="choisirRole(r)" [attr.aria-pressed]="role?.role === r.role">
+                <span class="r-nom">{{ r.libelle }}
+                  @if (nouveaux.has(r.role)) { <span class="badge badge-accent">Nouveau</span> }
+                  @if (r.personnalise) { <span class="badge badge-warning">Personnalisé</span> }
+                </span>
+                <span class="r-sous">{{ r.perso ? 'Rôle personnalisé · ' : '' }}{{ r.utilisateurs }} utilisateur(s)@if (r.exceptions) { · {{ r.exceptions }} exception(s) }</span>
+              </button>
+              @if (r.perso) {
+                <div class="menu-wrap">
+                  <button type="button" class="btn-dots" (click)="basculerMenu(r.role, $event)" [attr.aria-expanded]="menu === r.role" aria-haspopup="menu"
+                          [attr.aria-label]="'Actions pour le rôle ' + r.libelle"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                  @if (menu === r.role) {
+                    <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
+                      <button role="menuitem" type="button" (click)="ouvrirRenommer(r)"><i class="bi bi-pencil" aria-hidden="true"></i> Renommer…</button>
+                      <button role="menuitem" type="button" (click)="dupliquer(r)"><i class="bi bi-copy" aria-hidden="true"></i> Dupliquer</button>
+                      <hr />
+                      <button role="menuitem" type="button" class="danger" (click)="ouvrirSuppression(r)"><i class="bi bi-trash3" aria-hidden="true"></i> Supprimer le rôle…</button>
+                    </div>
+                  }
+                </div>
+              }
+            </li>
+          }
+        </ul>
+        <button type="button" class="btn btn-secondary btn-sm btn-nouveau" (click)="ouvrirNouveau()" title="Créer un rôle avec ses propres droits (ex. Assistant pédagogique)">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> Nouveau rôle
+        </button>
+      } @else {
+        <h2 class="liste-titre">Utilisateurs</h2>
+        <div class="search-input-wrapper recherche">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input type="search" class="form-control form-control-sm" [(ngModel)]="keyword" (ngModelChange)="rechercher()" placeholder="Nom, identifiant…" aria-label="Rechercher un utilisateur" />
+        </div>
+        <ul>
+          @for (u of resultats; track u.id) {
+            <li [class.choisi]="compte?.id === u.id">
+              <button type="button" class="r-btn" (click)="choisirCompte(u.id)" [attr.aria-pressed]="compte?.id === u.id">
+                <span class="r-nom">{{ u.noms || u.username }}</span>
+                <span class="r-sous">{{ libelle(u.roles[0]) }} · {{ u.username }}</span>
+              </button>
+            </li>
+          } @empty {
+            <li class="fixe"><span class="r-sous">Aucun compte trouvé.</span></li>
+          }
+        </ul>
+        <p class="r-note">Les administrateurs n’apparaissent pas : ils ont toujours toutes les fonctionnalités.</p>
+      }
+    </aside>
+
+    <!-- Fonctionnalités -->
+    <section class="card droits">
+      @if (vue === 'role') {
+        @if (role; as r) {
+          <div class="d-tete">
+            <div>
+              <h2>{{ r.libelle }} @if (r.personnalise) { <span class="badge badge-warning">Personnalisé</span> }</h2>
+              @if (r.description) { <p class="muted mb-0">{{ r.description }}</p> }
+              <p class="muted small mb-0">Ces droits s’appliquent à tous les comptes « {{ r.libelle }} », sauf ceux qui ont des droits particuliers. Les administrateurs ont toujours toutes les fonctionnalités.</p>
+            </div>
+          </div>
+          <div class="d-outils">
+            <button type="button" class="btn btn-ghost btn-sm" (click)="toutCocher(true)">Tout cocher</button>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="toutCocher(false)">Tout décocher</button>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="fenetre = 'retablir'" [disabled]="!r.personnalise && !roleModifie">Rétablir les droits d’origine</button>
+          </div>
+          <ng-container *ngTemplateOutlet="cases; context: { coches: coches, ecart: ecart.bind(this), cocher: cocher.bind(this) }" />
+          <div class="d-bas">
+            @if (roleModifie) { <span class="modif">Modifications non enregistrées</span> }
+            <button type="button" class="btn btn-primary" (click)="enregistrerRole()" [disabled]="!roleModifie || saving">{{ saving ? 'Enregistrement…' : 'Enregistrer pour ce rôle' }}</button>
+          </div>
+        } @else {
+          <p class="muted">Chargement des rôles…</p>
+        }
+      } @else {
+        @if (chargeCompte) {
+          <p class="muted" role="status">Chargement des droits…</p>
+        } @else if (compte) {
+          @let c = compte;
+          <div class="d-tete">
+            <div>
+              <h2>{{ c.noms || c.username }} @if (c.personnalise) { <span class="badge badge-warning">Droits particuliers</span> }</h2>
+              <p class="muted small mb-0">Profil {{ libelle(c.role) }}. {{ c.personnalise ? 'Ce compte a ses propres droits : il ne suit plus son rôle.' : 'Ce compte suit les droits de son rôle. Cochez ou décochez pour créer une exception.' }}</p>
+            </div>
+          </div>
+          <div class="d-outils">
+            <button type="button" class="btn btn-ghost btn-sm" (click)="toutCocherCompte(true)">Tout cocher</button>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="toutCocherCompte(false)">Tout décocher</button>
+            @if (c.personnalise) { <button type="button" class="btn btn-ghost btn-sm" (click)="enregistrerCompte(true)" [disabled]="saving">Revenir aux droits du rôle</button> }
+          </div>
+          <ng-container *ngTemplateOutlet="cases; context: { coches: cochesCompte, ecart: ecartCompte.bind(this), cocher: cocherCompte.bind(this) }" />
+          <div class="d-bas">
+            @if (compteModifie) { <span class="modif">Modifications non enregistrées</span> }
+            <button type="button" class="btn btn-primary" (click)="enregistrerCompte()" [disabled]="!compteModifie || saving">{{ saving ? 'Enregistrement…' : 'Enregistrer pour cet utilisateur' }}</button>
+          </div>
+        } @else {
+          <div class="empty-state">
+            <div class="empty-state-icon"><i class="bi bi-person-gear" aria-hidden="true"></i></div>
+            <p class="empty-state-title">Choisissez un utilisateur</p>
+            <p class="empty-state-desc">Une exception remplace les droits de son rôle pour ce compte seulement.</p>
+          </div>
+        }
+      }
+    </section>
+  </div>
+</main>
+
+<!-- Cases à cocher par famille -->
+<ng-template #cases let-coches="coches" let-ecart="ecart" let-cocher="cocher">
+  <div class="familles">
+    @for (f of familles; track f.nom) {
+      <fieldset class="famille">
+        <legend>{{ f.nom }}</legend>
+        @for (p of f.permissions; track p.code) {
+          <label class="case">
+            <input class="form-check-input" type="checkbox" [checked]="coches.has(p.code)" (change)="cocher(p.code, $any($event.target).checked)" />
+            <span>{{ p.label }}</span>
+            @switch (ecart(p.code)) {
+              @case ('ajout') { <span class="ecart ajout">ajouté</span> }
+              @case ('retrait') { <span class="ecart retrait">retiré</span> }
+            }
+          </label>
+        }
+      </fieldset>
+    }
+  </div>
+</ng-template>
+
+<!-- Nouveau rôle -->
+<app-dialog [open]="fenetre === 'nouveau'" title="Nouveau rôle" icon="bi-shield-plus" (closed)="fermer()">
+  <form class="form-role" (submit)="$event.preventDefault(); creer()">
+    <div><label class="form-label" for="r-nom">Nom du rôle</label><input id="r-nom" name="nom" class="form-control" [(ngModel)]="nom" maxlength="80" placeholder="Assistant pédagogique" /></div>
+    <div><label class="form-label" for="r-desc">Description <small class="muted">(facultative)</small></label><input id="r-desc" name="desc" class="form-control" [(ngModel)]="description" maxlength="255" /></div>
+    <fieldset>
+      <legend class="form-label">Partir des droits de</legend>
+      <div class="modeles">
+        @for (m of modeles; track m.libelle) {
+          <label class="form-check"><input class="form-check-input" type="radio" name="modele" [value]="m.code" [(ngModel)]="modele" /> <span class="form-check-label">{{ m.libelle }}</span></label>
+        }
+      </div>
+    </fieldset>
+    <p class="rappel"><i class="bi bi-info-circle" aria-hidden="true"></i> Vous ajusterez les droits case par case après la création. L’accès aux données reste limité aux écoles attribuées à chaque utilisateur.</p>
+    <button type="submit" hidden></button>
+  </form>
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <span [title]="raisonNouveau"><button type="button" class="btn btn-primary" (click)="creer()" [disabled]="!!raisonNouveau || enCours">Créer le rôle</button></span>
+  </div>
+</app-dialog>
+
+<!-- Renommer -->
+<app-dialog [open]="fenetre === 'renommer'" [title]="'Renommer « ' + (cible?.libelle ?? '') + ' »'" icon="bi-pencil" (closed)="fermer()">
+  <form class="form-role" (submit)="$event.preventDefault(); renommer()">
+    <div><label class="form-label" for="r-nom2">Nom du rôle</label><input id="r-nom2" name="nom" class="form-control" [(ngModel)]="nom" maxlength="80" /></div>
+    <div><label class="form-label" for="r-desc2">Description <small class="muted">(facultative)</small></label><input id="r-desc2" name="desc" class="form-control" [(ngModel)]="description" maxlength="255" /></div>
+    <button type="submit" hidden></button>
+  </form>
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="renommer()" [disabled]="!nom.trim() || enCours">Enregistrer</button>
+  </div>
+</app-dialog>
+
+<!-- Supprimer -->
+<app-dialog [open]="fenetre === 'supprimer'" [title]="'Supprimer le rôle « ' + (cible?.libelle ?? '') + ' » ?'" icon="bi-trash3" [tone]="cible?.utilisateurs ? 'warning' : 'danger'" (closed)="fermer()">
+  @if (cible?.utilisateurs) {
+    <p class="mb-0">Ce rôle est attribué à <strong>{{ cible!.utilisateurs }} utilisateur(s)</strong> : changez d’abord leur profil.</p>
+  } @else {
+    <p class="mb-0">Le rôle n’est attribué à personne. Sa suppression est définitive.</p>
+  }
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">{{ cible?.utilisateurs ? 'Fermer' : 'Annuler' }}</button>
+    @if (cible?.utilisateurs) {
+      <button type="button" class="btn btn-primary" (click)="voirUtilisateurs(cible!)">Voir ces utilisateurs</button>
+    } @else {
+      <button type="button" class="btn btn-danger" (click)="supprimer()" [disabled]="enCours">Supprimer le rôle</button>
+    }
+  </div>
+</app-dialog>
+
+<!-- Rétablir -->
+<app-dialog [open]="fenetre === 'retablir'" title="Rétablir les droits d’origine ?" icon="bi-arrow-counterclockwise" tone="warning" (closed)="fermer()">
+  <p class="mb-0">Les cases du rôle « {{ role?.libelle }} » reviendront à leurs valeurs d’origine{{ role?.perso ? ' (celles du rôle de départ)' : '' }}, pour tous les comptes de ce rôle sans droits particuliers.</p>
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="retablir()" [disabled]="saving">Rétablir</button>
+  </div>
+</app-dialog>

@@ -26,9 +26,9 @@ enum Permission: string
         return match ($this) {
             self::LISTES_GENERER => 'Générer des groupes',
             self::LISTES_IMPORTER => 'Importer des groupes existants',
-            self::LISTES_GERER => 'Verrouiller, renommer et archiver les listes',
-            self::GROUPES_MODIFIER => 'Ajouter ou retirer des étudiants d’un groupe',
-            self::ETUDIANTS_TRANSFERER => 'Transférer un étudiant vers un autre groupe',
+            self::LISTES_GERER => 'Verrouiller, renommer et archiver les projets',
+            self::GROUPES_MODIFIER => 'Ajouter ou retirer des membres d’un groupe',
+            self::ETUDIANTS_TRANSFERER => 'Déplacer un membre vers un autre groupe',
             self::JOURNEES => 'Gérer les journées',
             self::ABSENCES => 'Faire l’appel (absences)',
             self::NOTES => 'Saisir les notes',
@@ -41,7 +41,7 @@ enum Permission: string
     public function groupe(): string
     {
         return match ($this) {
-            self::LISTES_GENERER, self::LISTES_IMPORTER, self::LISTES_GERER => 'Listes',
+            self::LISTES_GENERER, self::LISTES_IMPORTER, self::LISTES_GERER => 'Projets',
             self::GROUPES_MODIFIER, self::ETUDIANTS_TRANSFERER, self::COACHS_JURYS, self::THEMATIQUES => 'Groupes',
             self::JOURNEES, self::ABSENCES => 'Journées',
             self::NOTES, self::FINALISTES => 'Évaluation',
@@ -57,7 +57,7 @@ enum Permission: string
             self::LISTES_GERER => ['api_liste_modif', 'api_liste_delete', 'api_liste_transfer'],
             self::GROUPES_MODIFIER => ['api_etudiant_delete', 'api_etudiant_to_liste'],
             self::ETUDIANTS_TRANSFERER => ['api_etudiant_transfer'],
-            self::JOURNEES => ['app_add_jour', 'api_jour_modif'],
+            self::JOURNEES => ['app_add_jour', 'api_jour_modif', 'api_jour_date'],
             // La rotation des séances d'une journée suit le droit de faire l'appel (les coachs l'ont par défaut).
             self::ABSENCES => ['app_mark_absence', 'api_jour_pointage', 'api_rotation_enregistrer', 'api_rotation_supprimer'],
             self::NOTES => ['app_notes'],

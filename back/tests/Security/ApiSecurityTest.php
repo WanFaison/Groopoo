@@ -35,6 +35,17 @@ final class ApiSecurityTest extends WebTestCase
         }
     }
 
+    public function testDemandeDeDevisPubliqueEtSuiviReserveAuxAdministrateurs(): void
+    {
+        static::createClient();
+        $access = static::getContainer()->get('security.access_map');
+        $roles = fn (string $path, string $method) => $access->getPatterns(\Symfony\Component\HttpFoundation\Request::create($path, $method))[0];
+        self::assertSame(['PUBLIC_ACCESS'], $roles('/api/public/devis', 'POST'));
+        self::assertSame(['IS_AUTHENTICATED_FULLY'], $roles('/api/public/devis', 'GET'));
+        self::assertSame(['ROLE_ADMIN'], $roles('/api/monitoring/devis', 'GET'));
+        self::assertSame(['ROLE_ADMIN'], $roles('/api/monitoring/devis-traitee', 'PATCH'));
+    }
+
     public function testLegacyMutationGetIsRejected(): void
     {
         $client = static::createClient();

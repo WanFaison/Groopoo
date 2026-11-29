@@ -206,6 +206,6 @@ describe('GroupsComponent', () => {
     expect(component.jourChoisi).toBe(3);
     component.allerEmargement();
     expect(localStorage.getItem('jrListe')).toBe('3');
-    expect(navigate).toHaveBeenCalledWith(['/app/projets', 6, 'journees', 'emargement'], { queryParams: { coach: 3 } });
+    expect(navigate).toHaveBeenCalledWith(['/app/projets', 6, 'journees', 3], { queryParams: { coach: 3 } });
   });
 });

@@ -77,19 +77,26 @@ final class AuditLogSubscriber implements EventSubscriberInterface
             }
         }
         $start = $request->attributes->get('_audit_start');
+        $ligne = [
+            'created_at' => (new \DateTime())->format('Y-m-d H:i:s'),
+            'user_id' => $user instanceof User ? $user->getId() : null,
+            'username' => $username,
+            'method' => $request->getMethod(),
+            'route' => is_string($route) ? mb_substr($route, 0, 100) : null,
+            'path' => mb_substr($path, 0, 255),
+            'status' => $status,
+            'duration_ms' => is_float($start) ? (int) round((microtime(true) - $start) * 1000) : 0,
+            'ip' => $request->getClientIp(),
+            'message' => $message,
+        ];
         try {
-            $this->connection->insert('audit_log', [
-                'created_at' => (new \DateTime())->format('Y-m-d H:i:s'),
-                'user_id' => $user instanceof User ? $user->getId() : null,
-                'username' => $username,
-                'method' => $request->getMethod(),
-                'route' => is_string($route) ? mb_substr($route, 0, 100) : null,
-                'path' => mb_substr($path, 0, 255),
-                'status' => $status,
-                'duration_ms' => is_float($start) ? (int) round((microtime(true) - $start) * 1000) : 0,
-                'ip' => $request->getClientIp(),
-                'message' => $message,
-            ]);
+            $liste = $this->projetDe($request);
+            try {
+                $this->connection->insert('audit_log', $ligne + ['liste_id' => $liste]);
+            } catch (\Doctrine\DBAL\Exception\InvalidFieldNameException) {
+                // Colonne liste_id pas encore créée (SQL de mise à jour non passé) : on journalise sans le projet.
+                $this->connection->insert('audit_log', $ligne);
+            }
             // Purge occasionnelle des entrées trop anciennes.
             if (random_int(1, 200) === 1) {
                 $this->connection->executeStatement('DELETE FROM audit_log WHERE created_at < ?',
@@ -99,5 +106,41 @@ final class AuditLogSubscriber implements EventSubscriberInterface
             // Le monitoring ne doit jamais casser l'application.
             $this->logger?->warning('Journal d’audit indisponible : '.$error->getMessage());
         }
+    }
+
+    /** Projet touché : identifiant « liste » de la requête, ou retrouvé depuis un groupe, une journée, un jury, une rotation, un étudiant. */
+    private function projetDe(\Symfony\Component\HttpFoundation\Request $request): ?int
+    {
+        $data = [];
+        try {
+            $data = $request->getContent() !== '' ? $request->toArray() : [];
+        } catch (\Throwable) {
+        }
+        $valeur = static function (string $champ) use ($request, $data): ?int {
+            foreach ([$request->query->get($champ), $request->attributes->get($champ), $data[$champ] ?? null] as $v) {
+                if (is_scalar($v) && ($id = filter_var($v, FILTER_VALIDATE_INT)) && $id > 0) return $id;
+            }
+            return null;
+        };
+        if ($id = $valeur('liste')) {
+            return $id;
+        }
+        $requetes = [
+            'groupe' => 'SELECT liste_id FROM groupe WHERE id = ?',
+            'jour' => 'SELECT liste_id FROM jour WHERE id = ?',
+            'jury' => 'SELECT liste_id FROM jury WHERE id = ?',
+            'rotation' => 'SELECT liste_id FROM rotation WHERE id = ?',
+            'etudiant' => 'SELECT g.liste_id FROM etudiant e JOIN groupe g ON g.id = e.groupe_id WHERE e.id = ?',
+        ];
+        foreach ($requetes as $champ => $sql) {
+            if ($id = $valeur($champ)) {
+                try {
+                    $liste = $this->connection->fetchOne($sql, [$id]);
+                    if ($liste) return (int) $liste;
+                } catch (\Throwable) {
+                }
+            }
+        }
+        return null;
     }
 }

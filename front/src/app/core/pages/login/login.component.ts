@@ -43,7 +43,7 @@ export class LoginComponent implements OnInit{
         localStorage.setItem('jwtToken', data.token);
         this.authService.setToken(data.token)
         this.authService.setUser(data.user)
-        this.router.navigateByUrl("/app/projets")
+        this.router.navigateByUrl(data.user?.role === 'ROLE_COACH' ? '/app/coach' : '/app')
       }else{
          this.error = true;
          this.errorMessage = 'Nom d’utilisateur ou mot de passe invalide.';

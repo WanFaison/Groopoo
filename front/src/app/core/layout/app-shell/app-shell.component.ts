@@ -1,3 +1,4 @@
+import { estRolePerso } from '../../models/roles';
 import { Component, HostListener, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
@@ -15,7 +16,7 @@ const ROLE_LABELS: Record<string, string> = {
 /** Élément du fil d'Ariane (route data `fil`). Sans lien : page affichée. */
 export type Fil = { label: string; lien?: string; query?: Record<string, string> };
 
-type NavKey = 'accueil' | 'projets' | 'parametres' | 'utilisateurs' | 'monitoring' | 'profil' | null;
+type NavKey = 'accueil' | 'projets' | 'parametres' | 'utilisateurs' | 'monitoring' | 'profil' | 'coach' | null;
 
 /**
  * Cadre commun des écrans connectés (spécifications de la refonte §3.1 et §5) :
@@ -61,9 +62,11 @@ export class AppShellComponent implements OnInit {
   }
 
   get isAdmin(): boolean { return this.user?.role === 'ROLE_ADMIN'; }
+  /** Coach : barre latérale réduite (Mon espace, Mon profil, Déconnexion). */
+  get isCoach(): boolean { return this.user?.role === 'ROLE_COACH'; }
   get canCreate(): boolean { return this.can('LISTES_GENERER') || this.can('LISTES_IMPORTER'); }
   get initiale(): string { return (this.user?.username ?? '?').trim().charAt(0).toUpperCase() || '?'; }
-  get roleLabel(): string { return ROLE_LABELS[this.user?.role ?? ''] ?? 'Utilisateur'; }
+  get roleLabel(): string { return ROLE_LABELS[this.user?.role ?? ''] ?? (estRolePerso(this.user?.role) ? 'Rôle personnalisé' : 'Utilisateur'); }
 
   can(permission: string): boolean {
     return this.auth.can(permission, this.user);
@@ -96,12 +99,14 @@ export class AppShellComponent implements OnInit {
   /** Entrée du menu à marquer active selon l'adresse (en attendant les nouvelles adresses par écran). */
   static keyFor(url: string): NavKey {
     const path = url.split('?')[0];
+    if (path === '/app' || path === '/app/' || path === '/app/accueil') return 'accueil';
     if (path.startsWith('/app/projets') || path.startsWith('/app/home') || path.startsWith('/app/liste-menu') || path.startsWith('/app/liste-select')
       || path.startsWith('/app/form-critere') || path.startsWith('/app/attendance')) return 'projets';
-    if (path.startsWith('/app/donnees')) return 'parametres';
-    if (path.startsWith('/app/users') || path.startsWith('/app/form-user')) return 'utilisateurs';
+    if (path.startsWith('/app/donnees') || path.startsWith('/app/parametres')) return 'parametres';
+    if (path.startsWith('/app/users') || path.startsWith('/app/utilisateurs') || path.startsWith('/app/form-user')) return 'utilisateurs';
     if (path.startsWith('/app/monitoring')) return 'monitoring';
-    if (path.startsWith('/app/form-update')) return 'profil';
+    if (path.startsWith('/app/coach')) return 'coach';
+    if (path.startsWith('/app/form-update') || path.startsWith('/app/profil')) return 'profil';
     return null;
   }
 }

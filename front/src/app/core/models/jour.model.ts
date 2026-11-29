@@ -5,7 +5,7 @@ export type JourPointage = {
     attendus: number,
     /** Parmi eux, ceux qui ont pointé. */
     faits: number,
-    pointes: { nom: string, le: string, coach: boolean }[]
+    pointes: { id?: number, nom: string, le: string, coach: boolean }[]
 }
 
 export type JourModel = {

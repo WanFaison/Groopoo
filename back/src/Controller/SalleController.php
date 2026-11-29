@@ -69,17 +69,16 @@ class SalleController extends AbstractController
         $ecoleId = $request->query->getInt('ecole', 0);
         $ecole = $ecoleId>0 ? $this->ecoleRepository->find($ecoleId) : null;
         $salles = $this->salleRepository->findAllByEcoleUnarchived($ecole);
-        $dtos = [];
-        foreach ($salles as $salle) {
-            $dtos[] = (new SalleResponseDto())->toDto($salle);
-        }
         $results = [];
-        foreach ($dtos as $r) {
+        foreach ($salles as $salle) {
+            $r = (new SalleResponseDto())->toDto($salle);
             $results[] = [
                 'id' => $r->getId(),
                 'libelle' => $r->getLibelle(),
                 'ecole' => $r->getEcole(),
-                'etage' => $r->getEtage()
+                'etage' => $r->getEtage(),
+                // Paramètres > Lieux : salles d'un étage.
+                'etageId' => $salle->getEtage()?->getId(),
             ];
         }
 

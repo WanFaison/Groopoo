@@ -1,0 +1,263 @@
+<a class="evitement" href="#contenu-public">Aller au contenu</a>
+
+<!-- Héros -->
+<header class="heros">
+  <nav class="barre" aria-label="Navigation de la page">
+    <a routerLink="/" class="logo" aria-label="Groopoo">
+      @if (logoBlanc) {
+        <img src="assets/images/Groopoo-logo-blanc.png" alt="Groopoo" (error)="logoBlanc = false" />
+      } @else {
+        <span class="logo-pill"><img src="assets/images/Groopoo.png" alt="Groopoo" /></span>
+      }
+    </a>
+    <button type="button" class="burger" (click)="menuOuvert = !menuOuvert" [attr.aria-expanded]="menuOuvert" aria-controls="menu-public" aria-label="Menu">
+      <i class="bi" [class.bi-list]="!menuOuvert" [class.bi-x-lg]="menuOuvert" aria-hidden="true"></i>
+    </button>
+    <ul id="menu-public" class="menu" [class.ouvert]="menuOuvert">
+      <li><button type="button" (click)="aller('comment')">Comment ça marche</button></li>
+      <li><button type="button" (click)="aller('usages')">Usages</button></li>
+      <li><button type="button" (click)="aller('essayer')">Essayer</button></li>
+      <li><button type="button" (click)="aller('tarifs')">Tarifs</button></li>
+      <li><button type="button" (click)="aller('faq')">FAQ</button></li>
+      <li class="menu-connexion">
+        @if (connecte) {
+          <a routerLink="/app" class="btn-contour">Mon espace</a>
+        } @else {
+          <a routerLink="/authentification/login" class="btn-contour">Se connecter</a>
+        }
+      </li>
+    </ul>
+  </nav>
+
+  <div class="heros-contenu" id="contenu-public">
+    <p class="sur-titre">CONNECTER · COLLABORER · AVANCER ENSEMBLE</p>
+    <h1>Des groupes justes en 2&nbsp;minutes, pas en 2&nbsp;heures.</h1>
+    <p class="sous-titre">Importez votre liste, choisissez vos critères (spécialité, département, niveau, sexe) : Groopoo compose des groupes équilibrés, puis suit coachs, présences et notes jusqu’au jury final.</p>
+    <div class="heros-actions">
+      <button type="button" class="btn-clair" (click)="aller('essayer')">Essayer sans compte <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+      <button type="button" class="btn-contour" (click)="aller('comment')">Comment ça marche</button>
+    </div>
+    <p class="mention">Gratuit, sans inscription · paiement Wave, Orange Money ou carte pour aller plus loin</p>
+  </div>
+</header>
+
+<main>
+  <!-- Comment ça marche -->
+  <section id="comment" class="section">
+    <h2>Comment ça marche</h2>
+    <ol class="etapes">
+      <li>
+        <span class="num">1</span>
+        <h3>Importez</h3>
+        <p>Votre liste Excel de membres, ou des groupes déjà constitués.</p>
+      </li>
+      <li>
+        <span class="num">2</span>
+        <h3>Choisissez vos critères</h3>
+        <p>Spécialité, département, niveau, sexe : Groopoo équilibre chaque groupe.</p>
+      </li>
+      <li>
+        <span class="num">3</span>
+        <h3>Suivez jusqu’au jury</h3>
+        <p>Coachs, salles, présences, notes, finalistes et jury final au même endroit.</p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- Usages -->
+  <section id="usages" class="section fond">
+    <h2>Vous animez. Groopoo forme les équipes.</h2>
+    <p class="intro">La réussite d’une activité collective se joue souvent avant même qu’elle commence : au moment de composer les groupes. Groopoo mélange les profils, évite que les habitués se retrouvent toujours ensemble, et prépare coachs, salles et présences. Vous gardez l’énergie pour l’essentiel : animer.</p>
+    <ul class="usages">
+      @for (u of usages; track u.titre) {
+        <li class="carte">
+          <span class="rond" aria-hidden="true"><i class="bi" [class]="u.icone"></i></span>
+          <h3>{{ u.titre }}</h3>
+          <p>{{ u.texte }}</p>
+        </li>
+      }
+    </ul>
+    <div class="centre"><button type="button" class="btn btn-primary" (click)="aller('essayer')">Essayer avec votre liste</button></div>
+  </section>
+
+  <!-- Outil gratuit -->
+  <section id="essayer" class="section">
+    <h2>Essayez maintenant, sans compte</h2>
+    <p class="intro">Jusqu’à {{ maxMembres }} membres et {{ maxEssais }} répartitions gratuites. Rien n’est enregistré ni envoyé : tout se calcule dans votre navigateur.</p>
+
+    <div class="outil">
+      <form class="carte outil-form" (ngSubmit)="former()">
+        <div class="champ">
+          <div class="champ-tete">
+            <label class="form-label" for="pub-noms">Noms des membres</label>
+            <span class="compteur" [class.trop]="noms.length > maxMembres" aria-live="polite">{{ noms.length }} / {{ maxMembres }}</span>
+          </div>
+          <textarea id="pub-noms" class="form-control" rows="8" name="noms" [(ngModel)]="texteNoms"
+                    placeholder="Un nom par ligne (ou séparés par une virgule ou un point-virgule)"></textarea>
+        </div>
+        <div class="ligne">
+          <div class="champ">
+            <label class="form-label" for="pub-nb">Nombre de groupes</label>
+            <select id="pub-nb" class="form-select" name="nb" [(ngModel)]="nbGroupes">
+              @for (n of [2, 3, 4, 5, 6]; track n) { <option [ngValue]="n">{{ n }}</option> }
+            </select>
+          </div>
+          <label class="case">
+            <input type="checkbox" class="form-check-input" name="roles" [(ngModel)]="roles" />
+            Attribuer des rôles
+          </label>
+        </div>
+        <fieldset class="champ">
+          <legend class="form-label">Séparer deux personnes <small class="muted">(facultatif)</small></legend>
+          <div class="ligne">
+            <input class="form-control" name="sepA" [(ngModel)]="separerA" placeholder="Première personne" aria-label="Première personne à séparer" />
+            <input class="form-control" name="sepB" [(ngModel)]="separerB" placeholder="Deuxième personne" aria-label="Deuxième personne à séparer" />
+          </div>
+        </fieldset>
+        @if (messageBlocage) { <p class="field-error" role="alert">{{ messageBlocage }}</p> }
+        <button type="submit" class="btn btn-primary btn-large" [disabled]="essaisEpuises">
+          <i class="bi bi-shuffle" aria-hidden="true"></i> Former les groupes
+        </button>
+        <p class="muted petit">{{ essaisEpuises ? 'Répartitions gratuites utilisées.' : 'Répartitions gratuites restantes : ' + (maxEssais - essais) }}</p>
+      </form>
+
+      <div class="resultat" aria-live="polite">
+        @if (groupes.length) {
+          <div class="resultat-tete">
+            @if (separation === 'ok') {
+              <span class="badge badge-success"><i class="bi bi-check2" aria-hidden="true"></i> Les deux personnes sont dans des groupes différents</span>
+            } @else if (separation === 'introuvable') {
+              <span class="badge badge-warning"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Nom à séparer introuvable dans la liste</span>
+            }
+            <div class="resultat-actions">
+              <button type="button" class="btn btn-secondary btn-sm" (click)="tirerRapporteur()"><i class="bi bi-megaphone" aria-hidden="true"></i> Tirer un rapporteur</button>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="copier()"><i class="bi bi-clipboard" aria-hidden="true"></i> Copier</button>
+            </div>
+          </div>
+          <div class="groupes">
+            @for (g of groupes; track g.numero) {
+              <article class="carte groupe">
+                <h3>Groupe {{ g.numero }} <small>— {{ g.membres.length }} membres</small></h3>
+                <ul>
+                  @for (m of g.membres; track m.nom) {
+                    <li>
+                      <span>{{ m.nom }}</span>
+                      @if (m.role) { <small class="role">{{ m.role }}</small> }
+                      @if (g.rapporteur === m.nom) { <span class="badge badge-highlight">Rapporteur tiré</span> }
+                    </li>
+                  }
+                </ul>
+              </article>
+            }
+          </div>
+        } @else if (!essaisEpuises) {
+          <div class="carte vide">
+            <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
+            <p>Vos groupes apparaîtront ici.</p>
+          </div>
+        }
+        @if (essaisEpuises) {
+          <div class="carte fin-essai">
+            <p><strong>Vous avez utilisé vos 2 répartitions gratuites.</strong> Avec un compte : critères sur mesure, import Excel, rotation sans répétition, suivi des présences et des notes.</p>
+            <button type="button" class="btn btn-primary" (click)="aller('tarifs')">Voir les offres</button>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Tarifs -->
+  <section id="tarifs" class="section fond">
+    <h2>Tarifs</h2>
+    <p class="intro">Prix en FCFA. Paiement par Wave, Orange Money ou carte, sans prélèvement automatique.</p>
+    <div class="offres">
+      <article class="carte offre">
+        <h3>Découverte</h3>
+        <p class="prix"><strong>0</strong> FCFA <small>sans compte</small></p>
+        <ul>
+          <li>30 membres, 2 répartitions</li>
+          <li>Séparer deux personnes</li>
+          <li>Rôles et tirage du rapporteur</li>
+          <li>Copier le résultat</li>
+        </ul>
+        <button type="button" class="btn btn-secondary" (click)="aller('essayer')">Essayer maintenant</button>
+      </article>
+      <article class="carte offre recommandee">
+        <span class="etiquette">Recommandé</span>
+        <h3>Pass Projet</h3>
+        <p class="prix"><strong>15 000</strong> FCFA <small>paiement unique · 60 jours</small></p>
+        <ul>
+          <li>Jusqu’à 400 membres</li>
+          <li>Import Excel et critères sur mesure</li>
+          <li>Rotation sans répétition</li>
+          <li>Coachs, salles, journées, émargement</li>
+          <li>Notes, finalistes et jury</li>
+          <li>Exports Excel</li>
+        </ul>
+        <a routerLink="/inscription" [queryParams]="{ offre: 'pass' }" class="btn btn-primary">Payer et activer</a>
+      </article>
+      <article class="carte offre">
+        <h3>Établissement</h3>
+        <p class="prix"><strong>250 000</strong> FCFA / an <small>jusqu’à 1 000 membres, puis 200 FCFA par membre et par an</small></p>
+        <ul>
+          <li>Projets illimités</li>
+          <li>Plusieurs organisations et sites</li>
+          <li>Rôles, permissions et monitoring</li>
+          <li>Accompagnement</li>
+          <li>Facture au nom de l’établissement</li>
+        </ul>
+        <button type="button" class="btn btn-secondary" (click)="ouvrirDevis()">Demander un devis</button>
+      </article>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="section">
+    <h2>Questions fréquentes</h2>
+    <div class="faq">
+      @for (q of questions; track q.q) {
+        <details class="carte">
+          <summary>{{ q.q }}<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+          <p>{{ q.r }}</p>
+        </details>
+      }
+    </div>
+  </section>
+
+  <!-- Appel final -->
+  <section class="appel">
+    <h2>Prêt à former vos prochains groupes ?</h2>
+    <p>Essayez gratuitement, puis passez au Pass Projet quand votre activité grandit.</p>
+    <div class="heros-actions">
+      <button type="button" class="btn-clair" (click)="aller('essayer')">Essayer sans compte</button>
+      <a routerLink="/inscription" class="btn-contour">Créer un compte</a>
+    </div>
+  </section>
+</main>
+
+<footer class="pied">
+  <p>Un service de <strong>MEGA OCTET SOLUTION</strong> — Agence de Création de Solutions Digitales — ©{{ annee }} Tous droits réservés</p>
+</footer>
+
+<app-dialog [open]="devisOuvert" title="Demander un devis — offre Établissement" icon="bi-building" (closed)="fermerDevis()">
+  @if (devisEnvoye) {
+    <p class="envoye" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i> Demande envoyée : nous revenons vers vous sous 48 h.</p>
+    <div dialog-actions>
+      <button type="button" class="btn btn-primary" (click)="fermerDevis()">Fermer</button>
+    </div>
+  } @else {
+    <label class="form-label" for="dv-etab">Établissement</label>
+    <input id="dv-etab" class="form-control mb-3" [(ngModel)]="devis.etablissement" maxlength="120" autocomplete="organization" />
+    <label class="form-label" for="dv-membres">Nombre de membres par an</label>
+    <input id="dv-membres" class="form-control mb-3" type="number" inputmode="numeric" min="1" [(ngModel)]="devis.membres" />
+    <label class="form-label" for="dv-contact">E-mail ou WhatsApp</label>
+    <input id="dv-contact" class="form-control" [(ngModel)]="devis.contact" maxlength="120" placeholder="vous@etablissement.sn ou 77 123 45 67" (keydown.enter)="envoyerDevis()" />
+    @if (devisErreur) { <p class="field-error" role="alert">{{ devisErreur }}</p> }
+    <div dialog-actions>
+      <button type="button" class="btn btn-secondary" (click)="fermerDevis()">Annuler</button>
+      <button type="button" class="btn btn-primary" (click)="envoyerDevis()" [disabled]="!!devisRaison || devisEnvoi" [title]="devisRaison ?? ''">
+        {{ devisEnvoi ? 'Envoi…' : 'Envoyer la demande' }}
+      </button>
+    </div>
+  }
+</app-dialog>

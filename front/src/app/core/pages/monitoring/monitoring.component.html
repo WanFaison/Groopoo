@@ -1,154 +1,159 @@
-<div class="page-wrapper">
-
-  <main class="page-content-wide monitoring">
-    <div class="tools-bar">
-      <div class="tools-bar-left">
-        <h1 class="page-title mb-0"><i class="bi bi-activity me-2" aria-hidden="true"></i>Monitoring</h1>
-      </div>
-      <div class="tools-bar-right">
-        <button type="button" class="btn btn-secondary btn-sm" (click)="refresh()" [disabled]="loading">
-          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualiser
-        </button>
-      </div>
+<main class="page-content-wide monitoring">
+  <header class="p-tete">
+    <div>
+      <h1>Monitoring</h1>
+      <p>Actions, connexions et erreurs de Groopoo. Journal conservé {{ stats?.conservationJours ?? 90 }} jours ; heures affichées dans votre fuseau ({{ fuseauLocal }}).</p>
     </div>
-    <p class="text-secondary-custom px-3 intro">
-      Actions, connexions et erreurs de l’application. Les simples consultations ne sont pas enregistrées, ni le contenu des requêtes
-      (mots de passe, données d’étudiants). Conservation : {{ stats?.conservationJours ?? 90 }} jours.
-      Heures affichées dans votre fuseau ({{ fuseauLocal }})<span *ngIf="stats?.fuseauServeur"> ; fuseau du serveur : {{ stats!.fuseauServeur }}</span>.
-    </p>
+    <button type="button" class="btn btn-secondary btn-sm" (click)="exporter()" [disabled]="exporting">
+      <i class="bi bi-download" aria-hidden="true"></i> {{ exporting ? 'Export…' : 'Exporter le journal' }}
+    </button>
+  </header>
 
-    <!-- Indicateurs des dernières 24 heures -->
-    <h2 class="kpi-title px-3">Dernières 24 heures</h2>
-    <section class="kpi-row px-3" aria-label="Dernières 24 heures">
-      <div class="kpi">
-        <p class="kpi-label">Actions</p>
-        <p class="kpi-value">{{ compact(stats?.compteurs?.total) }}</p>
-      </div>
-      <button type="button" class="kpi kpi-button" (click)="showErrors()" [attr.aria-label]="'Erreurs sur 24 heures : ' + (stats?.compteurs?.erreurs ?? 0) + '. Afficher les erreurs'">
-        <p class="kpi-label">
-          <i class="bi" [class.bi-exclamation-octagon-fill]="(stats?.compteurs?.erreurs ?? 0) > 0" [class.text-danger-custom]="(stats?.compteurs?.erreurs ?? 0) > 0"
-             [class.bi-check-circle]="!(stats?.compteurs?.erreurs ?? 0)" aria-hidden="true"></i>
-          Erreurs et refus
-        </p>
-        <p class="kpi-value">{{ compact(stats?.compteurs?.erreurs) }}</p>
-        <p class="kpi-note">dont {{ stats?.compteurs?.erreurs_serveur ?? 0 }} erreur(s) serveur · voir</p>
-      </button>
-      <div class="kpi">
-        <p class="kpi-label">Connexions réussies</p>
-        <p class="kpi-value">{{ compact(stats?.compteurs?.connexions) }}</p>
-      </div>
-      <div class="kpi">
-        <p class="kpi-label">
-          <i *ngIf="(stats?.compteurs?.connexions_echouees ?? 0) > 0" class="bi bi-shield-exclamation text-warning-custom" aria-hidden="true"></i>
-          Connexions échouées
-        </p>
-        <p class="kpi-value">{{ compact(stats?.compteurs?.connexions_echouees) }}</p>
-      </div>
-      <div class="kpi">
-        <p class="kpi-label">Utilisateurs actifs</p>
-        <p class="kpi-value">{{ compact(stats?.compteurs?.utilisateurs) }}</p>
-      </div>
-      <div class="kpi">
-        <p class="kpi-label">Durée moyenne</p>
-        <p class="kpi-value">{{ stats?.compteurs?.duree_moyenne ?? 0 }} <span class="kpi-unit">ms</span></p>
-      </div>
-    </section>
+  <!-- Période -->
+  <div class="segment mb" role="radiogroup" aria-label="Période">
+    @for (p of periodes; track p.cle) {
+      <button type="button" role="radio" [attr.aria-checked]="filters.periode === p.cle" [class.active]="filters.periode === p.cle" (click)="choisirPeriode(p.cle)">{{ p.label }}</button>
+    }
+  </div>
 
-    <section *ngIf="stats?.top?.length" class="top-actions px-3" aria-label="Actions les plus fréquentes sur 24 heures">
-      <span class="text-secondary-custom small">Actions les plus fréquentes :</span>
-      <span *ngFor="let t of stats!.top" class="badge badge-neutral">{{ t.action }} · {{ t.nombre }}</span>
-    </section>
+  <!-- Indicateurs -->
+  <div class="indicateurs">
+    <div class="card ind">
+      <span class="ind-label">Actions {{ periodeCourte }}</span>
+      <span class="ind-valeur">{{ compact(stats?.compteurs?.total) }}</span>
+      <span class="ind-sous">{{ compact(stats?.compteurs?.connexions) }} connexion(s) · {{ compact(stats?.compteurs?.utilisateurs) }} utilisateur(s)</span>
+    </div>
+    <button type="button" class="card ind ind-erreurs" [class.zero]="!stats?.compteurs?.erreurs" (click)="showErrors()" title="Afficher seulement les erreurs">
+      <span class="ind-label">Erreurs {{ periodeCourte }}</span>
+      <span class="ind-valeur">{{ compact(stats?.compteurs?.erreurs) }}</span>
+      <span class="ind-sous">dont {{ compact(stats?.compteurs?.erreurs_serveur) }} erreur(s) serveur · {{ compact(stats?.compteurs?.connexions_echouees) }} connexion(s) refusée(s)</span>
+    </button>
+    <div class="card ind">
+      <span class="ind-label">Projets concernés</span>
+      <span class="ind-valeur">{{ compact(stats?.compteurs?.projets) }}</span>
+      <span class="ind-sous">Durée moyenne d’une action : {{ compact(stats?.compteurs?.duree_moyenne) }} ms</span>
+    </div>
+  </div>
 
-    <!-- Filtres -->
-    <form class="filter-bar mx-3" (submit)="$event.preventDefault(); applyFilters()" aria-label="Filtrer le journal">
-      <div class="search-input-wrapper">
-        <i class="bi bi-person" aria-hidden="true"></i>
-        <input type="search" name="user" [(ngModel)]="filters.user" class="form-control" placeholder="Utilisateur…" aria-label="Filtrer par utilisateur">
-      </div>
-      <div class="search-input-wrapper">
-        <i class="bi bi-search" aria-hidden="true"></i>
-        <input type="search" name="action" [(ngModel)]="filters.action" class="form-control" placeholder="Action (ex. notes, émargement)…" aria-label="Filtrer par action">
-      </div>
-      <label class="form-label mb-0 small" for="mon-from">Du</label>
-      <input id="mon-from" type="date" name="from" [(ngModel)]="filters.from" class="form-control date-input">
-      <label class="form-label mb-0 small" for="mon-to">au</label>
-      <input id="mon-to" type="date" name="to" [(ngModel)]="filters.to" class="form-control date-input">
-      <label class="form-check mb-0">
-        <input class="form-check-input" type="checkbox" name="errors" [(ngModel)]="filters.errors" (ngModelChange)="applyFilters()">
-        <span class="form-check-label">Erreurs et refus seulement</span>
-      </label>
-      <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-funnel" aria-hidden="true"></i> Filtrer</button>
-      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="resetFilters()">Réinitialiser</button>
-    </form>
+  <!-- Filtres -->
+  <div class="toolbar">
+    <div class="search-input-wrapper search">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" class="form-control" [(ngModel)]="filters.q" (ngModelChange)="rechercher()" placeholder="Utilisateur ou projet…" aria-label="Rechercher un utilisateur ou un projet" />
+    </div>
+    <select class="form-select filtre" [(ngModel)]="filters.route" (ngModelChange)="appliquer()" aria-label="Action">
+      <option value="">Toutes les actions</option>
+      @for (a of actions; track a.route) { <option [value]="a.route">{{ a.label }}</option> }
+    </select>
+    <select class="form-select filtre" [(ngModel)]="filters.statut" (ngModelChange)="appliquer()" aria-label="Statut">
+      <option value="">Tous les statuts</option>
+      <option value="ok">Réussie</option>
+      <option value="erreur">Erreur</option>
+    </select>
+    @if (filtresActifs) { <button type="button" class="btn btn-ghost btn-sm" (click)="resetFilters()">Effacer les filtres</button> }
+  </div>
 
-    <!-- Journal -->
-    <div class="card mx-3 overflow-hidden">
-      <div class="table-responsive">
-        <table class="table mb-0 log-table">
-          <thead>
+  @if (loading && !logs) {
+    <p class="muted" role="status">Chargement du journal…</p>
+  } @else if (!logs?.results?.length) {
+    <div class="empty-state">
+      <div class="empty-state-icon"><i class="bi bi-activity" aria-hidden="true"></i></div>
+      <p class="empty-state-title">Aucune entrée</p>
+      <p class="empty-state-desc">{{ filtresActifs ? 'Aucune action ne correspond à ces filtres.' : 'Aucune action enregistrée sur cette période.' }}</p>
+    </div>
+  } @else {
+    <div class="card table-card" [class.attenue]="loading">
+      <table class="table mb-0">
+        <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Utilisateur</th><th scope="col">Projet</th><th scope="col">Statut</th><th scope="col"><span class="visually-hidden">Détail</span></th></tr></thead>
+        <tbody>
+          @for (r of logs!.results; track r.id) {
             <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Utilisateur</th>
-              <th scope="col">Action</th>
-              <th scope="col">Résultat</th>
-              <th scope="col" class="num">Durée</th>
-              <th scope="col">IP</th>
+              <td class="c-date">{{ dateHeure(r.date) }}</td>
+              <td class="c-action">{{ r.action }}</td>
+              <td class="c-sec">{{ r.utilisateur || '—' }}</td>
+              <td class="c-sec">{{ r.projet || '—' }}</td>
+              <td>
+                @if (estErreur(r.statut)) {
+                  <span class="badge badge-danger" [title]="statusLabel(r.statut)"><i class="bi bi-x-circle" aria-hidden="true"></i> Erreur</span>
+                } @else {
+                  <span class="badge badge-success"><i class="bi bi-check-circle" aria-hidden="true"></i> Réussie</span>
+                }
+              </td>
+              <td class="c-detail"><button type="button" class="btn btn-ghost btn-sm" (click)="detail = r" [attr.aria-label]="'Détail : ' + r.action + ' du ' + dateHeure(r.date)">Détail</button></td>
             </tr>
-          </thead>
-          <tbody>
-            @for (row of logs?.results; track row.id) {
-              <tr [class.row-error]="row.statut >= 400">
-                <td class="num nowrap">{{ dateHeure(row.date) }}</td>
-                <td>{{ row.utilisateur || '—' }}</td>
-                <td>
-                  <span class="fw-500">{{ row.action }}</span>
-                  <span class="d-block small text-secondary-custom path">{{ row.methode }} {{ row.chemin }}</span>
-                </td>
-                <td>
-                  <span class="status" [attr.data-kind]="statusKind(row.statut)">
-                    <i class="bi" [class.bi-check-circle-fill]="statusKind(row.statut) === 'ok'" [class.bi-slash-circle-fill]="statusKind(row.statut) === 'refus'"
-                       [class.bi-x-octagon-fill]="statusKind(row.statut) === 'erreur'" aria-hidden="true"></i>
-                    {{ statusLabel(row.statut) }} <span class="text-secondary-custom">({{ row.statut }})</span>
-                  </span>
-                  <span *ngIf="row.message" class="d-block small text-secondary-custom">{{ message(row) }}</span>
-                </td>
-                <td class="num">{{ row.duree }} ms</td>
-                <td class="small text-secondary-custom">{{ row.ip || '—' }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <div *ngIf="logs && !logs.results.length" class="empty-state" role="status">
-        <div class="empty-state-icon"><i class="bi bi-journal-check" aria-hidden="true"></i></div>
-        <p class="empty-state-title">Aucune entrée</p>
-        <p class="empty-state-desc">Aucune action ne correspond à ces filtres.</p>
-      </div>
-    </div>
-
-    <div class="pagination-wrapper" *ngIf="logs && (logs.totalPages ?? 0) > 1">
-      <nav aria-label="Pages du journal">
-        <ul class="pagination">
-          <li class="page-item" [class.disabled]="(logs.currentPage ?? 0) === 0">
-            <a class="page-link" role="button" (click)="paginate((logs.currentPage ?? 0) - 1)" aria-label="Page précédente"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
-          </li>
-          <li class="page-item" *ngIf="pages()[0] > 1"><a class="page-link" role="button" (click)="paginate(0)">1</a></li>
-          <li class="page-item disabled" *ngIf="pages()[0] > 2"><span class="page-link">…</span></li>
-          @for (p of pages(); track p) {
-            <li class="page-item" [class.active]="p - 1 == logs.currentPage"><a class="page-link" role="button" (click)="paginate(p - 1)">{{ p }}</a></li>
           }
-          <li class="page-item disabled" *ngIf="pages()[pages().length - 1] < (logs.totalPages ?? 0) - 1"><span class="page-link">…</span></li>
-          <li class="page-item" *ngIf="pages()[pages().length - 1] < (logs.totalPages ?? 0)">
-            <a class="page-link" role="button" (click)="paginate((logs.totalPages ?? 1) - 1)">{{ logs.totalPages }}</a>
-          </li>
-          <li class="page-item" [class.disabled]="(logs.currentPage ?? 0) + 1 >= (logs.totalPages ?? 0)">
-            <a class="page-link" role="button" (click)="paginate((logs.currentPage ?? 0) + 1)" aria-label="Page suivante"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
-          </li>
-        </ul>
-      </nav>
-      <p class="form-text text-center mb-0">{{ logs.totalItems }} entrée(s) · page {{ (logs.currentPage ?? 0) + 1 }} sur {{ logs.totalPages }}</p>
+        </tbody>
+      </table>
     </div>
-  </main>
+    <div class="bas">
+      <p class="muted mb-0">{{ compact(logs!.totalItems) }} entrée(s)</p>
+      @if (nbPages > 1) {
+        <nav aria-label="Pages du journal">
+          <ul class="pagination mb-0">
+            <li class="page-item" [class.disabled]="page === 0"><button type="button" class="page-link" (click)="paginate(page - 1)" [disabled]="page === 0" aria-label="Page précédente"><i class="bi bi-chevron-left" aria-hidden="true"></i></button></li>
+            <li class="page-item disabled"><span class="page-link">{{ page + 1 }} / {{ nbPages }}</span></li>
+            <li class="page-item" [class.disabled]="page + 1 >= nbPages"><button type="button" class="page-link" (click)="paginate(page + 1)" [disabled]="page + 1 >= nbPages" aria-label="Page suivante"><i class="bi bi-chevron-right" aria-hidden="true"></i></button></li>
+          </ul>
+        </nav>
+      }
+    </div>
+  }
+  <!-- Demandes de devis (page publique) -->
+  <section class="card devis" aria-labelledby="t-devis">
+    <button type="button" class="devis-tete" (click)="devisOuverts = !devisOuverts" [attr.aria-expanded]="devisOuverts" aria-controls="devis-liste">
+      <h2 id="t-devis"><i class="bi bi-building" aria-hidden="true"></i> Demandes de devis</h2>
+      @if (devisATraiter) { <span class="badge badge-warning">{{ devisATraiter }} à traiter</span> }
+      @else { <span class="muted">{{ devis.length ? 'Toutes traitées' : 'Aucune demande' }}</span> }
+      <i class="bi" [class.bi-chevron-down]="!devisOuverts" [class.bi-chevron-up]="devisOuverts" aria-hidden="true"></i>
+    </button>
+    @if (devisOuverts) {
+      <div id="devis-liste">
+        @if (!devis.length) {
+          <p class="muted mb-0">Les demandes envoyées depuis la page publique (offre Établissement) apparaîtront ici.</p>
+        } @else {
+          <div class="table-responsive">
+            <table class="table mb-0">
+              <thead><tr><th scope="col">Date</th><th scope="col">Établissement</th><th scope="col">Membres / an</th><th scope="col">Contact</th><th scope="col">État</th></tr></thead>
+              <tbody>
+                @for (d of devis; track d.id) {
+                  <tr [class.attenue]="d.traitee">
+                    <td>{{ dateHeure(d.date) }}</td>
+                    <td><strong>{{ d.etablissement }}</strong></td>
+                    <td>{{ d.membres }}</td>
+                    <td>{{ d.contact }}</td>
+                    <td>
+                      <button type="button" class="btn btn-sm" [class.btn-secondary]="d.traitee" [class.btn-primary]="!d.traitee" (click)="basculerTraitee(d)">
+                        {{ d.traitee ? 'Traitée' : 'Marquer traitée' }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+  </section>
+</main>
 
-  <app-foot></app-foot>
-</div>
+<!-- Détail -->
+<app-dialog [open]="!!detail" [title]="detail?.action ?? 'Détail'" icon="bi-activity" [tone]="detail && estErreur(detail.statut) ? 'danger' : 'neutral'" (closed)="detail = undefined">
+  @if (detail; as d) {
+    <dl class="detail">
+      <dt>Action</dt><dd>{{ d.action }}</dd>
+      <dt>Date</dt><dd>{{ dateHeure(d.date) }}</dd>
+      <dt>Utilisateur</dt><dd>{{ d.utilisateur || '—' }}</dd>
+      <dt>Projet</dt><dd>{{ d.projet || '—' }}</dd>
+      <dt>Statut</dt><dd><span [class.err]="estErreur(d.statut)">{{ statusLabel(d.statut) }}</span> <small class="muted">(HTTP {{ d.statut }})</small></dd>
+      <dt>Message</dt><dd>{{ message(d) || '—' }}</dd>
+      <dt>Durée</dt><dd>{{ d.duree }} ms</dd>
+      <dt>Adresse IP</dt><dd>{{ d.ip || '—' }}</dd>
+      <dt>Requête</dt><dd><code>{{ d.methode }} {{ d.chemin }}</code></dd>
+    </dl>
+  }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="copier()"><i class="bi bi-clipboard" aria-hidden="true"></i> Copier le détail</button>
+    <button type="button" class="btn btn-primary" (click)="detail = undefined">Fermer</button>
+  </div>
+</app-dialog>

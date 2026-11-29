@@ -2013,3 +2013,7 @@ textarea:focus-visible {
     padding-bottom: calc(var(--bottombar-height) + 12px + env(safe-area-inset-bottom)) !important;
   }
 }
+
+/* Connexion : liens « Créer un compte » et « Découvrir Groopoo » */
+.signin-links { margin: 16px 0 0; text-align: center; font-size: .875rem; color: var(--color-text-secondary); }
+.signin-links a { color: var(--color-accent); font-weight: 700; }

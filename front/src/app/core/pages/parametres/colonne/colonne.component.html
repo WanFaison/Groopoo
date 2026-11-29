@@ -1,0 +1,46 @@
+<section class="card colonne" [attr.aria-label]="titre()">
+  <header class="col-tete">
+    <div class="col-titres">
+      <h2>{{ titre() }}</h2>
+      @if (sousTitre()) { <p>{{ sousTitre() }}</p> }
+    </div>
+    <button type="button" class="btn btn-primary btn-sm btn-ajout" (click)="ajouter.emit()" [disabled]="!ajoutActif()"
+            [title]="ajoutTitre()" [attr.aria-label]="ajoutTitre()">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i> Ajouter
+    </button>
+  </header>
+
+  @if (attente()) {
+    <p class="col-attente"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{ attente() }}</p>
+  } @else {
+    <div class="search-input-wrapper col-filtre">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" class="form-control form-control-sm" [value]="filtre()" (input)="filtre.set($any($event.target).value)"
+             [attr.aria-label]="'Filtrer : ' + titre()" placeholder="Filtrer…" />
+    </div>
+    @if (chargement()) {
+      <p class="col-vide" role="status">Chargement…</p>
+    } @else if (!visibles().length) {
+      <p class="col-vide">{{ filtre() ? 'Aucun résultat.' : vide() }}</p>
+    } @else {
+      <ul class="col-liste">
+        @for (i of visibles(); track i.id) {
+          <li [class.choisi]="selectionnable() && i.id === choisi()">
+            @if (selectionnable()) {
+              <button type="button" class="ligne" (click)="choisir.emit(i)" [attr.aria-pressed]="i.id === choisi()">
+                <i class="bi" [class]="icone()" aria-hidden="true"></i><span>{{ i.libelle }}</span>
+                <i class="bi bi-chevron-right chev" aria-hidden="true"></i>
+              </button>
+            } @else {
+              <span class="ligne"><i class="bi" [class]="icone()" aria-hidden="true"></i><span>{{ i.libelle }}</span></span>
+            }
+            <span class="ligne-actions">
+              <button type="button" class="btn-icone" (click)="modifier.emit(i)" [attr.aria-label]="'Modifier ' + i.libelle" title="Modifier"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+              <button type="button" class="btn-icone danger" (click)="supprimer.emit(i)" [attr.aria-label]="'Supprimer ' + i.libelle" title="Supprimer"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+            </span>
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>

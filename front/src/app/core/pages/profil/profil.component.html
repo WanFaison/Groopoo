@@ -1,0 +1,59 @@
+<main class="page-content-wide profil">
+  <header class="p-tete">
+    <span class="avatar" aria-hidden="true">{{ (user?.username || '?').charAt(0).toUpperCase() }}</span>
+    <div>
+      <h1>Mon profil</h1>
+      <p>{{ roleLibelle }}@if (ecoles) { · {{ ecoles }} }</p>
+    </div>
+  </header>
+
+  <form class="card fiche" (submit)="$event.preventDefault(); enregistrer()" novalidate>
+    <h2>Identifiants de connexion</h2>
+
+    <div class="champ">
+      <label class="form-label" for="p-user">Nom d’utilisateur</label>
+      <input id="p-user" name="username" class="form-control" [(ngModel)]="username" autocomplete="username" maxlength="100"
+             [attr.aria-invalid]="champ === 'username' || null" />
+    </div>
+
+    <div class="champ">
+      <label class="form-label" for="p-nouveau">Nouveau mot de passe <small class="muted">(laissez vide pour le garder)</small></label>
+      <div class="mdp">
+        <input id="p-nouveau" name="nouveau" [type]="voir ? 'text' : 'password'" class="form-control" [(ngModel)]="nouveau"
+               autocomplete="new-password" aria-describedby="p-force p-regle" [attr.aria-invalid]="champ === 'nouveau' || null" />
+        <button type="button" class="btn-voir" (click)="voir = !voir" [attr.aria-pressed]="voir" [attr.aria-label]="voir ? 'Masquer les mots de passe' : 'Afficher les mots de passe'">
+          <i class="bi" [class.bi-eye]="!voir" [class.bi-eye-slash]="voir" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="force" id="p-force" aria-live="polite">
+        <span class="segments" aria-hidden="true">
+          @for (i of [1, 2, 3, 4]; track i) { <span [class]="'seg' + (force.score >= i ? ' on s' + force.score : '')"></span> }
+        </span>
+        <span class="force-label">{{ force.label }}</span>
+      </div>
+      <p class="form-text" id="p-regle">{{ min }} caractères minimum. Mélangez majuscules, minuscules, chiffres et symboles pour un mot de passe plus solide.</p>
+    </div>
+
+    <div class="champ">
+      <label class="form-label" for="p-conf">Confirmation du nouveau mot de passe</label>
+      <input id="p-conf" name="confirmation" [type]="voir ? 'text' : 'password'" class="form-control" [(ngModel)]="confirmation"
+             autocomplete="new-password" [disabled]="!nouveau" [attr.aria-invalid]="champ === 'confirmation' || null" />
+      @if (nouveau && confirmation && confirmation !== nouveau) { <p class="form-text err">Les deux mots de passe sont différents.</p> }
+    </div>
+
+    <div class="champ identite">
+      <label class="form-label" for="p-actuel">Mot de passe actuel</label>
+      <p class="form-text mt-0">Confirmez votre identité pour modifier votre compte.</p>
+      <input id="p-actuel" name="actuel" [type]="voir ? 'text' : 'password'" class="form-control" [(ngModel)]="actuel"
+             autocomplete="current-password" [attr.aria-invalid]="champ === 'actuel' || null" />
+    </div>
+
+    @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+    <p class="form-text">Après l’enregistrement, vous serez déconnecté pour vous reconnecter avec vos nouveaux identifiants.</p>
+
+    <div class="actions">
+      <button type="button" class="btn btn-secondary" (click)="annuler()" [disabled]="enCours || (!modifie && !actuel)">Annuler</button>
+      <span [title]="raison"><button type="submit" class="btn btn-primary" [disabled]="!!raison || enCours">{{ enCours ? 'Enregistrement…' : 'Enregistrer' }}</button></span>
+    </div>
+  </form>
+</main>

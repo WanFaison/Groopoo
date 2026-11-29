@@ -1,0 +1,264 @@
+.emargement {
+  padding-top: 1.25rem;
+}
+.muted {
+  color: var(--color-text-secondary);
+}
+.small {
+  font-size: 0.8125rem;
+}
+.em-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.em-titre {
+  margin: 0 0 2px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.em-titre .muted {
+  font-weight: 500;
+  font-size: 1rem;
+}
+.em-head p {
+  font-size: 0.8125rem;
+}
+.em-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.btn-main {
+  height: 38px;
+  border-radius: 10px;
+}
+
+.em-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.em-layout.seul {
+  grid-template-columns: minmax(0, 1fr);
+}
+.card {
+  border-radius: 14px;
+}
+
+/* Pointage des coachs */
+.colonne-coachs {
+  position: sticky;
+  top: calc(var(--nav-height) + 16px);
+  padding: 14px;
+  max-height: calc(100vh - var(--nav-height) - 220px);
+  overflow-y: auto;
+}
+.cc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.cc-head h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.segment {
+  display: flex;
+  padding: 3px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: var(--brand-surface-2);
+}
+.segment button {
+  flex: 1;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.segment button.active {
+  background: var(--brand-petrol);
+  color: #fff;
+}
+.liste-coachs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.liste-coachs button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+}
+.liste-coachs button:hover {
+  background: var(--color-bg);
+}
+.liste-coachs button.actif {
+  background: var(--color-accent-light);
+}
+.lc-nom {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.lc-nom small {
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+.vide {
+  padding: 8px;
+  font-size: 0.8125rem;
+}
+
+/* Appel */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.coach-select {
+  width: auto;
+  max-width: 300px;
+}
+.search {
+  flex: 1 1 200px;
+  max-width: 300px;
+}
+.groupe {
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.g-titre {
+  margin: 0;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.table th {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+.table td {
+  vertical-align: middle;
+  font-size: 0.875rem;
+}
+tr.modifie {
+  background: var(--color-info-bg);
+}
+.m-nom {
+  font-weight: 600;
+}
+.m-nom small {
+  display: block;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+.m-classe {
+  color: var(--color-text-secondary);
+}
+.c-em {
+  width: 190px;
+  text-align: center;
+}
+.pa {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--brand-surface-2);
+}
+.pa button {
+  min-width: 72px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.pa .p.on {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+.pa .a.on {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+@media (max-width: 1023px) {
+  .em-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .colonne-coachs {
+    position: static;
+    max-height: 320px;
+  }
+}
+@media (max-width: 767px) {
+  .em-actions,
+  .btn-main {
+    width: 100%;
+  }
+  .btn-main {
+    height: 48px;
+  }
+  .coach-select,
+  .search {
+    max-width: none;
+    flex: 1 1 100%;
+  }
+  .table thead {
+    display: none;
+  }
+  .table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .table td {
+    padding: 0;
+    border: 0;
+  }
+  .m-nom {
+    grid-column: 1 / -1;
+  }
+  .m-classe {
+    display: none;
+  }
+  .c-em {
+    width: auto;
+  }
+  .pa button {
+    min-width: 0;
+    height: 44px;
+    padding: 0 10px;
+  }
+}

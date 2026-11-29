@@ -48,8 +48,10 @@ security:
     # Note: Only the *first* access control that matches will be used
     access_control:
         - { path: ^/api/login$, roles: PUBLIC_ACCESS }
+        # Page publique : demande de devis sans compte (limitée par adresse IP).
+        - { path: ^/api/public/devis$, roles: PUBLIC_ACCESS, methods: [POST] }
         - { path: ^/api/, roles: PUBLIC_ACCESS, methods: [OPTIONS] }
-        - { path: ^/api/(lister-users|add-user|reset-user-password|import-users|users-import-template|user-modif|add-annee|annee-modif|add-ecole|ecole-modif|add-theme|theme-modif|remove-empty-groups|permissions-catalogue|user-permissions|import-referentiel|coach-update|user-details|user-update|role-permissions|monitoring/logs|monitoring/stats)$, roles: ROLE_ADMIN }
+        - { path: ^/api/(lister-users|add-user|reset-user-password|import-users|users-import-template|user-modif|add-annee|annee-modif|add-ecole|ecole-modif|add-theme|theme-modif|remove-empty-groups|permissions-catalogue|user-permissions|import-referentiel|coach-update|user-details|user-update|role-permissions|monitoring/logs|monitoring/stats|monitoring/devis|monitoring/devis-traitee)$, roles: ROLE_ADMIN }
         # Les écritures sont contrôlées par App\EventSubscriber\PermissionSubscriber
         # (permissions octroyées par l'administrateur, sinon responsables uniquement).
         - { path: ^/api/, roles: IS_AUTHENTICATED_FULLY }

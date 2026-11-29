@@ -36,6 +36,12 @@ function dateCourte(d?: string | null): string {
   styleUrl: './rotation.component.css',
 })
 export class RotationComponent implements OnInit {
+  /** « Salle 102 » : on n'ajoute « Salle » que si le nom ne le contient pas déjà. */
+  nomSalle(libelle?: string | null): string {
+    if (!libelle) return 'sans salle';
+    return /^salle\b/i.test(libelle.trim()) ? libelle : `Salle ${libelle}`;
+  }
+
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private auth = inject(AuthServiceImpl);

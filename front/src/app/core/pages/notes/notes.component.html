@@ -1,168 +1,127 @@
-<div class="page-content-wide">
-
-  <!-- En-tête + actions -->
-  <div class="tools-bar">
-    <div class="tools-bar-left">
-      <div *ngIf="groupResponse" class="d-flex flex-column">
-        <h2 class="page-title mb-0">
-          <i class="bi bi-pencil-square text-accent me-2" aria-hidden="true"></i>
-          Notes — {{ groupResponse.results.at(0)?.listeT }}
-        </h2>
-        <p class="form-text mt-1 mb-0">
-          La note attribuée au groupe est affectée à tous les membres, puis ajustée selon les absences individuelles.
+<main class="page-content-wide notes" [class.avec-barre]="nbModifs">
+  <!-- Encadré permanent : état de l'émargement -->
+  <div class="encadre" role="note">
+    <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+    <div>
+      <p class="enc-titre">État de l’émargement avant la saisie</p>
+      @if (jours.length) {
+        <p class="enc-jours">
+          @for (j of jours; track j.id; let last = $last) {
+            <span [class.incomplet]="incomplete(j)" [class.futur]="futur(j)">J{{ $index + 1 }} {{ pointageJour(j) }}</span>@if (!last) { · }
+          }
         </p>
-      </div>
+      } @else {
+        <p class="enc-jours">Aucune journée pour l’instant.</p>
+      }
     </div>
-    <div class="tools-bar-right" *ngIf="!listeResponse?.results?.isArchived">
-      <button class="btn btn-primary" (click)="onSubmit()" [disabled]="listeResponse?.results?.isComplet">
-        <i class="bi bi-floppy" aria-hidden="true"></i>
-        Enregistrer les notes
-      </button>
-      <button (click)="printXls('results')" class="btn btn-secondary">
-        <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
-        Exporter notes
-      </button>
-      <button (click)="printXls('classes')" class="btn btn-secondary">
-        <i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i>
-        Par classe
-      </button>
-      <button *ngIf="!listeResponse?.results?.isComplet" class="btn btn-warning" data-bs-toggle="modal"
-        data-bs-target="#ynvModal">
-        <i class="bi bi-lock" aria-hidden="true"></i>
-        Verrouiller la liste
-      </button>
-      <button *ngIf="listeResponse?.results?.isComplet" class="btn btn-secondary"
-        (click)="archiverListe(liste, 'deverr')">
-        <i class="bi bi-unlock" aria-hidden="true"></i>
-        Déverrouiller
-      </button>
-    </div>
+    <button type="button" class="btn-link-action" (click)="voirEmargement()">Voir l’émargement</button>
   </div>
+  <p class="rappel"><i class="bi bi-info-circle" aria-hidden="true"></i> La note attribuée au groupe s’applique à tous ses membres, puis elle est ajustée selon les absences individuelles.</p>
 
-  <!-- Message statut -->
-  <div *ngIf="msg.length > 1" class="mx-3 mt-3">
-    <div class="alert alert-danger" role="alert">
-      <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
-      {{ msg }}
-    </div>
-  </div>
-
-  <!-- Filtres -->
-  <form class="filter-bar mx-3 mt-3" (submit)="$event.preventDefault(); applyFilters()" aria-label="Filtrer les groupes">
-    <div class="search-input-wrapper">
+  <!-- Barre -->
+  <div class="toolbar">
+    <div class="search-input-wrapper search">
       <i class="bi bi-search" aria-hidden="true"></i>
-      <input type="search" name="keyword" [(ngModel)]="keyword" class="form-control" placeholder="Nom du groupe…" aria-label="Rechercher un groupe">
+      <input type="search" class="form-control" [(ngModel)]="keyword" (ngModelChange)="filtrer()" placeholder="Groupe, coach ou salle…" aria-label="Rechercher un groupe" />
     </div>
-    <select name="coach" [(ngModel)]="coach" (ngModelChange)="applyFilters()" class="form-select" style="max-width: 220px;" aria-label="Filtrer par coach">
+    <select class="form-select filtre" [(ngModel)]="coach" (ngModelChange)="filtrer()" aria-label="Coach">
       <option [ngValue]="0">Tous les coachs</option>
-      <option *ngFor="let c of coachOptions" [ngValue]="c.id">{{ c.libelle }}</option>
+      @for (c of coachs; track c.id) { <option [ngValue]="c.id">{{ c.nom }}</option> }
     </select>
-    <select name="salle" [(ngModel)]="salle" (ngModelChange)="applyFilters()" class="form-select" style="max-width: 180px;" aria-label="Filtrer par salle">
+    <select class="form-select filtre" [(ngModel)]="salle" (ngModelChange)="filtrer()" aria-label="Salle">
       <option [ngValue]="0">Toutes les salles</option>
-      <option *ngFor="let s of salleOptions" [ngValue]="s.id">{{ s.libelle }}</option>
+      @for (s of salles; track s.id) { <option [ngValue]="s.id">{{ s.nom }}</option> }
     </select>
-    <select *ngIf="!coach && !salle" name="limit" [(ngModel)]="limit" (ngModelChange)="applyFilters()" class="form-select" style="max-width: 150px;" aria-label="Groupes par page">
-      <option [ngValue]="10">10 par page</option>
-      <option [ngValue]="25">25 par page</option>
-      <option [ngValue]="50">50 par page</option>
-      <option [ngValue]="200">Tous</option>
-    </select>
-    <button type="submit" class="btn btn-primary"><i class="bi bi-search me-1" aria-hidden="true"></i>Rechercher</button>
-    <button type="button" class="btn btn-outline-secondary" (click)="resetFilters()"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Réinitialiser</button>
-  </form>
-  <p class="form-text mx-3 mb-0" *ngIf="groupResponse">
-    {{ groupResponse.totalItems }} groupe(s){{ coach || salle ? ' — tous affichés' : '' }}.
-    <span *ngIf="notesForm.length">{{ notesForm.length }} note(s) modifiée(s), pensez à enregistrer.</span>
-  </p>
-
-  <!-- Tableau des notes -->
-  <div class="card mx-3 mt-3 overflow-hidden">
-    <div class="table-responsive"><table class="table mb-0">
-      <thead>
-        <tr>
-          <th>Groupe</th>
-          <th>Coach</th>
-          <th>Salle</th>
-          <th style="width: 200px;">Note (sur 20)</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let grp of groupResponse?.results; let i = index">
-          <td class="fw-500">{{ grp.libelle }}</td>
-          <td>{{ grp.coach || '—' }}</td>
-          <td>{{ grp.salle || '—' }}</td>
-          <td>
-            <input (input)="onNoteChange(grp.id, $event)" type="number" step="0.1" min="0" max="20" [value]="pendingNote(grp.id) ?? grp.note"
-              class="form-control" style="max-width: 120px;"
-              [disabled]="listeResponse?.results?.isComplet || listeResponse?.results?.isArchived" placeholder="0 – 20">
-          </td>
-        </tr>
-      </tbody>
-    </table></div>
-
-    <div *ngIf="!groupResponse?.results?.length" class="empty-state">
-      <div class="empty-state-icon"><i class="bi bi-clipboard" aria-hidden="true"></i></div>
-      <p class="empty-state-title">Aucun groupe</p>
+    <div class="segment" role="tablist" aria-label="Groupes affichés">
+      <button type="button" role="tab" [class.active]="vue === 'tous'" [attr.aria-selected]="vue === 'tous'" (click)="vue = 'tous'; filtrer()">Tous</button>
+      <button type="button" role="tab" [class.active]="vue === 'sans'" [attr.aria-selected]="vue === 'sans'" (click)="vue = 'sans'; filtrer()">Sans note <span class="count">{{ nbSansNote }}</span></button>
     </div>
+    <button type="button" class="btn btn-ghost btn-sm" (click)="allerFinalistes()">Aller aux finalistes <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+    @if (modifiable) {
+      <button type="button" class="btn btn-primary btn-main" (click)="enregistrer()" [disabled]="!nbModifs || !!nbErreurs || saving"
+              [title]="nbErreurs ? 'Corrigez les notes en rouge avant d’enregistrer.' : nbModifs ? '' : 'Aucune note modifiée.'">
+        <i class="bi bi-check2" aria-hidden="true"></i> {{ saving ? 'Enregistrement…' : 'Enregistrer les notes' }}@if (nbModifs) { ({{ nbModifs }}) }
+      </button>
+    }
   </div>
 
-  <!-- Pagination -->
-  <div class="pagination-wrapper" *ngIf="groupResponse && (groupResponse.totalPages ?? 0) > 1">
-    <nav aria-label="Pages des groupes">
-      <ul class="pagination">
-        <li class="page-item" [class.disabled]="(groupResponse.currentPage ?? 0) === 0">
-          <a class="page-link" role="button" (click)="paginate((groupResponse.currentPage ?? 0) - 1)" aria-label="Page précédente">
-            <i class="bi bi-chevron-left" aria-hidden="true"></i>
-          </a>
-        </li>
-        <li class="page-item" *ngIf="pages()[0] > 1"><a class="page-link" role="button" (click)="paginate(0)">1</a></li>
-        <li class="page-item disabled" *ngIf="pages()[0] > 2"><span class="page-link">…</span></li>
-        @for (item of pages(); track item) {
-        <li class="page-item" [class.active]="item - 1 == groupResponse.currentPage">
-          <a class="page-link" role="button" (click)="paginate(item - 1)" [attr.aria-current]="item - 1 == groupResponse.currentPage ? 'page' : null">{{ item }}</a>
-        </li>
-        }
-        <li class="page-item disabled" *ngIf="pages()[pages().length - 1] < (groupResponse.totalPages ?? 0) - 1"><span class="page-link">…</span></li>
-        <li class="page-item" *ngIf="pages()[pages().length - 1] < (groupResponse.totalPages ?? 0)">
-          <a class="page-link" role="button" (click)="paginate((groupResponse.totalPages ?? 1) - 1)">{{ groupResponse.totalPages }}</a>
-        </li>
-        <li class="page-item" [class.disabled]="(groupResponse.currentPage ?? 0) + 1 >= (groupResponse.totalPages ?? 0)">
-          <a class="page-link" role="button" (click)="paginate((groupResponse.currentPage ?? 0) + 1)" aria-label="Page suivante">
-            <i class="bi bi-chevron-right" aria-hidden="true"></i>
-          </a>
-        </li>
-      </ul>
-    </nav>
-    <p class="form-text text-center mb-0">Page {{ (groupResponse.currentPage ?? 0) + 1 }} sur {{ groupResponse.totalPages }}</p>
-  </div>
-
-</div>
-
-
-<!-- Modale Verrouiller -->
-<div class="modal fade" id="ynvModal" tabindex="-1" aria-labelledby="lockNotesLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="lockNotesLabel">
-          <i class="bi bi-lock me-2" aria-hidden="true"></i> Verrouiller la liste
-        </h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
-      </div>
-      <div class="modal-body">
-        <div class="alert alert-warning">
-          <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
-          Verrouiller cette liste signifie que l'événement est terminé.
-          <strong>Aucune modification ultérieure ne sera autorisée.</strong>
-        </div>
-        <p class="mb-0">Êtes-vous sûr de vouloir continuer ?</p>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-        <button (click)="archiverListe(liste, 'verr')" type="button" class="btn btn-warning">
-          <i class="bi bi-lock" aria-hidden="true"></i> Verrouiller
-        </button>
-      </div>
+  @if (chargement) {
+    <p class="muted" role="status">Chargement des groupes…</p>
+  } @else if (!filtres.length) {
+    <div class="empty-state">
+      <div class="empty-state-icon"><i class="bi" [class.bi-check2-circle]="vue === 'sans'" [class.bi-search]="vue !== 'sans'" aria-hidden="true"></i></div>
+      <p class="empty-state-title">{{ vue === 'sans' ? 'Tous les groupes ont une note' : 'Aucun résultat' }}</p>
+      <p class="empty-state-desc">{{ vue === 'sans' ? 'Il ne reste aucun groupe sans note dans ce filtre.' : 'Aucun groupe ne correspond. Modifiez ou effacez le texte saisi.' }}</p>
     </div>
+  } @else {
+    <div class="card table-card">
+      <table class="table mb-0">
+        <thead><tr><th scope="col">Groupe</th><th scope="col">Coach</th><th scope="col">Salle</th><th scope="col" class="c-note">Note /20</th></tr></thead>
+        <tbody>
+          @for (g of visibles; track g.id) {
+            <tr [class.modifie]="modifie(g)" [class.erreur]="enErreur(g)">
+              <td class="c-groupe">{{ g.libelle }}@if (sansNote(g) && !modifie(g)) { <span class="badge badge-warning">Sans note</span> }</td>
+              <td class="c-coach">{{ g.coach || '—' }}</td>
+              <td class="c-salle">{{ g.salle || '—' }}</td>
+              <td class="c-note">
+                <input type="text" inputmode="decimal" class="form-control note" [ngModel]="valeur(g)" (ngModelChange)="saisir(g, $event)"
+                       [disabled]="!modifiable || saving" [attr.aria-label]="'Note de ' + g.libelle + ' sur 20'"
+                       [attr.aria-invalid]="enErreur(g) ? true : null" [attr.aria-describedby]="enErreur(g) ? 'err-' + g.id : null" placeholder="—" />
+                @if (enErreur(g)) {
+                  <span class="msg err" [id]="'err-' + g.id">La note doit être comprise entre 0 et 20.</span>
+                } @else if (modifie(g)) {
+                  <span class="msg mod">modifiée</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="bas">
+      <label class="par-page">Lignes par page
+        <select class="form-select form-select-sm" [(ngModel)]="parPage" (ngModelChange)="filtrer()">
+          @for (n of [10, 25, 50, 100]; track n) { <option [ngValue]="n">{{ n }}</option> }
+        </select>
+      </label>
+      @if (nbPages > 1) {
+        <nav aria-label="Pages des groupes">
+          <ul class="pagination mb-0">
+            <li class="page-item" [class.disabled]="page === 0"><button type="button" class="page-link" (click)="page = page - 1" [disabled]="page === 0" aria-label="Page précédente"><i class="bi bi-chevron-left" aria-hidden="true"></i></button></li>
+            <li class="page-item disabled"><span class="page-link">{{ page + 1 }} / {{ nbPages }}</span></li>
+            <li class="page-item" [class.disabled]="page + 1 >= nbPages"><button type="button" class="page-link" (click)="page = page + 1" [disabled]="page + 1 >= nbPages" aria-label="Page suivante"><i class="bi bi-chevron-right" aria-hidden="true"></i></button></li>
+          </ul>
+        </nav>
+      }
+    </div>
+  }
+</main>
+
+<!-- Barre collante tant qu'il reste des modifications -->
+@if (nbModifs) {
+  <div class="barre-modifs" role="status">
+    <span><strong>{{ nbModifs }} modification(s) non enregistrée(s)</strong>@if (nbErreurs) { · <span class="err">{{ nbErreurs }} erreur(s) à corriger</span> }</span>
+    <button type="button" class="btn btn-ghost btn-sm" (click)="annuler()" [disabled]="saving">Annuler les modifications</button>
+    <button type="button" class="btn btn-primary btn-sm" (click)="enregistrer()" [disabled]="!!nbErreurs || saving">Enregistrer</button>
   </div>
-</div>
+}
+
+<!-- Avertissement : une fois par connexion -->
+<app-dialog [open]="avertissement" title="Avant d’attribuer les notes" icon="bi-clipboard-check" tone="warning" (closed)="fermerAvertissement()">
+  <p>Vérifiez que toutes les absences sont enregistrées dans l’émargement.
+    @if (derniereJournee?.pointage; as p) { <strong>{{ derniereJournee!.libelle }} : {{ p.faits }} coachs sur {{ p.attendus }} ont pointé.</strong> }</p>
+  <p class="small muted mb-0">Ce message ne s’affiche qu’à la première visite, jusqu’à votre prochaine connexion.</p>
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="voirEmargement()">Voir l’émargement</button>
+    <button type="button" class="btn btn-primary" (click)="fermerAvertissement()">Compris</button>
+  </div>
+</app-dialog>
+
+<!-- Quitter avec des modifications -->
+<app-dialog [open]="quitter" title="Quitter sans enregistrer ?" icon="bi-exclamation-triangle" tone="warning" (closed)="repondreQuitter('rester')">
+  <p class="mb-0">{{ nbModifs }} note(s) modifiée(s) ne sont pas enregistrées.@if (nbErreurs) { Corrigez d’abord {{ nbErreurs }} note(s) en erreur pour pouvoir les enregistrer. }</p>
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="repondreQuitter('quitter')">Quitter sans enregistrer</button>
+    <button type="button" class="btn btn-primary" (click)="repondreQuitter('enregistrer')" [disabled]="!!nbErreurs || saving">Enregistrer et continuer</button>
+  </div>
+</app-dialog>

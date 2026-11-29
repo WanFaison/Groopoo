@@ -133,6 +133,31 @@ class JourController extends AbstractController
         return $user instanceof \App\Entity\User ? $user : null;
     }
 
+    /**
+     * « Modifier la date… » d'une journée. Les journées sont renumérotées dans l'ordre des dates.
+     * Refusé si une autre journée du projet a déjà cette date.
+     */
+    #[Route('/api/jour-date', name: 'api_jour_date', methods: ['PATCH'])]
+    public function changerDate(Request $request): JsonResponse
+    {
+        $data = $request->toArray();
+        $jour = $this->jourRepository->find((int) ($data['jour'] ?? 0)) ?? throw $this->createNotFoundException('Journée introuvable');
+        $date = \DateTime::createFromFormat('!Y-m-d', (string) ($data['date'] ?? ''));
+        if (!$date || $date->format('Y-m-d') !== ($data['date'] ?? null)) {
+            throw new \InvalidArgumentException('Date invalide.');
+        }
+        $liste = $jour->getListe();
+        foreach ($liste->getJours() as $j) {
+            if ($j !== $jour && !$j->isArchived() && $j->getDate()?->format('Y-m-d') === $date->format('Y-m-d')) {
+                throw new \InvalidArgumentException('Une autre journée du projet a déjà cette date.');
+            }
+        }
+        $jour->setDate($date);
+        $this->jourRepository->addOrUpdate($jour);
+        $this->reOrderJours($this->jourRepository->findAllByListeAndUnarchived($liste));
+        return RestResponse::requestResponse('Date de la journée modifiée.', 0, JsonResponse::HTTP_OK);
+    }
+
     #[Route('/api/jour-modif', name: 'api_jour_modif', methods: ['PATCH'])]
     public function archiveJr(Request $request): JsonResponse
     {

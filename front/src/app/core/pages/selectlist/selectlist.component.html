@@ -102,7 +102,7 @@
                     @if (coachsInconnus.length > 5) { <li>… et {{ coachsInconnus.length - 5 }} autre(s)</li> }
                   </ul>
                   @if (isAdmin) {
-                    <a routerLink="/app/form-user" class="btn-link-action">Créer les comptes</a>
+                    <a routerLink="/app/utilisateurs" class="btn-link-action">Créer les comptes</a>
                   } @else {
                     <p class="mt-1">Demandez à un administrateur de créer ces comptes coach.</p>
                   }

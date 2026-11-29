@@ -1,57 +1,117 @@
-<div class="page-content-wide">
-  <div class="tools-bar">
-    <div>
-      <h1 class="page-title">Thématiques — {{ details?.libelle }}</h1>
-      <p class="text-muted">Attribuez une thématique à chaque groupe. Une même thématique peut être utilisée par plusieurs groupes.</p>
-    </div>
+<main class="page-content-wide thematiques">
+  @if (loading) {
+    <p role="status" class="muted">Chargement des thématiques et des groupes…</p>
+  }
+  @if (error) {
+    <div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> {{ error }}</div>
+  }
+  @if (details && !canEdit) {
+    <div class="encadre"><i class="bi bi-eye" aria-hidden="true"></i><p>Ce projet est en consultation seule.</p></div>
+  }
+
+  @if (!loading && details) {
+    <!-- Répartition aléatoire -->
+    <section class="card bloc" aria-labelledby="titre-repartition">
+      <div class="bloc-head">
+        <div>
+          <h2 id="titre-repartition">Répartition aléatoire</h2>
+          <p class="muted">Cochez les thématiques à répartir : chaque groupe en reçoit une, de façon équilibrée.</p>
+        </div>
+        <a routerLink="/app/donnees" class="lien-gerer"><i class="bi bi-gear" aria-hidden="true"></i> Gérer les thématiques</a>
+      </div>
+      @if (themes.length) {
+        <div class="choix" role="group" aria-label="Thématiques à répartir">
+          @for (t of themes; track t.id) {
+            <label class="choix-theme" [class.coche]="selected.includes(t.id)">
+              <input type="checkbox" [checked]="selected.includes(t.id)" (change)="toggle(t.id, $any($event.target).checked)" [disabled]="!canEdit || saving" />
+              <span>{{ t.libelle }}</span>
+              <span class="nb" [attr.aria-label]="compte(t.id) + ' groupe(s)'">{{ compte(t.id) }}</span>
+            </label>
+          }
+        </div>
+      } @else {
+        <p class="muted">Aucune thématique disponible. Ajoutez-en dans Paramètres › Pédagogie.</p>
+      }
+      @if (selected.length > groups.length && groups.length) {
+        <p class="muted small">Il y a plus de thématiques que de groupes : seules certaines seront tirées au sort.</p>
+      }
+      <span class="tip" [attr.data-tip]="raisonAppliquer || null">
+        <button type="button" class="btn btn-secondary" (click)="demanderRepartition()" [disabled]="!!raisonAppliquer || saving">
+          <i class="bi bi-shuffle" aria-hidden="true"></i> Appliquer les thématiques
+        </button>
+      </span>
+      @if (raisonAppliquer && canEdit) { <p class="reason">{{ raisonAppliquer }}</p> }
+    </section>
+
+    <!-- Thématiques des groupes -->
+    <section class="card bloc" aria-labelledby="titre-groupes">
+      <div class="bloc-head">
+        <div>
+          <h2 id="titre-groupes">Thématiques des groupes</h2>
+          <p class="muted">{{ groups.length }} groupe(s) · {{ dejaAttribuees }} avec une thématique · {{ compte(null) }} sans thématique</p>
+        </div>
+        @if (canEdit) {
+          <div class="enregistrer">
+            @if (dirty) { <button type="button" class="btn btn-ghost btn-sm" (click)="annulerAjustements()" [disabled]="saving">Annuler les ajustements</button> }
+            <button type="button" class="btn btn-primary btn-main" (click)="saveChanges()" [disabled]="saving || !dirty"
+                    [title]="dirty ? '' : 'Modifiez la thématique d’un groupe pour activer l’enregistrement.'">
+              <i class="bi bi-check2" aria-hidden="true"></i> {{ saving ? 'Enregistrement…' : 'Enregistrer les ajustements' }}@if (dirty) { ({{ nbChanges }}) }
+            </button>
+          </div>
+        }
+      </div>
+
+      <div class="toolbar">
+        <div class="search-input-wrapper search">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input type="search" class="form-control" [(ngModel)]="keyword" (ngModelChange)="page = 0" placeholder="Groupe ou coach…" aria-label="Rechercher un groupe ou un coach" />
+        </div>
+        <select class="form-select filtre" [(ngModel)]="filtre" (ngModelChange)="page = 0" aria-label="Filtrer par thématique">
+          <option value="">Toutes les thématiques</option>
+          <option value="__aucune">Sans thématique</option>
+          @for (t of themes; track t.id) { <option [value]="'' + t.id">{{ t.libelle }}</option> }
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table mb-0">
+          <thead><tr><th scope="col">Groupe</th><th scope="col">Coach</th><th scope="col">Thématique</th></tr></thead>
+          <tbody>
+            @for (g of visible; track g.id) {
+              <tr [class.modifie]="changes[g.id] !== undefined">
+                <td class="col-groupe">{{ g.libelle }} @if (changes[g.id] !== undefined) { <span class="badge badge-info">Modifié</span> }</td>
+                <td class="col-coach">{{ g.coach || '—' }}</td>
+                <td class="col-theme">
+                  <select class="form-select form-select-sm" [attr.aria-label]="'Thématique de ' + g.libelle" [ngModel]="value(g)" (ngModelChange)="change(g, $event)" [disabled]="!canEdit || saving">
+                    <option [ngValue]="null">Aucune thématique</option>
+                    @if (g.themeId && !isActive(g.themeId)) { <option [disabled]="true" [ngValue]="g.themeId">{{ g.theme }} (archivée)</option> }
+                    @for (t of themes; track t.id) { <option [ngValue]="t.id">{{ t.libelle }}</option> }
+                  </select>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="3" class="vide">Aucun groupe ne correspond. Modifiez ou effacez le texte saisi.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (pages > 1) {
+        <nav class="pagination-wrapper" aria-label="Pages des groupes">
+          <ul class="pagination">
+            <li class="page-item" [class.disabled]="page === 0"><button type="button" class="page-link" (click)="page = page - 1" [disabled]="page === 0" aria-label="Page précédente"><i class="bi bi-chevron-left" aria-hidden="true"></i></button></li>
+            <li class="page-item disabled"><span class="page-link">{{ page + 1 }} / {{ pages }}</span></li>
+            <li class="page-item" [class.disabled]="page + 1 >= pages"><button type="button" class="page-link" (click)="page = page + 1" [disabled]="page + 1 >= pages" aria-label="Page suivante"><i class="bi bi-chevron-right" aria-hidden="true"></i></button></li>
+          </ul>
+        </nav>
+      }
+    </section>
+  }
+</main>
+
+<app-dialog [open]="confirmation" title="Répartir les thématiques ?" icon="bi-shuffle" tone="warning" (closed)="confirmation = false">
+  <p class="mb-0">Les thématiques déjà attribuées seront remplacées ({{ dejaAttribuees }} groupe(s) concerné(s)).</p>
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="confirmation = false">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="applyRandom()" [disabled]="saving">Appliquer les thématiques</button>
   </div>
-  <p *ngIf="loading" role="status">Chargement des groupes…</p>
-  <div *ngIf="error" class="alert alert-danger" role="alert">{{ error }}</div>
-  <div *ngIf="success" class="alert alert-success" role="status">{{ success }}</div>
-  <div *ngIf="details && !canEdit" class="alert alert-info">Cette liste est en consultation seule.</div>
-
-  <section *ngIf="!loading && details" class="theme-panel" aria-labelledby="random-themes-title">
-    <h2 id="random-themes-title">Répartition aléatoire</h2>
-    <p class="text-muted">Choisissez les thématiques à répartir. Chaque groupe recevra une thématique, avec une répartition équilibrée.</p>
-    <div class="theme-choices">
-      <label *ngFor="let theme of themes" class="theme-choice">
-        <input type="checkbox" [checked]="selected.includes(theme.id)" (change)="toggle(theme.id, $any($event.target).checked)" [disabled]="!canEdit || saving">
-        {{ theme.libelle }}
-      </label>
-    </div>
-    <p *ngIf="!themes.length" class="text-muted">Aucune thématique disponible. Un administrateur peut en ajouter dans la base de données.</p>
-    <p *ngIf="selected.length > groups.length && groups.length" class="text-muted">Il y a plus de thématiques que de groupes : seules certaines seront tirées au sort.</p>
-    <button type="button" class="btn btn-primary" (click)="applyRandom()" [disabled]="!canEdit || saving || dirty || !selected.length || !groups.length">Appliquer les thématiques</button>
-    <p *ngIf="dirty" class="text-muted mt-2">Enregistrez vos ajustements avant de lancer une nouvelle répartition.</p>
-  </section>
-
-  <section *ngIf="!loading && details" class="theme-panel" aria-labelledby="group-themes-title">
-    <div class="theme-toolbar">
-      <div><h2 id="group-themes-title">Thématiques des groupes</h2><p class="text-muted">{{ groups.length }} groupe(s) · Choisissez une thématique pour ajuster un groupe.</p></div>
-      <button type="button" class="btn btn-primary" (click)="saveChanges()" [disabled]="!canEdit || saving || !dirty">{{ saving ? 'Enregistrement…' : 'Enregistrer les ajustements' }}</button>
-    </div>
-    <label for="group-theme-search">Rechercher un groupe</label>
-    <input id="group-theme-search" class="form-control mb-3" type="search" [(ngModel)]="keyword" (ngModelChange)="page = 0" placeholder="Nom du groupe…">
-    <div class="table-responsive">
-      <table class="table align-middle">
-        <thead><tr><th scope="col">Groupe</th><th scope="col">Thématique</th></tr></thead>
-        <tbody>
-          <tr *ngFor="let group of visible">
-            <td>{{ group.libelle }} <span *ngIf="changes[group.id] !== undefined" class="text-muted">· Modifié</span></td>
-            <td><select class="form-select" [attr.aria-label]="'Thématique de ' + group.libelle" [ngModel]="value(group)" (ngModelChange)="change(group, $event)" [disabled]="!canEdit || saving">
-              <option [ngValue]="null">Aucune thématique</option>
-              <option *ngIf="group.themeId && !isActive(group.themeId)" [disabled]="true" [ngValue]="group.themeId">{{ group.theme }}</option>
-              <option *ngFor="let theme of themes" [ngValue]="theme.id">{{ theme.libelle }}</option>
-            </select></td>
-          </tr>
-          <tr *ngIf="!filtered.length"><td colspan="2" class="text-muted">Aucun groupe à afficher.</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <nav *ngIf="pages > 1" class="theme-toolbar" aria-label="Pages des groupes">
-      <button class="btn btn-outline-secondary" [disabled]="page === 0" (click)="page = page - 1">Précédent</button>
-      <span>Page {{ page + 1 }} sur {{ pages }}</span>
-      <button class="btn btn-outline-secondary" [disabled]="page + 1 >= pages" (click)="page = page + 1">Suivant</button>
-    </nav>
-  </section>
-</div>
+</app-dialog>

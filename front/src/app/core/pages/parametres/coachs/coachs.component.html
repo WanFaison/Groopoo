@@ -1,0 +1,106 @@
+<div class="toolbar">
+  <div class="search-input-wrapper search">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <input type="search" class="form-control" [(ngModel)]="keyword" (ngModelChange)="rechercher()" placeholder="Nom, e-mail…" aria-label="Rechercher un coach" />
+  </div>
+  <select class="form-select filtre" [(ngModel)]="ecole" (ngModelChange)="page = 0; charger()" aria-label="Organisation">
+    <option [ngValue]="0">Toutes les organisations</option>
+    @for (e of ecoles; track e.id) { <option [ngValue]="e.id">{{ e.libelle }}</option> }
+  </select>
+  <button type="button" class="btn btn-primary btn-main" (click)="ouvrirFiche()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Ajouter un coach</button>
+</div>
+
+@if (chargement && !coachs.length) {
+  <p class="muted" role="status">Chargement des coachs…</p>
+} @else if (!coachs.length) {
+  <div class="empty-state">
+    <div class="empty-state-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></div>
+    <p class="empty-state-title">{{ keyword || ecole ? 'Aucun résultat' : 'Aucun coach' }}</p>
+    <p class="empty-state-desc">{{ keyword || ecole ? 'Modifiez la recherche ou le filtre.' : 'Ajoutez un coach ou importez un fichier Excel.' }}</p>
+  </div>
+} @else {
+  <div class="card table-card">
+    <table class="table mb-0">
+      <thead><tr><th scope="col">Nom</th><th scope="col">Téléphone</th><th scope="col">E-mail</th><th scope="col">Organisation</th><th scope="col" class="c-actions">Actions</th></tr></thead>
+      <tbody>
+        @for (c of coachs; track c.id) {
+          <tr>
+            <td class="c-nom">{{ c.nom }} {{ c.prenom }}</td>
+            <td class="c-sec">{{ telephone(c.tel) }}</td>
+            <td class="c-sec">{{ c.email || '—' }}</td>
+            <td class="c-sec">{{ c.ecole || '—' }}</td>
+            <td class="c-actions">
+              <button type="button" class="btn-icone" (click)="ouvrirFiche(c)" [attr.aria-label]="'Modifier ' + c.nom + ' ' + c.prenom" title="Modifier"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+              <button type="button" class="btn-icone danger" (click)="ouvrirSuppression(c)" [attr.aria-label]="'Supprimer ' + c.nom + ' ' + c.prenom" title="Supprimer"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="bas">
+    <p class="muted mb-0">{{ total }} coach(s)</p>
+    @if (nbPages > 1) {
+      <nav aria-label="Pages des coachs">
+        <ul class="pagination mb-0">
+          <li class="page-item" [class.disabled]="page === 0"><button type="button" class="page-link" (click)="allerPage(page - 1)" [disabled]="page === 0" aria-label="Page précédente"><i class="bi bi-chevron-left" aria-hidden="true"></i></button></li>
+          <li class="page-item disabled"><span class="page-link">{{ page + 1 }} / {{ nbPages }}</span></li>
+          <li class="page-item" [class.disabled]="page + 1 >= nbPages"><button type="button" class="page-link" (click)="allerPage(page + 1)" [disabled]="page + 1 >= nbPages" aria-label="Page suivante"><i class="bi bi-chevron-right" aria-hidden="true"></i></button></li>
+        </ul>
+      </nav>
+    }
+  </div>
+}
+
+<!-- Fiche coach -->
+<app-dialog [open]="fenetre === 'fiche'" [title]="cible ? 'Modifier ' + cible.nom + ' ' + cible.prenom : 'Ajouter un coach'" icon="bi-person-badge" (closed)="fermer()">
+  @if (cree) {
+    <div class="identifiants" role="status">
+      <p><strong>Identifiants du coach (affichés une seule fois)</strong></p>
+      <p>Identifiant : <code>{{ cree.username }}</code><br />Mot de passe initial : <code>{{ cree.initialPassword }}</code></p>
+      <p class="mb-0 small">Notez-les et transmettez-les au coach avant de fermer cette fenêtre.</p>
+    </div>
+  } @else {
+    <form class="fiche" (submit)="$event.preventDefault(); enregistrer()">
+      <div class="deux">
+        <div><label class="form-label" for="c-nom">Nom</label><input id="c-nom" name="nom" class="form-control" [(ngModel)]="form.nom" required /></div>
+        <div><label class="form-label" for="c-prenom">Prénom</label><input id="c-prenom" name="prenom" class="form-control" [(ngModel)]="form.prenom" required /></div>
+      </div>
+      <div><label class="form-label" for="c-email">E-mail</label><input id="c-email" name="email" type="email" class="form-control" [(ngModel)]="form.email" required placeholder="email@exemple.com" /></div>
+      <div><label class="form-label" for="c-tel">Téléphone <small class="muted">(facultatif)</small></label><input id="c-tel" name="tel" type="tel" class="form-control" [(ngModel)]="form.tel" placeholder="77 000 00 00" /></div>
+      <div>
+        <label class="form-label" for="c-ecole">Organisation</label>
+        <select id="c-ecole" name="ecole" class="form-select" [(ngModel)]="form.ecole">
+          <option [ngValue]="0">Choisir l’organisation…</option>
+          @for (e of ecoles; track e.id) { <option [ngValue]="e.id">{{ e.libelle }}</option> }
+        </select>
+      </div>
+      @if (!cible) {
+        <p class="rappel"><i class="bi bi-info-circle" aria-hidden="true"></i>
+          Pour pointer et faire l’appel, le coach a aussi besoin d’un compte Coach : il est créé avec cette fiche (identifiant et mot de passe affichés après l’ajout).
+          <a routerLink="/app/users">Gérer les comptes</a></p>
+      }
+      <button type="submit" hidden></button>
+    </form>
+  }
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    @if (cree) {
+      <button type="button" class="btn btn-primary" (click)="fenetre = null">J’ai noté les identifiants</button>
+    } @else {
+      <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+      <button type="button" class="btn btn-primary" (click)="enregistrer()" [disabled]="!ficheValide || enCours">{{ cible ? 'Enregistrer' : 'Ajouter le coach' }}</button>
+    }
+  </div>
+</app-dialog>
+
+<!-- Supprimer / Archiver un coach -->
+<app-dialog [open]="fenetre === 'supprimer'" [title]="'Supprimer ' + (cible?.nom ?? '') + ' ' + (cible?.prenom ?? '') + ' ?'" icon="bi-trash3" tone="danger" (closed)="fermer()">
+  <p>La suppression du compte est définitive. Si ce coach a déjà encadré des groupes, archivez-le plutôt : il n’apparaîtra plus dans les nouveaux projets, sans rien casser.</p>
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-secondary" (click)="archiver()" [disabled]="enCours">Archiver plutôt</button>
+    <button type="button" class="btn btn-danger" (click)="supprimer()" [disabled]="enCours">Supprimer</button>
+  </div>
+</app-dialog>

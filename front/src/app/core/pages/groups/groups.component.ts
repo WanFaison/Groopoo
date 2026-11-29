@@ -468,7 +468,7 @@ export class GroupsComponent implements OnInit {
     if (!this.jourChoisi || !this.coachEmargement?.coachId) return;
     localStorage.setItem('jrListe', String(this.jourChoisi));
     this.fenetre = null;
-    void this.router.navigate(['/app/projets', this.liste, 'journees', 'emargement'], { queryParams: { coach: this.coachEmargement.coachId } });
+    void this.router.navigate(['/app/projets', this.liste, 'journees', this.jourChoisi], { queryParams: { coach: this.coachEmargement.coachId } });
   }
 
   exporterCoach(b: BlocCoach): void {

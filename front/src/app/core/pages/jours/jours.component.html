@@ -1,179 +1,130 @@
-<div class="page-content-wide">
+<main class="page-content-wide journees">
+  <!-- Encadré d'alerte -->
+  @if (aVerifier; as j) {
+    <div class="alerte" role="status">
+      <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+      <p><strong>{{ j.libelle }} : {{ j.pointage!.attendus - j.pointage!.faits }} coach(s) n’ont pas encore pointé.</strong>
+        Les absences non saisies ne seront pas déduites des notes.</p>
+      @if (peutAppel) { <button type="button" class="btn-link-action" (click)="faireAppel(j)">Voir le détail</button> }
+    </div>
+  }
 
-  <!-- En-tête de la liste -->
-  <div class="tools-bar">
-    <div class="tools-bar-left">
-      <div *ngIf="listeResponse" class="d-flex align-items-center gap-2">
-        <h2 class="page-title mb-0">{{ listeResponse.results.libelle }}</h2>
-        <button *ngIf="!listeResponse?.results?.isArchived && !listeResponse?.results?.isComplet && user?.role != 'ROLE_VISITEUR' && user?.role != 'ROLE_COACH'"
-          class="btn-icon" data-bs-toggle="modal" data-bs-target="#modifModal"
-          (click)="libelle = listeResponse.results.libelle" title="Modifier le nom">
-          <i class="bi bi-pencil" aria-hidden="true"></i>
-        </button>
-      </div>
-    </div>
-    <div class="tools-bar-right"
-      *ngIf="!listeResponse?.results?.isArchived && user?.role != 'ROLE_VISITEUR' && user?.role != 'ROLE_COACH'">
-      <button *ngIf="!listeResponse?.results?.isComplet"
-        class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">
-        <i class="bi bi-plus-circle" aria-hidden="true"></i>
-        Nouvelle journée
+  <!-- Barre -->
+  <div class="toolbar">
+    <button type="button" class="btn btn-secondary btn-sm" (click)="exporterFeuilles()"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Feuilles d’émargement</button>
+    @if (user?.role !== 'ROLE_COACH' || peutAppel) {
+      <button type="button" class="btn btn-secondary btn-sm" (click)="attribuerNotes()"><i class="bi bi-pencil-square" aria-hidden="true"></i> Attribuer les notes</button>
+    }
+    @if (peutGerer) {
+      <button type="button" class="btn btn-primary btn-main" (click)="ouvrir('ajouter')" title="Ajouter une journée au projet">
+        <i class="bi bi-calendar-plus" aria-hidden="true"></i> Nouvelle journée
       </button>
-      <button class="btn btn-secondary" (click)="showNotes()">
-        <i class="bi bi-pencil-square" aria-hidden="true"></i>
-        Attribuer les notes
-      </button>
-    </div>
+    }
   </div>
 
-  <!-- Tableau des journées -->
-  <div class="card mx-3 mt-3 overflow-hidden">
-    <div class="table-responsive"><table class="table mb-0">
-      <thead>
-        <tr>
-          <th>Journée</th>
-          <th>Date</th>
-          <th>Pointage</th>
-          <th *ngIf="!listeResponse?.results?.isArchived && !listeResponse?.results?.isComplet"
-            style="width: 1%;">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (item of jourResponse?.results; track $index) {
-          <tr>
-            <td class="fw-500">{{ item.libelle }}</td>
-            <td class="text-secondary-custom">{{ item.date }}</td>
-            <td>
-              <ng-container *ngIf="item.pointage as p">
-                <span *ngIf="canPoint && p.moi.pointee" class="badge badge-success">
-                  <i class="bi bi-check2-circle" aria-hidden="true"></i> Vous avez pointé {{ quand(p.moi.le) }}
-                </span>
-                <span *ngIf="canPoint && !p.moi.pointee" class="badge badge-neutral">À pointer (vous)</span>
-                <details class="pointage-detail" *ngIf="p.attendus || p.pointes.length">
-                  <summary>
-                    <span [class.fw-semibold]="p.attendus && p.faits >= p.attendus">{{ p.faits }}/{{ p.attendus }} coach(s) ont pointé</span>
-                  </summary>
-                  <ul>
-                    <li *ngFor="let x of p.pointes">{{ x.nom }} — {{ quand(x.le) }}<span *ngIf="!x.coach" class="text-secondary-custom"> (hors coachs de la liste)</span></li>
-                    <li *ngIf="!p.pointes.length" class="text-secondary-custom">Personne n’a encore pointé.</li>
-                  </ul>
-                </details>
-              </ng-container>
-            </td>
-            <td *ngIf="!listeResponse?.results?.isArchived && !listeResponse?.results?.isComplet">
-              <div class="action-cell">
-                <button *ngIf="canPoint" type="button" class="btn btn-sm"
-                  [class.btn-success]="!item.pointage?.moi?.pointee" [class.btn-outline-secondary]="item.pointage?.moi?.pointee"
-                  (click)="togglePointage(item)" [disabled]="pointageBusy === item.id"
-                  [attr.aria-pressed]="!!item.pointage?.moi?.pointee">
-                  <i class="bi" [class.bi-check2-circle]="!item.pointage?.moi?.pointee" [class.bi-arrow-counterclockwise]="item.pointage?.moi?.pointee" aria-hidden="true"></i>
-                  {{ item.pointage?.moi?.pointee ? 'Annuler mon pointage' : 'Marquer pointée (moi)' }}
-                </button>
-                <button class="btn btn-sm btn-secondary" (click)="consAbs(item.id)">
-                  <i class="bi bi-clipboard-check" aria-hidden="true"></i>
-                  Marquer les absences
-                </button>
-                <button *ngIf="user?.role != 'ROLE_VISITEUR' && user?.role != 'ROLE_COACH'"
-                  class="btn btn-sm btn-danger"
-                  (click)="jrs = item.id"
-                  data-bs-toggle="modal" data-bs-target="#ynModal">
-                  <i class="bi bi-trash3" aria-hidden="true"></i>
-                  Supprimer
-                </button>
-              </div>
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table></div>
-
-    <!-- État vide -->
-    <div *ngIf="!jourResponse?.results?.length" class="empty-state">
+  <!-- Tableau -->
+  @if (chargement) {
+    <p class="muted" role="status">Chargement des journées…</p>
+  } @else if (!jours.length) {
+    <div class="empty-state">
       <div class="empty-state-icon"><i class="bi bi-calendar-x" aria-hidden="true"></i></div>
       <p class="empty-state-title">Aucune journée</p>
       <p class="empty-state-desc">Ajoutez une journée pour commencer les émargements.</p>
+      @if (peutGerer) { <button type="button" class="btn btn-primary" (click)="ouvrir('ajouter')"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Nouvelle journée</button> }
     </div>
-  </div>
-
-</div>
-
-
-<!-- Modale Modifier liste -->
-<div class="modal fade" id="modifModal" tabindex="-1" aria-labelledby="modifListeLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="modifListeLabel"><i class="bi bi-pencil me-2" aria-hidden="true"></i>Modifier le nom de la liste</h5>
-        <button (click)="libelle = ''; error = false;" type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
-      </div>
-      <div class="modal-body">
-        <label class="form-label" for="libelle">Libellé</label>
-        <input required id="libelle" #libelleInput="ngModel" [(ngModel)]="libelle"
-          name="libelle" class="form-control" placeholder="Entrez le nom…">
-        <div *ngIf="libelleInput.invalid && libelleInput.touched" class="form-text text-danger-custom">Le nom est requis.</div>
-        <div *ngIf="error" class="form-text text-danger-custom mt-1">Une liste de ce nom existe déjà.</div>
-      </div>
-      <div class="modal-footer">
-        <button (click)="libelle = ''; error = false;" type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-        <button (click)="modifEnt(liste, libelle)" type="button" class="btn btn-primary">
-          <i class="bi bi-check-lg" aria-hidden="true"></i> Modifier
-        </button>
-      </div>
+  } @else {
+    <div class="card table-card">
+      <table class="table mb-0">
+        <thead>
+          <tr>
+            <th scope="col">Journée</th>
+            <th scope="col">Date</th>
+            <th scope="col">Pointage des coachs</th>
+            @if (peutPointer) { <th scope="col">Mon pointage</th> }
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (j of jours; track j.id) {
+            <tr>
+              <td class="col-jour">{{ j.libelle }}</td>
+              <td class="col-date">{{ dateFr(j.date) }}</td>
+              <td class="col-pointage">
+                @if (j.pointage; as p) {
+                  <div class="barre" [class.complet]="p.attendus && p.faits >= p.attendus" [title]="infoPointage(j)">
+                    <span class="barre-fond"><span [style.width.%]="pct(j)"></span></span>
+                    <span class="barre-texte">{{ p.faits }}/{{ p.attendus }} coachs</span>
+                  </div>
+                }
+              </td>
+              @if (peutPointer) {
+                <td class="col-moi">
+                  @if (j.pointage?.moi?.pointee) {
+                    <span class="badge badge-success"><i class="bi bi-check2-circle" aria-hidden="true"></i> Pointée {{ quand(j.pointage!.moi.le) }}</span>
+                  } @else {
+                    <span class="badge badge-warning">À pointer (vous)</span>
+                  }
+                </td>
+              }
+              <td class="col-actions">
+                @if (peutAppel) {
+                  <button type="button" class="btn btn-primary btn-sm" (click)="faireAppel(j)"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Faire l’appel</button>
+                }
+                @if (peutPointer) {
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="togglePointage(j)" [disabled]="pointageBusy === j.id" [attr.aria-pressed]="!!j.pointage?.moi?.pointee">
+                    {{ j.pointage?.moi?.pointee ? 'Annuler mon pointage' : 'Marquer pointée (moi)' }}
+                  </button>
+                }
+                <div class="menu-wrap">
+                  <button type="button" class="btn-dots" (click)="basculerMenu(j.id, $event)" [attr.aria-expanded]="menu === j.id" aria-haspopup="menu"
+                          [attr.aria-label]="'Autres actions pour ' + j.libelle"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                  @if (menu === j.id) {
+                    <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
+                      @if (peutGerer) { <button role="menuitem" type="button" (click)="ouvrir('date', j)"><i class="bi bi-calendar-event" aria-hidden="true"></i> Modifier la date…</button> }
+                      <button role="menuitem" type="button" (click)="exporterFeuilles()"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Exporter la feuille d’émargement</button>
+                      @if (peutGerer) {
+                        <hr />
+                        <button role="menuitem" type="button" class="danger" (click)="ouvrir('supprimer', j)"><i class="bi bi-trash3" aria-hidden="true"></i> Supprimer la journée…</button>
+                      }
+                    </div>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
     </div>
-  </div>
-</div>
+  }
+</main>
 
-<!-- Modale Ajouter Journée -->
-<div class="modal fade" id="addModal" tabindex="-1" aria-labelledby="addJrLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content modal-content-popup">
-      <div class="modal-header">
-        <h5 class="modal-title" id="addJrLabel"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Nouvelle journée</h5>
-        <button (click)="date = ''; error = false;" type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
-      </div>
-      <div class="modal-body">
-        <label class="form-label" for="dateInput">Choisir la date</label>
-        <div class="input-group">
-          <input class="form-control" placeholder="jj/mm/aaaa"
-            name="date" [(ngModel)]="date" ngbDatepicker #d="ngbDatepicker" id="dateInput"
-            placement="bottom-start top-start" navigation="select">
-          <button class="btn btn-secondary" (click)="d.toggle()" type="button">
-            <i class="bi bi-calendar" aria-hidden="true"></i>
-          </button>
-        </div>
-        <div *ngIf="error" class="form-text text-danger-custom mt-1">{{ errMsg }}</div>
-      </div>
-      <div class="modal-footer">
-        <button (click)="date = ''; error = false;" type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-        <button (click)="addJr()" type="button" class="btn btn-success">
-          <i class="bi bi-plus-lg" aria-hidden="true"></i> Ajouter
-        </button>
-      </div>
-    </div>
+<app-dialog [open]="fenetre === 'ajouter'" title="Nouvelle journée" icon="bi-calendar-plus" (closed)="fermer()">
+  <label class="form-label" for="j-date">Date</label>
+  <input id="j-date" type="date" class="form-control" [(ngModel)]="date" (keydown.enter)="ajouter()" />
+  <p class="form-text">Le nom (« Journée n ») est donné automatiquement dans l’ordre des dates.</p>
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="ajouter()" [disabled]="!date || enCours">Ajouter la journée</button>
   </div>
-</div>
+</app-dialog>
 
-<!-- Modale Supprimer Journée -->
-<div class="modal fade" id="ynModal" tabindex="-1" aria-labelledby="deleteJrLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="deleteJrLabel"><i class="bi bi-trash3 text-danger-custom me-2" aria-hidden="true"></i>Supprimer la journée</h5>
-        <button type="button" class="btn-close" (click)="jrs = 0" data-bs-dismiss="modal" aria-label="Fermer"></button>
-      </div>
-      <div class="modal-body">
-        <div class="alert alert-warning">
-          <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
-          La suppression de la journée entraînera également la suppression de toutes les absences associées.
-        </div>
-        <p class="mb-0">Êtes-vous sûr de vouloir supprimer cette journée ?</p>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" (click)="jrs = 0" data-bs-dismiss="modal">Annuler</button>
-        <button (click)="archJr()" type="button" class="btn btn-danger">
-          <i class="bi bi-trash3" aria-hidden="true"></i> Supprimer
-        </button>
-      </div>
-    </div>
+<app-dialog [open]="fenetre === 'date'" [title]="'Modifier la date — ' + (cible?.libelle ?? '')" icon="bi-calendar-event" (closed)="fermer()">
+  <label class="form-label" for="j-date2">Nouvelle date</label>
+  <input id="j-date2" type="date" class="form-control" [(ngModel)]="date" (keydown.enter)="changerDate()" />
+  <p class="form-text">Les journées sont renumérotées dans l’ordre des dates. Les absences et pointages sont conservés.</p>
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="changerDate()" [disabled]="!date || enCours">Modifier la date</button>
   </div>
-</div>
+</app-dialog>
+
+<app-dialog [open]="fenetre === 'supprimer'" [title]="'Supprimer ' + (cible?.libelle ?? 'la journée') + ' ?'" icon="bi-trash3" tone="danger" (closed)="fermer()">
+  <p class="mb-0">Le pointage des coachs et les absences saisies pour cette journée seront supprimés. Action définitive.</p>
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-danger" (click)="supprimer()" [disabled]="enCours">Supprimer la journée</button>
+  </div>
+</app-dialog>

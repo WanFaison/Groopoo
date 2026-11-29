@@ -11,7 +11,7 @@
       <select id="r-coach" class="form-select" [(ngModel)]="coach" (ngModelChange)="changerCoach()" [disabled]="estCoach">
         @if (!coachs.length) { <option [ngValue]="0">Aucun coach avec des groupes</option> }
         @for (c of coachs; track c.id) {
-          <option [ngValue]="c.id">{{ c.nom }} {{ c.prenom }} — {{ c.salles?.[0]?.libelle ? 'Salle ' + c.salles![0].libelle : 'sans salle' }}</option>
+          <option [ngValue]="c.id">{{ c.nom }} {{ c.prenom }} — {{ nomSalle(c.salles?.[0]?.libelle) }}</option>
         }
       </select>
     </div>

@@ -42,9 +42,10 @@ describe('AppShellComponent', () => {
     expect(el.querySelector('.account-card small')?.textContent).toContain('Administrateur');
   });
 
-  it("n'affiche ni l'Administration ni l'ancien lien d'import à un coach", () => {
+  it("coach : barre réduite (Mon espace, Mon profil, Déconnexion), sans Administration", () => {
     const el = create({ id: 2, username: 'coach', role: 'ROLE_COACH', ecole: null, ecoleT: null, permissions: ['NOTES'] });
-    expect(labels(el)).toEqual(['Accueil', 'Projets']);
+    expect(labels(el)).toEqual(['Mon espace', 'Mon profil', 'Déconnexion']);
+    expect(el.querySelector('.side-section')).toBeNull();
     expect(el.textContent).not.toContain('Importer des groupes existants');
     expect(el.querySelector('.bottom-new')).toBeNull();
   });
@@ -59,8 +60,8 @@ describe('AppShellComponent', () => {
     (el.querySelector('.account-card') as HTMLButtonElement).click();
     fixture.detectChanges();
     const items = Array.from(el.querySelectorAll('.account-menu [role=menuitem]')).map(i => i.textContent?.trim());
-    expect(items).toEqual(['Mon profil', 'Déconnexion']);
-    (el.querySelectorAll('.account-menu [role=menuitem]')[1] as HTMLButtonElement).click();
+    expect(items).toEqual(['Mon profil', 'Voir l’espace coach (démonstration)', 'Déconnexion']);
+    (el.querySelectorAll('.account-menu [role=menuitem]')[2] as HTMLButtonElement).click();
     expect(auth.logout).toHaveBeenCalled();
   });
 
@@ -88,6 +89,7 @@ describe('AppShellComponent', () => {
     expect(AppShellComponent.keyFor('/app/projets/3/notes')).toBe('projets');
     expect(AppShellComponent.keyFor('/app/donnees')).toBe('parametres');
     expect(AppShellComponent.keyFor('/app/form-user')).toBe('utilisateurs');
+    expect(AppShellComponent.keyFor('/app/coach')).toBe('coach');
     expect(AppShellComponent.keyFor('/app/monitoring')).toBe('monitoring');
     expect(AppShellComponent.keyFor('/app/not-found')).toBeNull();
   });

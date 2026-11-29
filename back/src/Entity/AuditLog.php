@@ -14,6 +14,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'audit_log')]
 #[ORM\Index(name: 'IDX_AUDIT_LOG_CREATED', columns: ['created_at'])]
 #[ORM\Index(name: 'IDX_AUDIT_LOG_USER', columns: ['user_id'])]
+#[ORM\Index(name: 'IDX_AUDIT_LOG_LISTE', columns: ['liste_id'])]
 class AuditLog
 {
     #[ORM\Id]
@@ -51,6 +52,10 @@ class AuditLog
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $message = null;
 
+    /** Projet touché par l'action (retrouvé à partir de la requête), sans clé étrangère : le journal survit au projet. */
+    #[ORM\Column(nullable: true)]
+    private ?int $listeId = null;
+
     public function __construct() { $this->createdAt = new \DateTime(); }
 
     public function getId(): ?int { return $this->id; }
@@ -64,4 +69,5 @@ class AuditLog
     public function getDurationMs(): int { return $this->durationMs; }
     public function getIp(): ?string { return $this->ip; }
     public function getMessage(): ?string { return $this->message; }
+    public function getListeId(): ?int { return $this->listeId; }
 }

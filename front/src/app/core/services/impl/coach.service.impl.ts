@@ -13,6 +13,11 @@ import { environment } from "../../../../environments/environment";
 export class CoachServiceImpl implements CoachService{
     constructor(private http:HttpClient){}
 
+    /** Archive le compte du coach, ou le rétablit s'il est archivé (Paramètres > Coachs). */
+    basculerArchive(coach: number): Observable<any> {
+        return this.http.patch<any>(`${environment.APIURL}/user-modif?user=${coach}&motif=0`, null);
+    }
+
     /** Supprime le compte du coach (même action que « Supprimer » dans Utilisateurs). */
     modifCoach(coach: number): Observable<any> {
         return this.http.patch<any>(`${environment.APIURL}/user-modif?user=${coach}&motif=1`, null);

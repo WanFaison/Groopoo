@@ -44,7 +44,7 @@ class AbsenceController extends AbstractController
     }
 
     #[Route('/api/mark-absence', name: 'app_mark_absence', methods: ['POST'])]
-    public function markAbsences(Request $request): JsonResponse
+    public function markAbsences(Request $request, \App\Service\JourPointageService $pointage): JsonResponse
     {
         if (!$request->getContent()) {
             return new JsonResponse(['error' => 'No content'], 400);
@@ -64,6 +64,7 @@ class AbsenceController extends AbstractController
             throw $this->createAccessDeniedException('Cette liste est verrouillée ou archivée');
         }
         $seen = [];
+        $coachs = [];
         foreach ($absences as $absence) {
             if (!is_array($absence) || !isset($absence['id'], $absence['emargement1'], $absence['emargement2']) || !is_bool($absence['emargement1']) || !is_bool($absence['emargement2'])) {
                 throw new \InvalidArgumentException('Émargement invalide');
@@ -76,8 +77,11 @@ class AbsenceController extends AbstractController
             if (!$etudiant || $etudiant->getGroupe()?->getListe() !== $jour->getListe()) {
                 throw new \InvalidArgumentException('Étudiant absent de cette liste');
             }
+            if ($coach = $etudiant->getGroupe()?->getCoach()) $coachs[$coach->getId()] = $coach;
         }
         $this->manageAbsences($jourId, $absences);
+        // L'appel enregistré pour les groupes d'un coach vaut pointage de ce coach pour la journée.
+        $pointage->pointerApresAppel($jour, $coachs);
         if($jour->getListe()->getNotes()){$rr = $this->noteService->manageNotes($jour->getListe()->getNotes());}
 
         try {

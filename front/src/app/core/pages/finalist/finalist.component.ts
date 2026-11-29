@@ -1,252 +1,262 @@
+import { Component, HostListener, OnInit, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 import { NotifyService } from '../../services/notify.service';
-import { Component, OnInit, inject } from '@angular/core';
-import { RestResponse } from '../../models/rest.response';
-import { JuryFinalModel, JuryModel } from '../../models/jury.model';
-import { CoachModel } from '../../models/coach.model';
-import { LogUser } from '../../models/user.model';
+import { ProjetNavService } from '../../services/projet-nav.service';
 import { AuthServiceImpl } from '../../services/impl/auth.service.impl';
 import { CoachServiceImpl } from '../../services/impl/coach.service.impl';
 import { JuryServiceImpl } from '../../services/impl/jury.service.impl';
 import { ListeServiceImpl } from '../../services/impl/list.service.impl';
-import { ListeModel } from '../../models/liste.model';
-import { FootComponent } from "../../components/foot/foot.component";
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { PaginatorService } from '../../services/pagination.service';
-import { ClassementRubrique, GroupeFinalModel, GroupeReqModel } from '../../models/groupe.model';
 import { GroupeServiceImpl } from '../../services/impl/groupe.service.impl';
+import { GroupeFinalModel } from '../../models/groupe.model';
+import { JuryFinalModel } from '../../models/jury.model';
+import { CoachModel } from '../../models/coach.model';
+import { ListeModel } from '../../models/liste.model';
+import { LogUser } from '../../models/user.model';
+import { RestResponse } from '../../models/rest.response';
+import { DialogComponent } from '../../ui/dialog/dialog.component';
 
+export type VueFinalistes = 'top' | 'coach' | 'retenus';
+
+/**
+ * Étape 6 — Finalistes & jury (spécifications §4.13).
+ * Accessible même si des notes manquent : le classement est alors provisoire.
+ */
 @Component({
-    selector: 'app-finalist',
-    imports: [CommonModule, FormsModule],
-    templateUrl: './finalist.component.html',
-    styleUrl: './finalist.component.css'
+  selector: 'app-finalist',
+  imports: [FormsModule, DialogComponent],
+  templateUrl: './finalist.component.html',
+  styleUrl: './finalist.component.css',
 })
-export class FinalistComponent implements OnInit{
+export class FinalistComponent implements OnInit {
   private notify = inject(NotifyService);
-  juryResponse?:RestResponse<JuryFinalModel[]>;
-  coachRequest?:RestResponse<CoachModel[]>;
-  listeResponse?:RestResponse<ListeModel>;
-  groupResponse?:RestResponse<GroupeFinalModel[]>;
-  liste:number = 0;
-  user?:LogUser;
-  juryName:string = '';
-  /** '100' et '2' : boutons d'origine ; 'custom' : critères au choix ; 'final' : finalistes retenus. */
-  mode: '100' | '2' | 'custom' | 'final' = '100';
-  critereN = 3;
-  critereRubrique: Exclude<ClassementRubrique, 'final'> = 'coach';
-  /** Critères du classement réellement affiché (le texte ne suit pas la saisie en cours). */
-  shownN = 3;
-  shownRubrique: Exclude<ClassementRubrique, 'final'> = 'coach';
-  readonly rubriques: {value: Exclude<ClassementRubrique, 'final'>; label: string}[] = [
-    {value: 'global', label: 'de la liste (tous les groupes)'},
-    {value: 'coach', label: 'par coach'},
-    {value: 'theme', label: 'par thématique'},
-    {value: 'jury', label: 'par jury (1er tour)'},
-  ];
-  /** Finalistes retenus (choix manuel), enregistrés avec « Enregistrer les finalistes ». */
+  private projetNav = inject(ProjetNavService);
+  private auth = inject(AuthServiceImpl);
+  private groupeService = inject(GroupeServiceImpl);
+  private juryService = inject(JuryServiceImpl);
+  private coachService = inject(CoachServiceImpl);
+  private listeService = inject(ListeServiceImpl);
+
+  user?: LogUser;
+  liste = 0;
+  projet?: ListeModel;
+
+  // ---- Classement ----
+  vue: VueFinalistes = 'top';
+  /** Saisie « Afficher les [n] meilleurs groupes par coach » ; nAffiche : valeur appliquée. */
+  n = 3;
+  nAffiche = 3;
+  groupes: GroupeFinalModel[] = [];
+  chargement = false;
+  erreur = '';
+  nbSansNote = 0;
+  private requete = 0;
+
+  // ---- Sélection des finalistes ----
   finalIds = new Set<number>();
   savedFinalIds = new Set<number>();
-  savingFinal = false;
-  newJury:number = 0;
-  newCoach:number = 0;
-  loading = false;
-  exporting = false;
-  errorMessage = '';
-  juryError = '';
-  private rankingRequest = 0;
+  saving = false;
 
-  can(permission: string): boolean {
-    return this.authService.can(permission, this.user);
-  }
+  // ---- Jury final ----
+  jury?: JuryFinalModel;
+  fenetreJury = false;
+  coachsDispo: CoachModel[] = [];
+  coachAjout = 0;
+  juryBusy = false;
+  exportEnCours = false;
 
-  constructor(private juryService:JuryServiceImpl, private groupService:GroupeServiceImpl, private paginatorService:PaginatorService, private authService:AuthServiceImpl, private listeService:ListeServiceImpl, private coachService:CoachServiceImpl){}
+  // ---- Quitter avec des modifications ----
+  quitter = false;
+  private resoudreQuitter?: (ok: boolean) => void;
 
-  ngOnInit(): void {
-    this.user = this.authService.getUser();
-    if (typeof window !== 'undefined' && localStorage){
-      this.liste = parseInt(localStorage.getItem('newListe') || '0', 10);
-      if (!this.liste) { this.errorMessage = 'Sélectionne une liste pour consulter les finalistes.'; return; }
-      this.listeService.findById(this.liste).subscribe({ next: data => this.listeResponse = data, error: error => { void this.showError(error); } });
-      this.juryService.finalJury(this.liste).subscribe({ next: data => this.juryResponse = data, error: () => this.juryError = 'Impossible de charger le jury finaliste.' });
-      this.loadFinalists();
-      this.refresh()
-    }
-  }
-
-  printJuryXls() {
-    if (this.exporting || !this.juryResponse?.totalItems) return;
-    this.exporting = true;
-    this.errorMessage = '';
-    this.juryService.getFinalJurySheet(this.liste, this.mode).subscribe({
-      next: (data: Blob) => this.download(data, 'Jury Finalistes'),
-      error: error => { this.exporting = false; void this.showError(error); }
-    });
-  }
-
-  printFinalistes() {
-    if (this.exporting || !this.groupResponse?.totalItems) return;
-    this.exporting = true;
-    this.errorMessage = '';
-    const [mode, n] = this.mode === 'custom' ? [this.shownRubrique, this.shownN] : this.mode === 'final' ? ['final', 0] : [this.mode, 2];
-    this.groupService.getFinalisteSheet(this.liste, String(mode), Number(n)).subscribe({
-      next: (data: Blob) => this.download(data, 'Finalistes'),
-      error: error => { this.exporting = false; void this.showError(error); }
-    });
-  }
-
-  private download(data: Blob, label: string): void {
-    const url = URL.createObjectURL(data);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${this.listeResponse?.results.libelle ?? 'Groopoo'} - ${label}.xlsx`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-    this.exporting = false;
-  }
-
-  private async showError(error: any): Promise<void> {
-    let body = error.error;
-    if (body instanceof Blob) {
-      try { body = JSON.parse(await body.text()); } catch { body = null; }
-    }
-    const message = body?.error || body?.message;
-    this.errorMessage = typeof message === 'string' ? message : 'Impossible de charger ou exporter les finalistes. Réessaie dans quelques instants.';
-  }
-
-  findCoachesLeft(jury: JuryModel) {
-    this.newJury = jury.id;
-    this.juryName = jury.libelle;
-    this.coachService.findAllNotInListe(this.liste, 1).subscribe({ next: data => this.coachRequest = data, error: error => { void this.showError(error); } });
-  }
-
-  extractNumber(input: string): string {
-    const match = input.match(/\d+/);
-    return match ? match[0] : ''; 
-  }
-
-  transferCoach(coachId: number|undefined, juryId: number) {
-    if(coachId){
-      this.coachService.transferCoach(coachId, juryId).subscribe(
-        response=>{
-          if(response.data == 0){ this.reloadPage(); }
-        },        
-        error => { void this.showError(error); });
-    }
-  }
-
-  retirerCoach(coachId:number, juryId:number){
-    this.juryService.removeCoach(coachId, juryId).subscribe(
-      response=>{
-        if(response.data == 0){ this.reloadPage(); }
-      },        
-      error => { void this.showError(error); });
-  }
-
-  get rubriqueLabel(): string {
-    return this.rubriques.find(r => r.value === this.shownRubrique)?.label ?? '';
-  }
-  get description(): string {
-    switch (this.mode) {
-      case '2': return 'Les deux meilleurs groupes de chaque coach.';
-      case 'final': return 'Groupes retenus comme finalistes.';
-      case 'custom': return this.shownRubrique === 'global'
-        ? `Les ${this.shownN} meilleurs groupes de la liste.`
-        : `Les ${this.shownN} meilleurs groupes ${this.rubriqueLabel}.`;
-      default: return 'Jusqu’à 100 groupes, classés par note.';
-    }
-  }
-  get showRubrique(): boolean {
-    return this.mode === '2' || (this.mode === 'custom' && this.shownRubrique !== 'global');
-  }
-  get canSelectFinal(): boolean {
-    return this.can('FINALISTES') && !this.listeResponse?.results?.isComplet && !this.listeResponse?.results?.isArchived;
-  }
-  get finalChanged(): boolean {
-    return this.finalIds.size !== this.savedFinalIds.size || [...this.finalIds].some(id => !this.savedFinalIds.has(id));
-  }
-
-  applyCriteria(): void {
-    const n = Number(this.critereN);
-    if (!Number.isInteger(n) || n < 1 || n > 200) { this.errorMessage = 'Indiquez un nombre de groupes entre 1 et 200.'; return; }
-    this.shownN = n;
-    this.shownRubrique = this.critereRubrique;
-    this.refresh('custom');
-  }
-
-  /** Statut d'un groupe : enregistré comme finaliste, coché mais pas encore enregistré, ou décoché à retirer. */
-  finalStatus(id: number): 'retenu' | 'ajout' | 'retrait' | null {
-    const saved = this.savedFinalIds.has(id), checked = this.finalIds.has(id);
-    if (saved && checked) return 'retenu';
-    if (checked) return 'ajout';
-    if (saved) return 'retrait';
-    return null;
-  }
-  get pendingCount(): number {
+  get modifiable(): boolean { return !!this.projet && !this.projet.isArchived && !this.projet.isComplet; }
+  get peutChoisir(): boolean { return this.modifiable && this.auth.can('FINALISTES', this.user); }
+  get peutComposerJury(): boolean { return this.modifiable && this.auth.can('COACHS_JURYS', this.user); }
+  get nbModifs(): number {
     return [...this.finalIds].filter(id => !this.savedFinalIds.has(id)).length
       + [...this.savedFinalIds].filter(id => !this.finalIds.has(id)).length;
   }
-  cancelFinalChanges(): void {
-    this.finalIds = new Set(this.savedFinalIds);
+  get tousCoches(): boolean { return this.groupes.length > 0 && this.groupes.every(g => this.finalIds.has(g.id)); }
+  get description(): string {
+    switch (this.vue) {
+      case 'coach': return `Les ${this.nAffiche} meilleurs groupes de chaque coach.`;
+      case 'retenus': return 'Groupes retenus comme finalistes.';
+      default: return 'Les 100 meilleurs groupes du projet, classés par note.';
+    }
   }
 
-  loadFinalists(): void {
-    this.groupService.findClassement(this.liste, 'final', 0).subscribe({
-      next: data => { this.savedFinalIds = new Set(data.results.map(g => g.id)); this.finalIds = new Set(this.savedFinalIds); },
-      error: error => { void this.showError(error); }
+  ngOnInit(): void {
+    this.user = this.auth.getUser();
+    this.liste = parseInt(localStorage.getItem('newListe') || '0', 10);
+    if (!this.liste) { this.erreur = 'Choisissez un projet pour consulter les finalistes.'; return; }
+    this.listeService.findById(this.liste).subscribe({ next: r => this.projet = r.results, error: () => { /* en-tête du projet déjà affiché */ } });
+    this.groupeService.findParCoach(this.liste).subscribe({
+      next: r => this.nbSansNote = (r.results ?? []).filter(g => !(Number(g.note) > 0)).length,
+      error: () => { /* encadré provisoire masqué */ },
+    });
+    this.chargerJury();
+    this.chargerRetenus();
+    this.afficher('top');
+  }
+
+  // ---- Classement ----
+  afficher(vue: VueFinalistes = this.vue): void {
+    if (!this.liste) return;
+    if (vue === 'coach') {
+      const n = Math.round(Number(this.n));
+      if (!Number.isFinite(n) || n < 1 || n > 200) { this.erreur = 'Indiquez un nombre de groupes entre 1 et 200.'; return; }
+      this.nAffiche = n;
+    }
+    this.vue = vue;
+    const id = ++this.requete;
+    this.chargement = true;
+    this.erreur = '';
+    this.requeteClassement().subscribe({
+      next: r => { if (id !== this.requete) return; this.groupes = r.results ?? []; this.chargement = false; },
+      error: e => { if (id !== this.requete) return; this.groupes = []; this.chargement = false; this.erreur = NotifyService.message(e, 'Impossible de charger le classement.'); },
     });
   }
 
-  toggleFinal(id: number, checked: boolean): void {
-    checked ? this.finalIds.add(id) : this.finalIds.delete(id);
+  private requeteClassement(): Observable<RestResponse<GroupeFinalModel[]>> {
+    return this.vue === 'coach' ? this.groupeService.findClassement(this.liste, 'coach', this.nAffiche)
+      : this.vue === 'retenus' ? this.groupeService.findClassement(this.liste, 'final', 0)
+      : this.groupeService.findClassement(this.liste, 'global', 100);
   }
 
-  /** Coche tous les groupes affichés (ex. le top 3 par coach) comme finalistes. */
-  selectShown(): void {
-    for (const g of this.groupResponse?.results ?? []) this.finalIds.add(g.id);
+  private chargerRetenus(): void {
+    this.groupeService.findClassement(this.liste, 'final', 0).subscribe({
+      next: r => { this.savedFinalIds = new Set((r.results ?? []).map(g => g.id)); this.finalIds = new Set(this.savedFinalIds); },
+      error: () => { /* sélection vide */ },
+    });
   }
 
-  saveFinalists(): void {
-    if (this.savingFinal || !this.canSelectFinal) return;
-    this.savingFinal = true;
-    this.groupService.setFinalistes(this.liste, [...this.finalIds]).subscribe({
-      next: response => {
-        this.savingFinal = false;
-        this.savedFinalIds = new Set(this.finalIds);
-        this.notify.success(response.message || 'Finalistes enregistrés.');
-        if (this.mode === 'final') this.refresh('final');
+  note(g: GroupeFinalModel): string {
+    return Number(g.note) > 0 ? String(g.note) : '—';
+  }
+
+  // ---- Sélection ----
+  basculer(id: number, coche: boolean): void {
+    const s = new Set(this.finalIds);
+    coche ? s.add(id) : s.delete(id);
+    this.finalIds = s;
+  }
+
+  cocherAffiches(): void {
+    const s = new Set(this.finalIds);
+    for (const g of this.groupes) s.add(g.id);
+    this.finalIds = s;
+  }
+
+  annuler(): void { this.finalIds = new Set(this.savedFinalIds); }
+
+  enregistrer(): Promise<boolean> {
+    if (this.saving || !this.peutChoisir) return Promise.resolve(false);
+    this.saving = true;
+    return new Promise(resolve => {
+      this.groupeService.setFinalistes(this.liste, [...this.finalIds]).subscribe({
+        next: r => {
+          this.saving = false;
+          this.savedFinalIds = new Set(this.finalIds);
+          this.notify.success(r.message || 'Finalistes enregistrés.');
+          if (this.vue === 'retenus') this.afficher('retenus');
+          resolve(true);
+        },
+        error: e => { this.saving = false; this.notify.error(e, 'Impossible d’enregistrer les finalistes.'); resolve(false); },
+      });
+    });
+  }
+
+  // ---- Jury final ----
+  private chargerJury(): void {
+    this.juryService.finalJury(this.liste).subscribe({
+      next: r => this.jury = r.results?.[0],
+      error: () => { /* carte sans composition */ },
+    });
+  }
+
+  ouvrirJury(): void {
+    this.fenetreJury = true;
+    this.coachAjout = 0;
+    if (this.peutComposerJury) {
+      this.coachService.findAllNotInListe(this.liste, 1).subscribe({
+        next: r => this.coachsDispo = r.results ?? [],
+        error: () => this.coachsDispo = [],
+      });
+    }
+  }
+
+  ajouterAuJury(): void {
+    if (!this.jury || !this.coachAjout || this.juryBusy) return;
+    this.juryBusy = true;
+    this.coachService.transferCoach(this.coachAjout, this.jury.id).subscribe({
+      next: () => { this.juryBusy = false; this.notify.success('Coach ajouté au jury final.'); this.chargerJury(); this.ouvrirJury(); },
+      error: e => { this.juryBusy = false; this.notify.error(e, 'Impossible d’ajouter ce coach au jury.'); },
+    });
+  }
+
+  retirerDuJury(coach: CoachModel): void {
+    if (!this.jury || this.juryBusy) return;
+    this.juryBusy = true;
+    this.juryService.removeCoach(coach.id, this.jury.id).subscribe({
+      next: () => { this.juryBusy = false; this.notify.success(`${coach.nom} ${coach.prenom} retiré du jury final.`); this.chargerJury(); this.ouvrirJury(); },
+      error: e => { this.juryBusy = false; this.notify.error(e, 'Impossible de retirer ce coach du jury.'); },
+    });
+  }
+
+  // ---- Exports ----
+  exporterJury(): void {
+    if (this.exportEnCours) return;
+    if (!this.jury?.coachs?.length) { this.notify.info('Le jury final ne compte encore aucun coach.'); return; }
+    this.telecharger(this.juryService.getFinalJurySheet(this.liste, 'final'), 'Jury final');
+  }
+
+  exporterFinalistes(): void {
+    if (this.exportEnCours) return;
+    const [mode, n] = this.vue === 'coach' ? ['coach', this.nAffiche] : this.vue === 'retenus' ? ['final', 0] : ['global', 100];
+    this.telecharger(this.groupeService.getFinalisteSheet(this.liste, mode, n), 'Finalistes');
+  }
+
+  private telecharger(req: Observable<Blob>, libelle: string): void {
+    this.exportEnCours = true;
+    req.subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${this.projet?.libelle ?? 'Groopoo'} - ${libelle}.xlsx`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+        this.exportEnCours = false;
       },
-      error: error => { this.savingFinal = false; this.notify.error(error, 'Impossible d’enregistrer les finalistes.'); }
-    });
-  }
-
-  refresh(mode: string = this.mode, liste: number = this.liste) {
-    if (!liste) return;
-    this.mode = (['2', 'custom', 'final'].includes(mode) ? mode : '100') as typeof this.mode;
-    const requestId = ++this.rankingRequest;
-    this.loading = true;
-    this.groupResponse = undefined;
-    this.errorMessage = '';
-    const request = this.mode === '100' ? this.groupService.findTop100(liste)
-      : this.mode === '2' ? this.groupService.findTop2PerCoach(liste)
-      : this.mode === 'final' ? this.groupService.findClassement(liste, 'final', 0)
-      : this.groupService.findClassement(liste, this.shownRubrique, this.shownN);
-    request.subscribe({
-      next: data => {
-        if (requestId !== this.rankingRequest) return;
-        this.groupResponse = data;
-        this.loading = false;
+      error: async e => {
+        this.exportEnCours = false;
+        let corps = e?.error;
+        if (corps instanceof Blob) { try { corps = JSON.parse(await corps.text()); } catch { corps = null; } }
+        this.notify.error({ error: corps }, 'Export impossible. Réessayez dans quelques instants.');
       },
-      error: error => {
-        if (requestId !== this.rankingRequest) return;
-        this.loading = false;
-        void this.showError(error);
-      }
     });
   }
 
-  reloadPage() {
-    return this.paginatorService.reloadPage();
+  allerNotes(): void { void this.projetNav.allerA(2); }
+
+  // ---- Quitter ----
+  peutQuitter(): Promise<boolean> | boolean {
+    if (!this.nbModifs) return true;
+    this.quitter = true;
+    return new Promise(resolve => this.resoudreQuitter = resolve);
   }
 
+  repondreQuitter(choix: 'rester' | 'quitter' | 'enregistrer'): void {
+    if (choix === 'enregistrer') {
+      void this.enregistrer().then(ok => { this.quitter = false; this.resoudreQuitter?.(ok); });
+      return;
+    }
+    this.quitter = false;
+    this.resoudreQuitter?.(choix === 'quitter');
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  avantFermeture(e: BeforeUnloadEvent): void {
+    if (this.nbModifs) e.preventDefault();
+  }
 }

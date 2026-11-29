@@ -1,0 +1,239 @@
+<main class="page-content-wide utilisateurs">
+  <header class="p-tete">
+    <div>
+      <h1>Utilisateurs</h1>
+      <p>Comptes, profils et écoles attribuées. Les droits de chaque profil se règlent dans Rôles &amp; permissions.</p>
+    </div>
+    <div class="p-actions">
+      <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirImport()"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Importer Excel</button>
+      <button type="button" class="btn btn-primary btn-main" (click)="ajouter()" title="Créer un compte : un identifiant et un mot de passe initial sont générés">
+        <i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter un utilisateur
+      </button>
+    </div>
+  </header>
+
+  <nav class="onglets" aria-label="Utilisateurs et rôles">
+    <a routerLink="/app/utilisateurs" class="active" aria-current="page"><i class="bi bi-people" aria-hidden="true"></i> Utilisateurs</a>
+    <a routerLink="/app/utilisateurs/roles"><i class="bi bi-shield-lock" aria-hidden="true"></i> Rôles &amp; permissions</a>
+  </nav>
+
+  <div class="toolbar">
+    <div class="segment" role="tablist" aria-label="Comptes affichés">
+      <button type="button" role="tab" [class.active]="vue === 'actifs'" [attr.aria-selected]="vue === 'actifs'" (click)="changerVue('actifs')">Actifs</button>
+      <button type="button" role="tab" [class.active]="vue === 'archives'" [attr.aria-selected]="vue === 'archives'" (click)="changerVue('archives')">Archivés</button>
+    </div>
+    <div class="search-input-wrapper search">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" class="form-control" [(ngModel)]="keyword" (ngModelChange)="rechercher()" placeholder="Nom, identifiant, e-mail…" aria-label="Rechercher un utilisateur" />
+    </div>
+    <select class="form-select filtre" [(ngModel)]="ecole" (ngModelChange)="page = 0; charger()" aria-label="Organisation">
+      <option [ngValue]="0">Toutes les organisations</option>
+      @for (e of ecoles; track e.id) { <option [ngValue]="e.id">{{ e.libelle }}</option> }
+    </select>
+    <select class="form-select filtre" [(ngModel)]="role" (ngModelChange)="page = 0; charger()" aria-label="Profil">
+      <option value="">Tous les profils</option>
+      @for (p of profils; track p.code) { <option [value]="p.code">{{ p.libelle }}</option> }
+    </select>
+  </div>
+
+  @if (chargement && !liste.length) {
+    <p class="muted" role="status">Chargement des utilisateurs…</p>
+  } @else if (!liste.length) {
+    <div class="empty-state">
+      <div class="empty-state-icon"><i class="bi bi-people" aria-hidden="true"></i></div>
+      <p class="empty-state-title">{{ keyword || ecole || role ? 'Aucun résultat' : vue === 'archives' ? 'Aucun compte archivé' : 'Aucun utilisateur' }}</p>
+      @if (keyword || ecole || role) { <button type="button" class="btn btn-secondary btn-sm" (click)="effacerFiltres()">Effacer les filtres</button> }
+    </div>
+  } @else {
+    <div class="card table-card">
+      <table class="table mb-0">
+        <thead><tr><th scope="col">Utilisateur</th><th scope="col">Organisation</th><th scope="col">Profil</th><th scope="col" class="c-actions">Actions</th></tr></thead>
+        <tbody>
+          @for (u of liste; track u.id) {
+            <tr>
+              <td>
+                <div class="qui">
+                  <span class="avatar" aria-hidden="true">{{ initiales(u) }}</span>
+                  <span class="qui-txt"><strong>{{ u.noms || u.username }}</strong><small>{{ u.username }}@if (u.email) { · {{ u.email }} }</small></span>
+                </div>
+              </td>
+              <td class="c-sec">{{ $any(u.ecoleT)?.join?.(', ') || u.ecoleT || '—' }}</td>
+              <td><span class="badge" [class.badge-accent]="u.roles[0] === 'ROLE_ADMIN'" [class.badge-neutral]="u.roles[0] !== 'ROLE_ADMIN'">{{ libelle(u.roles[0]) }}</span></td>
+              <td class="c-actions">
+                @if (vue === 'actifs') {
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="modifier(u)">Modifier</button>
+                } @else {
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrir('archiver', u)">Réactiver</button>
+                }
+                <div class="menu-wrap">
+                  <button type="button" class="btn-dots" (click)="basculerMenu(u.id, $event)" [attr.aria-expanded]="menu === u.id" aria-haspopup="menu"
+                          [attr.aria-label]="'Autres actions pour ' + (u.noms || u.username)"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                  @if (menu === u.id) {
+                    <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
+                      @if (vue === 'actifs') {
+                        <button role="menuitem" type="button" (click)="ouvrir('mdp', u)"><i class="bi bi-key" aria-hidden="true"></i> Réinitialiser le mot de passe</button>
+                        @if (u.roles[0] !== 'ROLE_ADMIN') {
+                          <button role="menuitem" type="button" (click)="droits(u)"><i class="bi bi-sliders" aria-hidden="true"></i> Droits particuliers (exceptions)</button>
+                        }
+                        @if (u.id !== moi) {
+                          <hr />
+                          <button role="menuitem" type="button" class="danger" (click)="ouvrir('archiver', u)"><i class="bi bi-archive" aria-hidden="true"></i> Archiver le compte…</button>
+                        }
+                      } @else {
+                        <button role="menuitem" type="button" class="danger" (click)="ouvrir('supprimer', u)"><i class="bi bi-trash3" aria-hidden="true"></i> Supprimer définitivement…</button>
+                      }
+                    </div>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="bas">
+      <p class="muted mb-0">{{ total }} compte(s)</p>
+      @if (nbPages > 1) {
+        <nav aria-label="Pages des utilisateurs">
+          <ul class="pagination mb-0">
+            <li class="page-item" [class.disabled]="page === 0"><button type="button" class="page-link" (click)="allerPage(page - 1)" [disabled]="page === 0" aria-label="Page précédente"><i class="bi bi-chevron-left" aria-hidden="true"></i></button></li>
+            <li class="page-item disabled"><span class="page-link">{{ page + 1 }} / {{ nbPages }}</span></li>
+            <li class="page-item" [class.disabled]="page + 1 >= nbPages"><button type="button" class="page-link" (click)="allerPage(page + 1)" [disabled]="page + 1 >= nbPages" aria-label="Page suivante"><i class="bi bi-chevron-right" aria-hidden="true"></i></button></li>
+          </ul>
+        </nav>
+      }
+    </div>
+  }
+</main>
+
+<!-- Fiche utilisateur -->
+<app-dialog [open]="fenetre === 'fiche'" [title]="identifiants ? 'Compte créé' : cible ? 'Modifier ' + (cible.noms || cible.username) : 'Ajouter un utilisateur'" icon="bi-person" (closed)="fermer()">
+  @if (identifiants) {
+    <div class="identifiants" role="status">
+      <p><strong>Identifiants (affichés une seule fois)</strong></p>
+      <p>Identifiant : <code>{{ identifiants.username }}</code><br />Mot de passe initial : <code>{{ identifiants.initialPassword }}</code></p>
+      <p class="mb-0 small">Transmettez-les à la personne ; elle pourra changer son mot de passe dans « Mon profil ».</p>
+    </div>
+  } @else if (ficheChargement) {
+    <p class="muted" role="status">Chargement…</p>
+  } @else if (fiche) {
+    <form class="fiche" (submit)="$event.preventDefault(); enregistrer()">
+      <div class="deux">
+        <div><label class="form-label" for="u-nom">Nom</label><input id="u-nom" name="nom" class="form-control" [(ngModel)]="fiche.nom" maxlength="50" /></div>
+        <div><label class="form-label" for="u-prenom">Prénom</label><input id="u-prenom" name="prenom" class="form-control" [(ngModel)]="fiche.prenom" maxlength="50" /></div>
+      </div>
+      <div class="deux">
+        <div>
+          <label class="form-label" for="u-id">Identifiant</label>
+          <input id="u-id" name="username" class="form-control" [value]="fiche.username || 'Généré à la création'" disabled />
+        </div>
+        <div><label class="form-label" for="u-email">E-mail</label><input id="u-email" name="email" type="email" class="form-control" [(ngModel)]="fiche.email" maxlength="60" /></div>
+      </div>
+      <div class="deux">
+        <div>
+          <label class="form-label" for="u-profil">Profil</label>
+          <select id="u-profil" name="profil" class="form-select" [(ngModel)]="fiche.role" [disabled]="fiche.id === moi">
+            <optgroup label="Profils Groopoo">
+              @for (r of rolesStandard; track r.code) { <option [value]="r.code">{{ r.libelle }}</option> }
+            </optgroup>
+            @if (persos.length) {
+              <optgroup label="Rôles personnalisés">
+                @for (p of persos; track p.role) { <option [value]="p.role">{{ p.libelle }}</option> }
+              </optgroup>
+            }
+          </select>
+          @if (fiche.id === moi) { <p class="form-text">Vous ne pouvez pas changer votre propre profil.</p> }
+          @else if (cible && fiche.role !== cible.roles[0]) { <p class="form-text">Les droits particuliers éventuels de ce compte seront remplacés par ceux du nouveau profil.</p> }
+        </div>
+        <div><label class="form-label" for="u-tel">Téléphone <small class="muted">(facultatif)</small></label><input id="u-tel" name="tel" type="tel" class="form-control" [(ngModel)]="fiche.telephone" maxlength="20" /></div>
+      </div>
+      <fieldset>
+        <legend class="form-label">Écoles attribuées @if (fiche.role === 'ROLE_ADMIN') { <small class="muted">(un administrateur voit toutes les écoles)</small> }</legend>
+        <div class="ecoles">
+          @for (e of ecoles; track e.id) {
+            <label class="form-check">
+              <input class="form-check-input" type="checkbox" [checked]="fiche.ecoles.includes(e.id)" (change)="cocherEcole(e.id, $any($event.target).checked)" />
+              <span class="form-check-label">{{ e.libelle }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+      <button type="submit" hidden></button>
+    </form>
+  }
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    @if (identifiants) {
+      <button type="button" class="btn btn-secondary" (click)="copier()">Copier</button>
+      <button type="button" class="btn btn-primary" (click)="fermer()">J’ai noté les identifiants</button>
+    } @else {
+      <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+      <button type="button" class="btn btn-primary" (click)="enregistrer()" [disabled]="!ficheValide || enCours" [title]="raisonFiche">{{ cible ? 'Enregistrer' : 'Créer le compte' }}</button>
+    }
+  </div>
+</app-dialog>
+
+<!-- Réinitialiser le mot de passe -->
+<app-dialog [open]="fenetre === 'mdp'" title="Réinitialiser le mot de passe" icon="bi-key" tone="warning" (closed)="fermer()">
+  @if (identifiants) {
+    <div class="identifiants" role="status">
+      <p>Identifiant : <code>{{ identifiants.username }}</code><br />Nouveau mot de passe : <code>{{ identifiants.initialPassword }}</code></p>
+      <p class="mb-0 small">Affiché une seule fois. L’ancien mot de passe ne fonctionne plus.</p>
+    </div>
+  } @else {
+    <p class="mb-0">Un nouveau mot de passe sera généré pour <strong>{{ cible?.noms || cible?.username }}</strong>. L’ancien ne fonctionnera plus.</p>
+  }
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    @if (identifiants) {
+      <button type="button" class="btn btn-secondary" (click)="copier()">Copier</button>
+      <button type="button" class="btn btn-primary" (click)="fermer()">Fermer</button>
+    } @else {
+      <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+      <button type="button" class="btn btn-primary" (click)="reinitialiser()" [disabled]="enCours">Réinitialiser</button>
+    }
+  </div>
+</app-dialog>
+
+<!-- Archiver / réactiver -->
+<app-dialog [open]="fenetre === 'archiver'" [title]="vue === 'actifs' ? 'Archiver ce compte ?' : 'Réactiver ce compte ?'" [icon]="vue === 'actifs' ? 'bi-archive' : 'bi-arrow-counterclockwise'" [tone]="vue === 'actifs' ? 'danger' : 'neutral'" (closed)="fermer()">
+  <p class="mb-0">@if (vue === 'actifs') {
+    <strong>{{ cible?.noms || cible?.username }}</strong> ne pourra plus se connecter. Ses projets, groupes et notes sont conservés ; vous pourrez réactiver le compte depuis « Archivés ».
+  } @else {
+    <strong>{{ cible?.noms || cible?.username }}</strong> pourra de nouveau se connecter avec son identifiant et son mot de passe.
+  }</p>
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" [class]="vue === 'actifs' ? 'btn btn-danger' : 'btn btn-primary'" (click)="basculerArchive()" [disabled]="enCours">{{ vue === 'actifs' ? 'Archiver le compte' : 'Réactiver' }}</button>
+  </div>
+</app-dialog>
+
+<!-- Supprimer définitivement -->
+<app-dialog [open]="fenetre === 'supprimer'" title="Supprimer définitivement ?" icon="bi-trash3" tone="danger" (closed)="fermer()">
+  <p class="mb-0">Le compte de <strong>{{ cible?.noms || cible?.username }}</strong> sera supprimé. Action définitive.</p>
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
+    <button type="button" class="btn btn-danger" (click)="supprimer()" [disabled]="enCours">Supprimer</button>
+  </div>
+</app-dialog>
+
+<!-- Import Excel -->
+<app-dialog [open]="fenetre === 'import'" title="Importer des utilisateurs" icon="bi-file-earmark-spreadsheet" (closed)="fermer()">
+  <p class="small muted">Téléchargez le modèle, remplissez-le puis choisissez le fichier. Rien n’est créé avant la validation du fichier complet ; chaque compte reçoit un identifiant et un mot de passe initial.</p>
+  <div class="import-actions">
+    <button type="button" class="btn btn-secondary btn-sm" (click)="telechargerModele()"><i class="bi bi-download" aria-hidden="true"></i> Télécharger le modèle</button>
+    <label class="visually-hidden" for="u-fichier">Fichier Excel</label>
+    <input id="u-fichier" type="file" class="form-control form-control-sm" accept=".xlsx,.xls" (change)="lireFichier($event)" [disabled]="importLecture || enCours" />
+  </div>
+  @if (importLignes.length) { <p class="small mt-2 mb-0">{{ importFichier }} — <strong>{{ importLignes.length }}</strong> compte(s) prêt(s) à créer.</p> }
+  @if (importCredentials.length) {
+    <button type="button" class="btn btn-secondary btn-sm mt-2" (click)="telechargerIdentifiants()"><i class="bi bi-key" aria-hidden="true"></i> Télécharger les identifiants ({{ importCredentials.length }})</button>
+  }
+  @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="fermer()">Fermer</button>
+    <button type="button" class="btn btn-primary" (click)="importer()" [disabled]="!importLignes.length || enCours">Créer les comptes</button>
+  </div>
+</app-dialog>

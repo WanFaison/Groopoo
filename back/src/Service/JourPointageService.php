@@ -36,6 +36,33 @@ class JourPointageService
     }
 
     /**
+     * L'appel des groupes d'un coach a été enregistré (par lui ou par un responsable à sa place) :
+     * le coach est marqué « pointé » pour la journée. Ne retire jamais un pointage existant.
+     *
+     * @param iterable<User> $coachs
+     * @return int nombre de coachs nouvellement pointés
+     */
+    public function pointerApresAppel(Jour $jour, iterable $coachs): int
+    {
+        $nouveaux = 0;
+        $vus = [];
+        try {
+            foreach ($coachs as $coach) {
+                if (isset($vus[$coach->getId()])) continue;
+                $vus[$coach->getId()] = true;
+                if (!$this->pointages->findOneFor($jour, $coach)) {
+                    $this->em->persist(new JourPointage($jour, $coach));
+                    $nouveaux++;
+                }
+            }
+        } catch (\Doctrine\DBAL\Exception\TableNotFoundException) {
+            return 0; // table pas encore créée : les absences restent enregistrées
+        }
+        if ($nouveaux) $this->em->flush();
+        return $nouveaux;
+    }
+
+    /**
      * @param list<User>|null $attendus coachs de la liste (calculés une fois pour plusieurs journées)
      * @return array{moi: array{pointee: bool, le: ?string}, attendus: int, faits: int, pointes: list<array{nom: string, le: string, coach: bool}>}
      */
@@ -56,6 +83,7 @@ class JourPointageService
             if ($coach) $faits++;
             if ($moi && $user->getId() === $moi->getId()) $mien = $p;
             $pointes[] = [
+                'id' => $user->getId(),
                 'nom' => trim(($user->getPrenom() ?? '').' '.($user->getNom() ?? '')) ?: $user->getUserIdentifier(),
                 'le' => $p->getPointeLe()->format(DATE_ATOM),
                 'coach' => $coach,

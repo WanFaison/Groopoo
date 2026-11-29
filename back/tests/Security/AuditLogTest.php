@@ -17,10 +17,11 @@ final class AuditLogTest extends TestCase
 {
     private array $rows = [];
 
-    private function record(Request $request, Response $response, ?User $user = null): void
+    private function record(Request $request, Response $response, ?User $user = null, array $listes = []): void
     {
         $connection = $this->createMock(Connection::class);
         $connection->method('insert')->willReturnCallback(function (string $table, array $row) { $this->rows[] = $row; return 1; });
+        $connection->method('fetchOne')->willReturnCallback(fn (string $sql, array $p) => $listes[explode(' ', $sql)[3].':'.$p[0]] ?? false);
         $tokens = new TokenStorage();
         if ($user) $tokens->setToken(new UsernamePasswordToken($user, 'api', $user->getRoles()));
         $request->attributes->set('_audit_start', microtime(true));
@@ -85,5 +86,19 @@ final class AuditLogTest extends TestCase
         self::assertSame('Saisie des notes', AuditLabels::label('app_notes', 'POST'));
         self::assertContains('app_mark_absence', AuditLabels::routesMatching('émargement'));
         self::assertSame('Action (api_inconnue)', AuditLabels::label('api_inconnue', 'POST'));
+    }
+
+    public function testTheProjectIsKeptWhenTheRequestNamesIt(): void
+    {
+        $this->record(self::json('POST', '/api/assign-theme', ['liste' => 7], 'api_assign_theme'), new JsonResponse([], 200));
+        self::assertSame(7, $this->rows[0]['liste_id']);
+    }
+
+    public function testTheProjectIsFoundFromAGroupOrADay(): void
+    {
+        $this->record(self::json('PATCH', '/api/jour-pointage', ['jour' => 3], 'api_jour_pointage'), new JsonResponse([], 200), null, ['jour:3' => 12]);
+        $this->record(Request::create('/api/remove-coach?coach=2&jury=5', 'DELETE'), new JsonResponse([], 200), null, ['jury:5' => 9]);
+        $this->record(self::json('POST', '/api/add-ecole', ['data' => 'ISM'], 'api_add_ecole'), new JsonResponse([], 200));
+        self::assertSame([12, 9, null], array_column($this->rows, 'liste_id'));
     }
 }

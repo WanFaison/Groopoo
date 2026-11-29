@@ -27,6 +27,18 @@ class AuditLogRepository extends ServiceEntityRepository
         if (!empty($filters['errors'])) {
             $qb->andWhere('l.status >= 400');
         }
+        if (($filters['statut'] ?? '') === 'ok') {
+            $qb->andWhere('l.status < 400');
+        }
+        if (!empty($filters['since'])) {
+            $qb->andWhere('l.createdAt >= :since')->setParameter('since', $filters['since']);
+        }
+        if (!empty($filters['q'])) {
+            // Recherche : utilisateur ou nom du projet.
+            $q = '%'.mb_strtolower($filters['q']).'%';
+            $qb->andWhere('LOWER(l.username) LIKE :q OR l.listeId IN (SELECT lq.id FROM '.\App\Entity\Liste::class.' lq WHERE LOWER(lq.libelle) LIKE :q)')
+                ->setParameter('q', $q);
+        }
         if (!empty($filters['routes'])) {
             $qb->andWhere('l.route IN (:routes)')->setParameter('routes', $filters['routes']);
         }
@@ -59,6 +71,14 @@ class AuditLogRepository extends ServiceEntityRepository
              GROUP BY route ORDER BY n DESC LIMIT 5",
             ['since' => $since->format('Y-m-d H:i:s')]
         );
+        try {
+            $row['projets'] = $this->getEntityManager()->getConnection()->fetchOne(
+                'SELECT COUNT(DISTINCT liste_id) FROM audit_log WHERE created_at >= :since AND liste_id IS NOT NULL',
+                ['since' => $since->format('Y-m-d H:i:s')]
+            );
+        } catch (\Doctrine\DBAL\Exception\InvalidFieldNameException) {
+            $row['projets'] = 0; // colonne liste_id pas encore créée
+        }
         return ['compteurs' => array_map(static fn ($v) => (int) $v, $row), 'top' => $top];
     }
 }

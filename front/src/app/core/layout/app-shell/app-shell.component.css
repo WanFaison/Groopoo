@@ -518,3 +518,11 @@ img.logo-icon {
     transition: none;
   }
 }
+
+/* Coach : « Déconnexion » dans la barre latérale réduite */
+button.side-link {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}

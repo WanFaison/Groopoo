@@ -17,7 +17,17 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('ROLE_ADMIN')]
 class PermissionController extends AbstractController
 {
-    public function __construct(private UserRepository $userRepository, private PermissionResolver $resolver) {}
+    public const LIBELLES = [
+        'ROLE_ADMIN' => 'Administrateur', 'ROLE_ECOLE_ADMIN' => 'Responsable d’école',
+        'ROLE_COACH' => 'Coach', 'ROLE_VISITEUR' => 'Visiteur',
+    ];
+
+    public function __construct(
+        private UserRepository $userRepository,
+        private PermissionResolver $resolver,
+        private \App\Service\RolePersoService $rolesPerso,
+        private \App\Repository\RolePersoRepository $rolePersoRepository,
+    ) {}
 
     #[Route('/api/permissions-catalogue', name: 'api_permissions_catalogue', methods: ['GET'])]
     public function catalogue(): JsonResponse
@@ -29,6 +39,9 @@ class PermissionController extends AbstractController
         foreach (PermissionResolver::ROLES as $role) {
             $defaults[$role->value] = self::codes($this->resolver->roleDefaults($role));
         }
+        foreach ($this->rolePersoRepository->tous() as $perso) {
+            $defaults[$perso->getCode()] = self::codes($this->resolver->persoDefaults($perso->getCode()));
+        }
         return new JsonResponse(['results' => ['permissions' => $permissions, 'defaults' => $defaults], 'status' => JsonResponse::HTTP_OK]);
     }
 
@@ -38,12 +51,15 @@ class PermissionController extends AbstractController
     {
         $exceptions = [];
         foreach ($this->userRepository->findAll() as $user) {
-            $role = PermissionResolver::primaryRole($user->getRoles());
+            $role = PermissionResolver::primaryRole($user->getRoles())?->value ?? PermissionResolver::rolePerso($user->getRoles());
             if ($role && !$user->isGlobalAdmin() && $user->getStoredPermissionCodes() !== null && !$user->isArchived()) {
-                $exceptions[$role->value] = ($exceptions[$role->value] ?? 0) + 1;
+                $exceptions[$role] = ($exceptions[$role] ?? 0) + 1;
             }
         }
         $results = array_map(fn (Role $role) => $this->describeRole($role, $exceptions[$role->value] ?? 0), PermissionResolver::ROLES);
+        foreach ($this->rolePersoRepository->tous() as $perso) {
+            $results[] = $this->describePerso($perso, $exceptions[$perso->getCode()] ?? 0);
+        }
         return new JsonResponse(['results' => $results, 'status' => JsonResponse::HTTP_OK]);
     }
 
@@ -52,6 +68,13 @@ class PermissionController extends AbstractController
     public function updateRole(Request $request): JsonResponse
     {
         $data = $request->toArray();
+        if (\App\Entity\RolePerso::estCode($data['role'] ?? null)) {
+            $perso = $this->rolesPerso->trouver($data['role']);
+            $codes = $data['permissions'] ?? null;
+            // null : retour aux droits du rôle de départ.
+            $this->resolver->setPersoDefaults($perso->getCode(), $codes === null ? $this->rolesPerso->origine($perso) : self::parse($codes));
+            return RestResponse::requestResponse('Droits du rôle enregistrés', $this->describePerso($perso), JsonResponse::HTTP_OK);
+        }
         $role = is_string($data['role'] ?? null) ? Role::tryFrom($data['role']) : null;
         if (!$role || !in_array($role, PermissionResolver::ROLES, true)) {
             throw new \InvalidArgumentException('Rôle non réglable.');
@@ -59,6 +82,39 @@ class PermissionController extends AbstractController
         $codes = $data['permissions'] ?? null;
         $this->resolver->setRoleDefaults($role, $codes === null ? null : self::parse($codes));
         return RestResponse::requestResponse('Droits du rôle enregistrés', $this->describeRole($role), JsonResponse::HTTP_OK);
+    }
+
+    /** « Nouveau rôle » : nom, description, rôle de départ (ROLE_ECOLE_ADMIN, ROLE_COACH, ROLE_VISITEUR ou null). */
+    #[Route('/api/roles-perso', name: 'api_role_perso_creer', methods: ['POST'])]
+    public function creerRole(Request $request): JsonResponse
+    {
+        $d = $request->toArray();
+        $role = $this->rolesPerso->creer($d['libelle'] ?? null, $d['description'] ?? null, $d['modele'] ?? null);
+        return RestResponse::requestResponse('Rôle « '.$role->getLibelle().' » créé', $this->describePerso($role), JsonResponse::HTTP_CREATED);
+    }
+
+    #[Route('/api/roles-perso', name: 'api_role_perso_modifier', methods: ['PATCH'])]
+    public function modifierRole(Request $request): JsonResponse
+    {
+        $d = $request->toArray();
+        $role = $this->rolesPerso->modifier($this->rolesPerso->trouver($d['code'] ?? null), $d['libelle'] ?? null, $d['description'] ?? null);
+        return RestResponse::requestResponse('Rôle renommé', $this->describePerso($role), JsonResponse::HTTP_OK);
+    }
+
+    #[Route('/api/roles-perso-dupliquer', name: 'api_role_perso_dupliquer', methods: ['POST'])]
+    public function dupliquerRole(Request $request): JsonResponse
+    {
+        $copie = $this->rolesPerso->dupliquer($this->rolesPerso->trouver($request->toArray()['code'] ?? null));
+        return RestResponse::requestResponse('Rôle « '.$copie->getLibelle().' » créé', $this->describePerso($copie), JsonResponse::HTTP_CREATED);
+    }
+
+    #[Route('/api/roles-perso', name: 'api_role_perso_supprimer', methods: ['DELETE'])]
+    public function supprimerRole(Request $request): JsonResponse
+    {
+        $role = $this->rolesPerso->trouver($request->query->getString('code'));
+        $libelle = $role->getLibelle();
+        $this->rolesPerso->supprimer($role);
+        return RestResponse::requestResponse('Rôle « '.$libelle.' » supprimé', 0, JsonResponse::HTTP_OK);
     }
 
     #[Route('/api/user-permissions', name: 'api_user_permissions', methods: ['GET'])]
@@ -113,9 +169,30 @@ class PermissionController extends AbstractController
         return $this->userRepository->find($id) ?? throw $this->createNotFoundException('Utilisateur introuvable');
     }
 
+    private function describePerso(\App\Entity\RolePerso $role, int $exceptions = 0): array
+    {
+        $permissions = self::codes($this->resolver->persoDefaults($role->getCode()));
+        $origine = self::codes($this->rolesPerso->origine($role));
+        return [
+            'role' => $role->getCode(),
+            'libelle' => $role->getLibelle(),
+            'description' => $role->getDescription(),
+            'modele' => $role->getModele(),
+            'perso' => true,
+            'utilisateurs' => $this->rolesPerso->nbUtilisateurs($role->getCode()),
+            'personnalise' => $permissions != $origine,
+            'permissions' => $permissions,
+            'origine' => $origine,
+            'exceptions' => $exceptions,
+        ];
+    }
+
     private function describeRole(Role $role, int $exceptions = 0): array
     {
         return [
+            'libelle' => self::LIBELLES[$role->value],
+            'perso' => false,
+            'utilisateurs' => $this->rolesPerso->nbUtilisateurs($role->value),
             'role' => $role->value,
             'personnalise' => $this->resolver->isRoleCustomized($role),
             'permissions' => self::codes($this->resolver->roleDefaults($role)),

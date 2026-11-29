@@ -23,7 +23,7 @@ import { LogUser } from '../../models/user.model';
 import { DialogComponent } from '../../ui/dialog/dialog.component';
 
 /** Carte d'indicateur (une ligne : nombre + titre, précision dessous). */
-export type Carte = { cle: string; icone: string; valeur: number; titre: string; precision: string; lien: string };
+export type Carte = { cle: string; icone: string; valeur: number; titre: string; precision: string; lien: string; couleur: 'gris' | 'bleu' | 'jaune' | 'rose' | 'vert' };
 
 export type ProjetEnCours = {
   projet: ListeModel;
@@ -35,12 +35,15 @@ export type ProjetEnCours = {
   groupes: GroupeModel[];
 };
 
-export type Alerte = { icone: string; texte: string; projet?: string; lien: string; ton: 'warning' | 'danger' | 'info' };
+export type Alerte = { icone: string; texte: string; sous: string; action: string; lien: string; ton: 'warning' | 'danger' | 'info' };
 
 export type JourneeAccueil = { jour: JourModel; numero: number; projet: ListeModel; date: Date | null };
 
 /** Nombre de projets en cours détaillés sur l'accueil (les plus récents). */
 export const NB_PROJETS_EN_COURS = 5;
+
+/** Taille de page maximale acceptée par l'API (PaginatorService : 250). */
+export const PAGE_MAX = 250;
 
 /** Avancement et alertes d'un projet, à partir de ses groupes et de ses journées. */
 export function resumerProjet(projet: ListeModel, groupes: GroupeModel[], jours: JourModel[], finalistes: number, aujourdhui = new Date()): ProjetEnCours {
@@ -59,7 +62,8 @@ export function alertesProjet(p: ProjetEnCours, aujourdhui = new Date()): Alerte
   if (derniere?.j.pointage && derniere.j.pointage.faits < derniere.j.pointage.attendus) {
     const manque = derniere.j.pointage.attendus - derniere.j.pointage.faits;
     alertes.push({
-      icone: 'bi-person-exclamation', ton: 'warning', projet: p.projet.libelle,
+      icone: 'bi-exclamation-triangle', ton: 'warning', action: 'Voir l’émargement',
+      sous: `${p.projet.libelle} · ${dateCourte(dateJour(derniere.j.date))}`,
       texte: `${derniere.j.libelle || 'Journée ' + (derniere.i + 1)} : ${manque} coach${manque > 1 ? 's n’ont' : ' n’a'} pas pointé`,
       lien: `/app/projets/${p.projet.id}/journees/${derniere.j.id}`,
     });
@@ -68,7 +72,7 @@ export function alertesProjet(p: ProjetEnCours, aujourdhui = new Date()): Alerte
   // Les notes ne sont attendues qu'une fois le projet commencé (au moins une journée passée).
   if (p.groupes.length && sansNote && passees.length) {
     alertes.push({
-      icone: 'bi-journal-x', ton: 'warning', projet: p.projet.libelle,
+      icone: 'bi-pencil', ton: 'warning', action: 'Saisir les notes', sous: `${p.projet.libelle} · étape 5`,
       texte: `${sansNote} groupe${sansNote > 1 ? 's' : ''} sans note`,
       lien: `/app/projets/${p.projet.id}/notes`,
     });
@@ -76,9 +80,15 @@ export function alertesProjet(p: ProjetEnCours, aujourdhui = new Date()): Alerte
   return alertes;
 }
 
-/** Date au format « 26/11/2026 ». */
+/** Date au format « 26-11-2026 ». */
 export function dateCourte(d: Date | null): string {
-  return d ? d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
+  if (!d) return '—';
+  return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+}
+
+/** Barre de pointage : verte à partir des deux tiers des coachs pointés, jaune en dessous. */
+export function pointageBon(faits: number, attendus: number): boolean {
+  return !attendus || faits * 3 >= attendus * 2;
 }
 
 /**
@@ -158,8 +168,8 @@ export class AccueilComponent implements OnInit {
     const ecole = this.ecoleFiltre();
     const total = <T>(o: Observable<T>): Observable<T | null> => o.pipe(catchError(() => of(null)));
     forkJoin({
-      actifs: total(this.listes.findAll(0, '', 0, ecole, 0, 0, 0, 500)),
-      archives: total(this.listes.findAll(0, '', 0, ecole, 0, 0, 1, 500)),
+      actifs: total(this.listes.findAll(0, '', 0, ecole, 0, 0, 0, PAGE_MAX)),
+      archives: total(this.listes.findAll(0, '', 0, ecole, 0, 0, 1, PAGE_MAX)),
       ecoles: this.isAdmin ? total(this.ecoles.findAll()) : of(null),
       annees: this.isAdmin ? total(this.annees.findAll()) : of(null),
       themes: this.isAdmin ? total(this.themes.findAll()) : of(null),
@@ -175,34 +185,34 @@ export class AccueilComponent implements OnInit {
       const nbActifs = r.actifs?.totalItems ?? actifs.length;
       const nbArchives = r.archives?.totalItems ?? archives.length;
       const cartes: Carte[] = [{
-        cle: 'projets', icone: 'bi-folder2', valeur: nbActifs + nbArchives, titre: 'projets', lien: '/app/projets',
+        cle: 'projets', icone: 'bi-folder2', valeur: nbActifs + nbArchives, titre: 'projets', lien: '/app/projets', couleur: 'gris',
         precision: `${nbActifs} actifs · ${nbArchives} archivé(s) · ${tous.length - importes} générés · ${importes} importé(s)`,
       }];
       if (r.ecoles) {
         const liste = (r.ecoles.results as { isArchived?: boolean }[] | undefined) ?? [];
-        cartes.push({ cle: 'organisations', icone: 'bi-building', valeur: liste.filter(e => !e.isArchived).length, titre: 'organisations', precision: 'écoles et instituts', lien: '/app/parametres/lieux' });
+        cartes.push({ cle: 'organisations', icone: 'bi-layers', couleur: 'bleu', valeur: liste.filter(e => !e.isArchived).length, titre: 'organisations', precision: 'écoles et instituts', lien: '/app/parametres/lieux' });
       }
       if (r.annees) {
         const liste = ((r.annees.results as { id: number; libelle: string; isArchived?: boolean }[] | undefined) ?? []).filter(a => !a.isArchived);
         const courante = this.anneeCourante(liste.map(a => a.libelle));
-        cartes.push({ cle: 'annees', icone: 'bi-calendar3', valeur: liste.length, titre: 'années', precision: courante ? `dont ${courante}` : 'années scolaires', lien: '/app/parametres/pedagogie' });
+        cartes.push({ cle: 'annees', icone: 'bi-calendar3', couleur: 'jaune', valeur: liste.length, titre: 'années', precision: courante ? `dont ${courante}` : 'années scolaires', lien: '/app/parametres/pedagogie' });
       }
       if (r.themes) {
         const liste = (r.themes.results as { isArchived?: boolean }[] | undefined) ?? [];
-        cartes.push({ cle: 'thematiques', icone: 'bi-tags', valeur: liste.filter(t => !t.isArchived).length, titre: 'thématiques', precision: 'pour les groupes', lien: '/app/parametres/pedagogie' });
+        cartes.push({ cle: 'thematiques', icone: 'bi-lightbulb', couleur: 'rose', valeur: liste.filter(t => !t.isArchived).length, titre: 'thématiques', precision: 'pour les groupes', lien: '/app/parametres/pedagogie' });
       }
       if (r.coachs) {
-        cartes.push({ cle: 'coachs', icone: 'bi-person-badge', valeur: r.coachs.totalItems ?? 0, titre: 'coachs', precision: 'dans le référentiel', lien: '/app/parametres/coachs' });
+        cartes.push({ cle: 'coachs', icone: 'bi-people', couleur: 'vert', valeur: r.coachs.totalItems ?? 0, titre: 'coachs', precision: 'dans le référentiel', lien: '/app/parametres/coachs' });
       }
       if (r.users) {
         const nbRoles = ((r.roles?.results as unknown[] | undefined) ?? []).length;
-        cartes.push({ cle: 'utilisateurs', icone: 'bi-people', valeur: r.users.totalItems ?? 0, titre: 'utilisateurs', precision: nbRoles ? `${nbRoles} rôles` : 'comptes actifs', lien: '/app/utilisateurs' });
+        cartes.push({ cle: 'utilisateurs', icone: 'bi-person', couleur: 'gris', valeur: r.users.totalItems ?? 0, titre: 'utilisateurs', precision: nbRoles ? `${nbRoles} rôles` : 'comptes actifs', lien: '/app/utilisateurs' });
       }
       this.cartes = cartes;
       if (r.activite?.results) {
         const c = r.activite.results.compteurs;
         this.alerteActivite = {
-          icone: 'bi-activity', ton: c.erreurs ? 'danger' : 'info', lien: '/app/monitoring',
+          icone: 'bi-activity', ton: 'info', lien: '/app/monitoring', action: 'Ouvrir le monitoring', sous: 'Visible par les administrateurs',
           texte: `Activité des 24 h : ${c.total} action${c.total > 1 ? 's' : ''}, ${c.erreurs} erreur${c.erreurs > 1 ? 's' : ''}`,
         };
       }
@@ -253,6 +263,18 @@ export class AccueilComponent implements OnInit {
     return pt && pt.attendus ? Math.round(100 * pt.faits / pt.attendus) : 0;
   }
   date(d: Date | null): string { return dateCourte(d); }
+  bon(j: JourModel): boolean { return pointageBon(j.pointage?.faits ?? 0, j.pointage?.attendus ?? 0); }
+  /** « 351 groupes · importé le 16-11-2026 ». */
+  sousTitre(p: ProjetEnCours): string {
+    const d = dateJour(p.projet.date);
+    const quand = `${p.projet.isImport ? 'importé' : 'créé'} le ${d ? dateCourte(d) : p.projet.date}`;
+    return p.groupes.length ? `${p.groupes.length} groupes · ${quand}` : quand;
+  }
+  /** « Toutes les journées » : celles du projet le plus récent qui en a. */
+  get lienJournees(): string {
+    const p = this.enCours.find(x => x.jours.length) ?? this.enCours[0];
+    return p ? `/app/projets/${p.projet.id}/journees` : '/app/projets';
+  }
 
   nouveauProjet(): void {
     void this.router.navigate([this.can('LISTES_GENERER') ? '/app/projets/nouveau' : '/app/projets/nouveau/import']);

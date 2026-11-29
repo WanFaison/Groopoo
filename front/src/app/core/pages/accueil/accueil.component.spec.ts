@@ -42,6 +42,9 @@ describe('AccueilComponent', () => {
     expect(a.map(x => x.texte)).toEqual(['Journée 2 : 2 coachs n’ont pas pointé', '1 groupe sans note']);
     expect(a[0].lien).toBe('/app/projets/7/journees/2');
     expect(a[1].lien).toBe('/app/projets/7/notes');
+    expect(a[0].sous).toBe('GEW · 26-11-2026');
+    expect(a[0].action).toBe('Voir l’émargement');
+    expect(a[1].sous).toBe('GEW · étape 5');
   });
 
   it('pas d’alerte de notes avant la première journée', () => {
@@ -80,6 +83,8 @@ describe('AccueilComponent', () => {
     const t = fixture.nativeElement.textContent as string;
     expect(t).toContain('Bonjour Salla');
     expect(c.cartes.length).toBe(6);
+    // L'API refuse les pages de plus de 250 éléments (« Pagination invalide »).
+    expect((TestBed.inject(ListeServiceImpl).findAll as jasmine.Spy).calls.allArgs().every(a => (a[7] as number) <= 250)).toBeTrue();
     expect(c.cartes[0].precision).toBe('2 actifs · 1 archivé(s) · 2 générés · 1 importé(s)');
     expect(c.cartes[0].valeur).toBe(3);
     expect(c.cartes.find(x => x.cle === 'organisations')?.valeur).toBe(1);
@@ -87,6 +92,8 @@ describe('AccueilComponent', () => {
     expect(c.enCours.length).toBe(2);
     expect(t).toContain('Activité des 24 h : 23 actions, 7 erreurs');
     expect(t).toContain('Voir l’émargement');
+    expect(t).toContain('2 groupes · créé le 20-11-2026');
+    expect(t).toContain('Visible par les administrateurs');
   });
 
   it('responsable : seulement la carte des projets, pas d’alerte d’activité', async () => {

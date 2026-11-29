@@ -4,6 +4,7 @@ import { applicationTestProviders } from '../../../../testing/providers';
 import { AccueilPublicComponent } from './accueil-public.component';
 import { CLE_ESSAIS, blocage, lireNoms, repartir, texteGroupes } from './repartition';
 import { PublicService } from '../../services/public.service';
+import { NotifyService } from '../../services/notify.service';
 
 /** Hasard reproductible pour les tests. */
 function graine(n = 1): () => number {
@@ -66,6 +67,8 @@ describe('AccueilPublicComponent', () => {
     expect(t).toContain('Vous animez. Groopoo forme les équipes.');
     expect(t).toContain('Essayez maintenant, sans compte');
     expect(t).toContain('15 000');
+    expect(t).toContain('Des offres simples, payables par mobile money');
+    expect(t).toContain('POUR TOUTES VOS ACTIVITÉS DE GROUPE');
     expect(t).toContain('MEGA OCTET SOLUTION');
     expect(fixture.nativeElement.querySelectorAll('.usages li').length).toBe(6);
     expect(fixture.nativeElement.querySelectorAll('.faq details').length).toBe(5);
@@ -85,14 +88,15 @@ describe('AccueilPublicComponent', () => {
 
   it('envoie la demande de devis', () => {
     const api = TestBed.inject(PublicService);
+    const notify = spyOn(TestBed.inject(NotifyService), 'success');
     spyOn(api, 'demanderDevis').and.returnValue(of({ message: 'ok' }));
     c.ouvrirDevis();
     expect(c.devisRaison).toBe('Indiquez le nom de votre établissement.');
     c.devis = { etablissement: 'ISM', membres: 1200, contact: 'contact@ism.sn' };
     c.envoyerDevis();
     expect(api.demanderDevis).toHaveBeenCalledWith({ etablissement: 'ISM', membres: 1200, contact: 'contact@ism.sn' });
-    fixture.detectChanges();
-    expect(document.body.textContent).toContain('Demande envoyée : nous revenons vers vous sous 48 h.');
+    expect(notify).toHaveBeenCalledWith('Demande envoyée : nous revenons vers vous sous 48 h.');
+    expect(c.devisOuvert).toBeFalse();
   });
 
   it('affiche l’erreur du serveur', () => {

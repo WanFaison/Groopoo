@@ -15,6 +15,11 @@ export class PublicService {
     return this.http.post<{ message: string }>(`${environment.APIURL}/public/devis`, d);
   }
 
+  /** Connexion › « Mot de passe oublié ? » : prévient l'administrateur (journal du Monitoring). */
+  motDePasseOublie(identifiant: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${environment.APIURL}/public/mot-de-passe-oublie`, { identifiant });
+  }
+
   devisRecus(): Observable<{ results: DemandeDevisRecue[]; totalItems: number }> {
     return this.http.get<{ results: DemandeDevisRecue[]; totalItems: number }>(`${environment.APIURL}/monitoring/devis`);
   }

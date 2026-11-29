@@ -14,7 +14,7 @@
       </p>
       <h1>Les bonnes équipes<br />commencent <em>ici.</em></h1>
       <p class="signin-intro">
-        Rassemblez les talents, créez vos groupes et accompagnez chaque étudiant
+        Rassemblez les talents, créez vos groupes et accompagnez chaque membre
         vers la réussite.
       </p>
       <div class="team-scene" aria-hidden="true">
@@ -72,8 +72,8 @@
       <p class="signin-form-eyebrow">Bienvenue sur Groopoo</p>
       <h2>Ravi de vous retrouver<span>.</span></h2>
       <p class="signin-form-intro">
-        Connectez-vous pour retrouver vos listes,<br class="desktop-break" />
-        vos groupes et leurs avancées.
+        Connectez-vous pour retrouver vos projets,<br class="desktop-break" />
+        vos groupes et leur avancement.
       </p>
 
       <div *ngIf="error" class="signin-error" role="alert" id="login-error">
@@ -166,6 +166,10 @@
             Le mot de passe doit comporter au moins 5 caractères.
           </p>
         </div>
+        <div class="signin-options">
+          <label class="signin-remember"><input type="checkbox" name="resterConnecte" [(ngModel)]="resterConnecte" /> Rester connecté</label>
+          <button type="button" class="signin-forgot" (click)="ouvrirOubli()">Mot de passe oublié ?</button>
+        </div>
         <button
           class="signin-submit"
           type="submit"
@@ -197,3 +201,14 @@
     </footer>
   </main>
 </div>
+
+<app-dialog [open]="oubliOuvert" title="Mot de passe oublié" icon="bi-key" (closed)="oubliOuvert = false">
+  <p>Votre administrateur peut réinitialiser votre mot de passe depuis Utilisateurs &amp; rôles.</p>
+  <label class="form-label" for="oubli-id">Votre identifiant ou e-mail</label>
+  <input id="oubli-id" class="form-control" [(ngModel)]="oubliIdentifiant" placeholder="Identifiant ou e-mail" autocomplete="username" (keydown.enter)="prevenirAdministrateur()" />
+  <p *ngIf="oubliErreur" class="field-error" role="alert">{{ oubliErreur }}</p>
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="oubliOuvert = false">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="prevenirAdministrateur()" [disabled]="oubliEnvoi">Prévenir l’administrateur</button>
+  </div>
+</app-dialog>

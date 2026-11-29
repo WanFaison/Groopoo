@@ -80,8 +80,31 @@ export class AuthServiceImpl implements AuthService{
         //this.logUser = undefined
     }
     
+    /**
+     * « Rester connecté » décoché : la session se termine à la fermeture du navigateur
+     * (repère en sessionStorage, effacé par le navigateur à la fermeture).
+     */
+    memoriserSession(resterConnecte: boolean): void {
+        if (!isPlatformBrowser(this.platformId)) return;
+        try {
+            if (resterConnecte) {
+                localStorage.removeItem('sessionCourte');
+            } else {
+                localStorage.setItem('sessionCourte', '1');
+                sessionStorage.setItem('sessionOuverte', '1');
+            }
+        } catch { /* stockage indisponible : session gardée */ }
+    }
+
+    private sessionExpiree(): boolean {
+        try {
+            return !!localStorage.getItem('sessionCourte') && !sessionStorage.getItem('sessionOuverte');
+        } catch { return false; }
+    }
+
     isLoggedIn(): boolean {
         if (isPlatformBrowser(this.platformId)){
+            if (this.sessionExpiree()) { this.logout(); return false; }
             const token = this.getToken();
             if (!token) return false;
             try {

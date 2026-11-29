@@ -8,6 +8,7 @@ final class AuditLabels
     private const LABELS = [
         'api_login' => 'Connexion',
         'api_demande_devis' => 'Demande de devis (page publique)',
+        'api_mot_de_passe_oublie' => 'Mot de passe oublié',
         'api_monitoring_devis_traitee' => 'Demande de devis traitée',
         'api_modif_user' => 'Modification de son profil',
         'api_add_user' => 'Création d’un utilisateur',

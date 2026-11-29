@@ -42,6 +42,7 @@ final class ApiSecurityTest extends WebTestCase
         $roles = fn (string $path, string $method) => $access->getPatterns(\Symfony\Component\HttpFoundation\Request::create($path, $method))[0];
         self::assertSame(['PUBLIC_ACCESS'], $roles('/api/public/devis', 'POST'));
         self::assertSame(['IS_AUTHENTICATED_FULLY'], $roles('/api/public/devis', 'GET'));
+        self::assertSame(['PUBLIC_ACCESS'], $roles('/api/public/mot-de-passe-oublie', 'POST'));
         self::assertSame(['ROLE_ADMIN'], $roles('/api/monitoring/devis', 'GET'));
         self::assertSame(['ROLE_ADMIN'], $roles('/api/monitoring/devis-traitee', 'PATCH'));
     }

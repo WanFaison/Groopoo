@@ -45,6 +45,16 @@ final class AuditLogTest extends TestCase
         self::assertStringNotContainsString('secret-123', json_encode($this->rows));
     }
 
+    public function testForgottenPasswordRequestKeepsTheTypedIdentifierForTheAdministrator(): void
+    {
+        $request = self::json('POST', '/api/public/mot-de-passe-oublie', ['identifiant' => 'awa'], 'api_mot_de_passe_oublie');
+        $request->attributes->set('_audit_username', 'awa');
+        $request->attributes->set('_audit_message', 'Demande de réinitialisation du mot de passe');
+        $this->record($request, new JsonResponse(['message' => 'ok'], 202));
+        self::assertSame(['awa', 202, 'Demande de réinitialisation du mot de passe'], [$this->rows[0]['username'], $this->rows[0]['status'], $this->rows[0]['message']]);
+        self::assertSame('Mot de passe oublié', AuditLabels::label('api_mot_de_passe_oublie', 'POST'));
+    }
+
     public function testWritesAreLoggedWithTheUserButSimpleReadsAreNot(): void
     {
         $admin = (new User())->setUsername('admin')->setRoles(['ROLE_ADMIN']);

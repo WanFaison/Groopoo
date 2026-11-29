@@ -65,7 +65,10 @@ final class AuditLogSubscriber implements EventSubscriberInterface
             } catch (\Throwable) {
             }
         }
-        $message = null;
+        if (!$username && is_string($request->attributes->get('_audit_username'))) {
+            $username = $request->attributes->get('_audit_username');
+        }
+        $message = is_string($request->attributes->get('_audit_message')) ? $request->attributes->get('_audit_message') : null;
         if ($status >= 400) {
             $body = json_decode((string) $event->getResponse()->getContent(), true);
             $text = is_array($body) ? ($body['error'] ?? $body['message'] ?? null) : null;

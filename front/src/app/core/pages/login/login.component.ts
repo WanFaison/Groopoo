@@ -3,10 +3,13 @@ import { Router, RouterLink, RouterLinkActive, RouterModule } from '@angular/rou
 import { AuthServiceImpl } from '../../services/impl/auth.service.impl';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { PublicService } from '../../services/public.service';
+import { NotifyService } from '../../services/notify.service';
+import { DialogComponent } from '../../ui/dialog/dialog.component';
 
 @Component({
     selector: 'app-login',
-    imports: [RouterModule, CommonModule, FormsModule],
+    imports: [RouterModule, CommonModule, FormsModule, DialogComponent],
     templateUrl: './login.component.html',
     styleUrl: './login.component.css'
 })
@@ -17,8 +20,31 @@ export class LoginComponent implements OnInit{
   submitting = false;
   errorMessage = '';
   error:boolean = false
+  resterConnecte = true;
+  // « Mot de passe oublié ? »
+  oubliOuvert = false;
+  oubliIdentifiant = '';
+  oubliErreur = '';
+  oubliEnvoi = false;
 
-  constructor(private authService:AuthServiceImpl, private router:Router){}
+  constructor(private authService:AuthServiceImpl, private router:Router, private publicApi: PublicService, private notify: NotifyService){}
+
+  ouvrirOubli(): void {
+    this.oubliIdentifiant = this.username.trim();
+    this.oubliErreur = ''; this.oubliEnvoi = false;
+    this.oubliOuvert = true;
+  }
+
+  prevenirAdministrateur(): void {
+    const id = this.oubliIdentifiant.trim();
+    if (!id) { this.oubliErreur = 'Saisissez votre identifiant ou votre e-mail.'; return; }
+    if (this.oubliEnvoi) return;
+    this.oubliEnvoi = true;
+    this.publicApi.motDePasseOublie(id).subscribe({
+      next: () => { this.oubliEnvoi = false; this.oubliOuvert = false; this.notify.success('Demande envoyée à l’administrateur.'); },
+      error: e => { this.oubliEnvoi = false; this.oubliErreur = NotifyService.message(e, 'Envoi impossible. Réessayez dans quelques instants.'); },
+    });
+  }
 
   ngOnInit(): void {
     this.authService.logout()
@@ -43,6 +69,7 @@ export class LoginComponent implements OnInit{
         localStorage.setItem('jwtToken', data.token);
         this.authService.setToken(data.token)
         this.authService.setUser(data.user)
+        this.authService.memoriserSession(this.resterConnecte)
         this.router.navigateByUrl(data.user?.role === 'ROLE_COACH' ? '/app/coach' : '/app')
       }else{
          this.error = true;

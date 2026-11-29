@@ -33,8 +33,9 @@ class EcoleRepository extends ServiceEntityRepository
         if ($allowedIds !== null) {
             $builder->andWhere('n.id IN (:allowedIds)')->setParameter('allowedIds', $allowedIds ?: [0]);
         }
+        // andWhere : un where() ici effacerait le filtre des écoles autorisées (erreur « Too many parameters »).
         return $builder
-            ->where('n.isArchived = :isArchived')
+            ->andWhere('n.isArchived = :isArchived')
             ->setParameter('isArchived', false)
             ->orderBy('n.id', 'ASC')
             ->getQuery()

@@ -65,7 +65,6 @@ class EtudiantRepository extends ServiceEntityRepository
             ->innerJoin('g.liste', 'l')
             ->where('l = :liste')
             ->setParameter('liste', $liste)
-            ->setParameter('isArchived', false)
             ->getQuery()
             ->getResult();
     }
@@ -76,10 +75,9 @@ class EtudiantRepository extends ServiceEntityRepository
             ->innerJoin('e.groupe', 'g')
             ->innerJoin('g.liste', 'l')
             ->where('l = :liste')
-            ->where('e.classe = :classe')
+            ->andWhere('e.classe = :classe')
             ->setParameter('liste', $liste)
             ->setParameter('classe', $classe)
-            ->setParameter('isArchived', false)
             ->getQuery()
             ->getResult();
     }

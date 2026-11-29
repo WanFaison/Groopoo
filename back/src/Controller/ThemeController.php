@@ -88,7 +88,11 @@ class ThemeController extends AbstractController
     public function addTheme(Request $request): JsonResponse
     {
         $data = $request->toArray();
-        $libelle = $data['data'] ?? null;
+        $libelle = is_string($data['data'] ?? null) ? trim($data['data']) : '';
+        if ($libelle === '') {
+            // Nom absent : réponse claire plutôt qu'une erreur 500.
+            return new JsonResponse(['error' => 'Saisissez d’abord un nom.'], JsonResponse::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
         if($this->themeRepository->checkExistByLibelle($libelle)){
             return RestResponse::requestResponse('Ce theme existe deja', 1, JsonResponse::HTTP_OK);

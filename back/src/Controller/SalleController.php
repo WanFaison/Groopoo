@@ -93,9 +93,10 @@ class SalleController extends AbstractController
         $liste = $this->listeRepository->find($listeId);
 
         $salles = [];
-        foreach($liste->getGroupes() as $grp){
+        foreach($liste?->getGroupes() ?? [] as $grp){
             $salle = $grp->getSalle();
-            if (!in_array($salle, $salles, true)) { $salles[] = $salle; }
+            // Groupe pas encore affecté à une salle : ignoré (sinon erreur 500).
+            if ($salle !== null && !in_array($salle, $salles, true)) { $salles[] = $salle; }
         }
         $dtos = [];
         foreach ($salles as $salle) {

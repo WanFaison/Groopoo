@@ -34,7 +34,8 @@ class ClasseController extends AbstractController
         $liste = $listeId!=0 ? $this->listeRepository->find($listeId) : null;
 
         if($ecole ==0){
-            $classes = $classeRepository->findAllByEcole($liste->getEcole());
+            // Ni organisation ni projet (ex. Critères ouverts avant la configuration) : aucune classe.
+            $classes = $liste ? $classeRepository->findAllByEcole($liste->getEcole()) : [];
         }else{
             $classes = $classeRepository->findAllByEcole($ecoleRepository->find($ecole));
         }

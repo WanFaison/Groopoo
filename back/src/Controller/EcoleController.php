@@ -95,7 +95,11 @@ class EcoleController extends AbstractController
     public function addEcole(Request $request, EcoleRepository $ecoleRepository): JsonResponse
     {
         $data = $request->toArray();
-        $libelle = $data['data'] ?? null;
+        $libelle = is_string($data['data'] ?? null) ? trim($data['data']) : '';
+        if ($libelle === '') {
+            // Nom absent : réponse claire plutôt qu'une erreur 500.
+            return new JsonResponse(['error' => 'Saisissez d’abord un nom.'], JsonResponse::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
         if($ecoleRepository->findByLibelle($libelle)){
             return RestResponse::requestResponse('Cette ecole existe deja', 1, JsonResponse::HTTP_OK);

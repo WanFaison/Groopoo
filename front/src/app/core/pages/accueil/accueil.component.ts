@@ -160,7 +160,9 @@ export class AccueilComponent implements OnInit {
   }
 
   private ecoleFiltre(): number {
-    return this.user?.role === 'ROLE_ECOLE_ADMIN' ? Number(localStorage.getItem('ecoleListe')) || 0 : 0;
+    if (this.user?.role !== 'ROLE_ECOLE_ADMIN') return 0;
+    // Organisation gérée : celle choisie dans Projets, sinon la première du compte (arrivée directe sur l'Accueil).
+    return Number(localStorage.getItem('ecoleListe')) || Number(this.user?.ecole?.[0]) || 0;
   }
 
   charger(): void {

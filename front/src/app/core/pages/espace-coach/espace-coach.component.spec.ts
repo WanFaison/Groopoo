@@ -55,7 +55,7 @@ describe('EspaceCoachComponent', () => {
   it('coach : salle, groupes et journée en cours', async () => {
     await creer('ROLE_COACH');
     const t = fixture.nativeElement.textContent as string;
-    expect(t).toContain('Bonjour Awa Diop');
+    expect(t).toContain('Bonjour Diop Awa');
     expect(t).toContain('Salle 101');
     expect(t).toContain('Etage 1 · Ecole de management');
     expect(c.groupes.length).toBe(2);

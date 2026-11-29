@@ -1,5 +1,7 @@
 import { Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin, of, catchError } from 'rxjs';
 import { NotifyService } from '../../services/notify.service';
 import { AuthServiceImpl } from '../../services/impl/auth.service.impl';
@@ -47,6 +49,7 @@ type Ligne = { id: number; emargement1: boolean; emargement2: boolean };
   styleUrl: './espace-coach.component.css',
 })
 export class EspaceCoachComponent implements OnInit {
+  private route = inject(ActivatedRoute);
   private auth = inject(AuthServiceImpl);
   private notify = inject(NotifyService);
   private listes = inject(ListeServiceImpl);
@@ -87,7 +90,7 @@ export class EspaceCoachComponent implements OnInit {
   get coachChoisi(): CoachModel | undefined { return this.coachs.find(c => c.id === this.coach); }
   get nomCoach(): string {
     const c = this.coachChoisi;
-    return c ? `${c.prenom ?? ''} ${c.nom ?? ''}`.trim() : (this.user?.username ?? '');
+    return c ? `${c.nom ?? ''} ${c.prenom ?? ''}`.trim() : (this.user?.username ?? '');
   }
   get maSalle(): SalleModel | undefined {
     const id = this.coachChoisi?.salles?.[0]?.id;
@@ -97,6 +100,11 @@ export class EspaceCoachComponent implements OnInit {
   get modifiable(): boolean { return !this.demo && !!this.projet && !this.projet.isArchived && !this.projet.isComplet; }
   get peutAppel(): boolean { return this.modifiable && this.auth.can('ABSENCES', this.user); }
   get peutNoter(): boolean { return this.modifiable && this.auth.can('NOTES', this.user); }
+  /** « 18-11-2026 » */
+  dateJ(d?: string): string { return (d ?? '').split('-').reverse().join('-'); }
+  get nbGroupesAppel(): number { return this.appel.length; }
+
+  readonly annee = new Date().getFullYear();
   get numeroJour(): number { return this.jour ? [...this.jours].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '')).indexOf(this.jour) + 1 : 0; }
 
   /** Pointage du coach affiché pour la journée choisie. */
@@ -119,6 +127,14 @@ export class EspaceCoachComponent implements OnInit {
 
   get nbNotesModifiees(): number { return Object.keys(this.saisies).length; }
   get nbNotesErreur(): number { return Object.values(this.saisies).filter(t => !noteValide(lireNote(t))).length; }
+
+  constructor() {
+    // Barre du bas (mobile) : Appel → #appel, Notes → #notes.
+    this.route.fragment.pipe(takeUntilDestroyed()).subscribe(f => {
+      if (f) setTimeout(() => document.getElementById(f)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+      else if (typeof window !== 'undefined') window.scrollTo?.({ top: 0 });
+    });
+  }
 
   ngOnInit(): void {
     this.user = this.auth.getUser();
@@ -209,7 +225,7 @@ export class EspaceCoachComponent implements OnInit {
     this.absenceService.sendAbsences({ jour: jour.id, absences: lignes.map(l => ({ ...l })) }).pipe(finalize(() => this.savingAppel = false)).subscribe({
       next: () => {
         this.modifs = [];
-        this.notify.success('Appel enregistré.');
+        this.notify.success(`Appel de la journée ${this.numeroJour} enregistré.`);
         // Enregistrer l'appel pointe le coach : on relit la journée.
         this.jourService.findJour(jour.id).subscribe(r => { if (r.result) jour.pointage = r.result.pointage; });
       },
@@ -247,7 +263,7 @@ export class EspaceCoachComponent implements OnInit {
       next: () => {
         for (const n of notes) { const g = this.groupes.find(x => x.id === n.id); if (g) g.note = n.note; }
         this.saisies = {};
-        this.notify.success(`${notes.length} note(s) enregistrée(s).`);
+        this.notify.success('Notes de vos groupes enregistrées.');
       },
       error: e => this.notify.error(e, 'Impossible d’enregistrer les notes. Vos saisies sont conservées.'),
     });

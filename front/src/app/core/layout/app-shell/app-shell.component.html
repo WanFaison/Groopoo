@@ -110,13 +110,18 @@
 <!-- Mobile : barre du bas -->
 <nav class="bottom-bar" aria-label="Navigation principale">
   @if (isCoach) {
-  <a routerLink="/app/coach" [class.active]="active === 'coach'" [attr.aria-current]="active === 'coach' ? 'page' : null">
-    <i class="bi bi-house" aria-hidden="true"></i><span>Mon espace</span>
+  <a routerLink="/app/coach" [class.active]="active === 'coach' && !fragment" [attr.aria-current]="active === 'coach' && !fragment ? 'page' : null">
+    <i class="bi bi-people" aria-hidden="true"></i><span>Mes groupes</span>
+  </a>
+  <a routerLink="/app/coach" fragment="appel" [class.active]="active === 'coach' && fragment === 'appel'">
+    <i class="bi bi-check2-square" aria-hidden="true"></i><span>Appel</span>
+  </a>
+  <a routerLink="/app/coach" fragment="notes" [class.active]="active === 'coach' && fragment === 'notes'">
+    <i class="bi bi-pencil-square" aria-hidden="true"></i><span>Notes</span>
   </a>
   <a routerLink="/app/profil" [class.active]="active === 'profil'" [attr.aria-current]="active === 'profil' ? 'page' : null">
-    <i class="bi bi-person" aria-hidden="true"></i><span>Mon profil</span>
+    <i class="bi bi-person" aria-hidden="true"></i><span>Compte</span>
   </a>
-  <button type="button" (click)="logout()"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Déconnexion</span></button>
   } @else {
   <a routerLink="/app" [class.active]="active === 'accueil'"
      [attr.aria-current]="active === 'accueil' ? 'page' : null">

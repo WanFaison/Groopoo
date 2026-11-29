@@ -43,6 +43,8 @@ export class AppShellComponent implements OnInit {
   logoBlanc = true;
   iconeBlanche = true;
   active: NavKey = null;
+  /** Section de l'espace coach affichée (#appel, #notes) : onglet actif de la barre du bas. */
+  fragment: string | null = null;
   fil: Fil[] = [];
 
   ngOnInit(): void {
@@ -55,6 +57,7 @@ export class AppShellComponent implements OnInit {
     this.fil = this.filCourant();
     this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(e => {
       this.active = AppShellComponent.keyFor((e as NavigationEnd).urlAfterRedirects);
+      this.fragment = (e as NavigationEnd).urlAfterRedirects.split('#')[1] ?? null;
       this.fil = this.filCourant();
       this.accountOpen = false;
       this.sheetOpen = false;

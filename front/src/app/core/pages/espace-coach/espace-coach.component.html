@@ -39,137 +39,145 @@
     <!-- Cartes -->
     <div class="cartes">
       <div class="card carte">
-        <span class="c-label"><i class="bi bi-door-open" aria-hidden="true"></i> Ma salle</span>
+        <span class="c-label">Ma salle</span>
         <span class="c-valeur">{{ salleLibelle ? nomSalle(salleLibelle) : 'Pas encore de salle' }}</span>
         <span class="c-sous">{{ maSalle ? (maSalle.etage + ' · ' + maSalle.ecole) : '—' }}</span>
       </div>
       <div class="card carte">
-        <span class="c-label"><i class="bi bi-people" aria-hidden="true"></i> Mes groupes</span>
+        <span class="c-label">Mes groupes</span>
         <span class="c-valeur">{{ groupes.length }}</span>
-        <span class="c-sous">{{ projet?.libelle }}</span>
+        <span class="c-sous">projet {{ projet?.libelle }}</span>
       </div>
       <div class="card carte">
-        <span class="c-label"><i class="bi bi-calendar-check" aria-hidden="true"></i> Journée en cours</span>
+        <span class="c-label">Journée en cours</span>
         <span class="c-valeur">{{ jour ? 'J' + numeroJour : '—' }}</span>
-        <span class="c-sous">{{ jour ? jour.libelle + ' · ' + jour.date.split('-').reverse().join('-') : 'Aucune journée créée' }}</span>
+        <span class="c-sous">{{ jour ? dateJ(jour.date) : 'Aucune journée créée' }}</span>
       </div>
     </div>
 
-    <!-- Appel du jour -->
-    <section class="card bloc" aria-labelledby="t-appel">
-      <div class="bloc-tete">
-        <div>
-          <h2 id="t-appel">Appel du jour</h2>
-          @if (jours.length > 1) {
-            <select class="form-select form-select-sm jour-choix" [ngModel]="jour?.id" (ngModelChange)="choisirJour($event)" aria-label="Journée">
-              @for (j of jours; track j.id) { <option [ngValue]="j.id">{{ j.libelle }} · {{ j.date.split('-').reverse().join('-') }}</option> }
-            </select>
+    <div class="colonnes">
+      <!-- Appel du jour -->
+      <section id="appel" class="card bloc appel" aria-labelledby="t-appel">
+        <div class="bloc-tete">
+          <div>
+            <h2 id="t-appel">{{ jour ? (jour.libelle + ' · ' + dateJ(jour.date)) : 'Appel du jour' }}</h2>
+            <span class="muted small">{{ projet?.libelle }}@if (salleLibelle) { · {{ nomSalle(salleLibelle) }} } · {{ nbGroupesAppel || groupes.length }} groupes</span>
+            @if (jours.length > 1) {
+              <select class="form-select form-select-sm jour-choix" [ngModel]="jour?.id" (ngModelChange)="choisirJour($event)" aria-label="Choisir la journée">
+                @for (j of jours; track j.id) { <option [ngValue]="j.id">{{ j.libelle }} · {{ dateJ(j.date) }}</option> }
+              </select>
+            }
+          </div>
+          @if (jour) {
+            @if (pointe.ok) {
+              <span class="pill p-ok"><i class="bi bi-check2" aria-hidden="true"></i> Pointé à {{ heure(pointe.le) }}</span>
+            } @else {
+              <button type="button" class="btn btn-primary" (click)="pointer()" [disabled]="!peutAppel || pointageBusy">
+                <i class="bi bi-person-check" aria-hidden="true"></i> Pointer ma présence
+              </button>
+            }
           }
         </div>
-        @if (jour) {
-          @if (pointe.ok) {
-            <span class="pointe"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Pointé à {{ heure(pointe.le) }}</span>
-          } @else {
-            <button type="button" class="btn btn-primary" (click)="pointer()" [disabled]="!peutAppel || pointageBusy">
-              <i class="bi bi-hand-index" aria-hidden="true"></i> Pointer ma présence
+
+        @if (!jour) {
+          <p class="muted pad">Aucune journée n’a encore été créée pour ce projet.</p>
+        } @else if (chargeAppel) {
+          <p class="muted pad" role="status">Chargement de l’appel…</p>
+        } @else if (!appel.length) {
+          <p class="muted pad">Aucun membre à appeler.</p>
+        } @else {
+          @for (g of appel; track g.id) {
+            <div class="ga-tete">
+              <b>{{ g.libelle }}</b>
+              <span class="ga-cols" aria-hidden="true"><span>Émargement 1</span><span>Émargement 2</span></span>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="tousPresents(g)" [disabled]="!peutAppel"><i class="bi bi-check2-all" aria-hidden="true"></i> Tous présents</button>
+            </div>
+            @for (e of g.etudiants; track e.id) {
+              <div class="ligne" [class.modifie]="modifie(e)">
+                <div class="l-nom"><b>{{ e.nom }} {{ e.prenom }}</b><div class="muted small">{{ e.classe || e.matricule || '—' }}</div></div>
+                <div class="l-segs">
+                  @for (n of [1, 2]; track n) {
+                    @let present = n === 1 ? e.emargement1 : e.emargement2;
+                    <div class="seg" role="radiogroup" [attr.aria-label]="'Émargement ' + n + ' de ' + e.prenom + ' ' + e.nom">
+                      <button type="button" role="radio" [attr.aria-checked]="present" [class.on]="present" (click)="marquer(e, $any(n), true)" [disabled]="!peutAppel">Présent</button>
+                      <button type="button" role="radio" [attr.aria-checked]="!present" [class.on-a]="!present" (click)="marquer(e, $any(n), false)" [disabled]="!peutAppel">Absent</button>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          }
+          <div class="bloc-bas">
+            @if (nbAbsences) { <span class="pill p-red">{{ nbAbsences }} absence(s)</span> } @else { <span class="pill p-ok">Aucune absence</span> }
+            @if (modifs.length) { <span class="modif">{{ modifs.length }} membre(s) modifié(s)</span> }
+            <span class="espace-flex"></span>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="tousPresents()" [disabled]="!peutAppel">Tous présents</button>
+            <button type="button" class="btn btn-primary" (click)="enregistrerAppel()" [disabled]="!peutEnregistrerAppel"
+                    [title]="peutEnregistrerAppel ? '' : (pointe.ok && !modifs.length ? 'Appel déjà enregistré : modifiez une présence pour l’enregistrer à nouveau.' : '')">
+              <i class="bi bi-check2" aria-hidden="true"></i> {{ savingAppel ? 'Enregistrement…' : 'Enregistrer l’appel' }}
+            </button>
+          </div>
+        }
+      </section>
+
+      <!-- Mes groupes et leurs notes -->
+      <section id="notes" class="card bloc notes" aria-labelledby="t-notes">
+        <div class="bloc-tete">
+          <div>
+            <h2 id="t-notes">Mes groupes et leurs notes</h2>
+            <span class="muted small">La note du groupe s’applique à chaque membre, puis elle est ajustée selon ses absences.</span>
+          </div>
+          @if (groupes.length) {
+            <button type="button" class="btn btn-primary" (click)="enregistrerNotes()" [disabled]="!peutNoter || savingNotes || !nbNotesModifiees || !!nbNotesErreur">
+              <i class="bi bi-check2" aria-hidden="true"></i> {{ savingNotes ? 'Enregistrement…' : 'Enregistrer les notes' }}
             </button>
           }
-        }
-      </div>
-
-      @if (!jour) {
-        <p class="muted mb-0">Aucune journée n’a encore été créée pour ce projet.</p>
-      } @else if (chargeAppel) {
-        <p class="muted mb-0" role="status">Chargement de l’appel…</p>
-      } @else if (!appel.length) {
-        <p class="muted mb-0">Aucun membre à appeler.</p>
-      } @else {
-        <div class="appel-outils">
-          <span class="compteur" [class.zero]="!nbAbsences">{{ nbAbsences }} absence(s)</span>
-          <button type="button" class="btn btn-ghost btn-sm" (click)="tousPresents()" [disabled]="!peutAppel">Tous présents</button>
         </div>
-        @for (g of appel; track g.id) {
-          <div class="groupe-appel">
-            <div class="ga-tete">
-              <h3>{{ g.libelle }}</h3>
-              <span class="muted small">{{ g.etudiants.length }} membre(s) · {{ absencesGroupe(g) }} absence(s)</span>
-              <button type="button" class="btn btn-ghost btn-sm" (click)="tousPresents(g)" [disabled]="!peutAppel">Tous présents</button>
-            </div>
+        @if (!groupes.length) {
+          <p class="muted pad">{{ chargement ? 'Chargement…' : 'Aucun groupe.' }}</p>
+        } @else {
+          <div class="table-responsive">
             <table class="table mb-0">
-              <thead><tr><th scope="col">Membre</th><th scope="col">Émargement 1</th><th scope="col">Émargement 2</th></tr></thead>
+              <thead><tr><th scope="col">Groupe</th><th scope="col">Salle</th><th scope="col" class="c-note">Note /20</th></tr></thead>
               <tbody>
-                @for (e of g.etudiants; track e.id) {
-                  <tr [class.modifie]="modifie(e)">
-                    <td><strong>{{ e.prenom }} {{ e.nom }}</strong> <small class="muted">{{ e.matricule }}</small></td>
-                    @for (n of [1, 2]; track n) {
-                      <td>
-                        @let present = n === 1 ? e.emargement1 : e.emargement2;
-                        <div class="seg" role="radiogroup" [attr.aria-label]="'Émargement ' + n + ' de ' + e.prenom + ' ' + e.nom">
-                          <button type="button" role="radio" [attr.aria-checked]="present" [class.on-p]="present" (click)="marquer(e, $any(n), true)" [disabled]="!peutAppel">Présent</button>
-                          <button type="button" role="radio" [attr.aria-checked]="!present" [class.on-a]="!present" (click)="marquer(e, $any(n), false)" [disabled]="!peutAppel">Absent</button>
-                        </div>
-                      </td>
-                    }
+                @for (g of groupes; track g.id) {
+                  <tr>
+                    <td><button type="button" class="lien" (click)="groupeOuvert = g">{{ g.libelle }}</button></td>
+                    <td>{{ nomSalle(g.salle) }}</td>
+                    <td class="c-note">
+                      <input type="text" inputmode="decimal" class="form-control note" [ngModel]="valeurNote(g)" (ngModelChange)="saisirNote(g, $event)"
+                             [disabled]="!peutNoter || savingNotes" placeholder="—" [attr.aria-label]="'Note de ' + g.libelle" [attr.aria-invalid]="enErreur(g) || null" />
+                      @if (enErreur(g)) { <span class="err">Entre 0 et 20</span> }
+                    </td>
                   </tr>
                 }
               </tbody>
             </table>
           </div>
+          @if (nbNotesErreur || nbNotesModifiees) {
+            <div class="bloc-bas">
+              @if (nbNotesErreur) { <span class="err">{{ nbNotesErreur }} note(s) à corriger</span> }
+              @else { <span class="modif">{{ nbNotesModifiees }} note(s) modifiée(s)</span> }
+            </div>
+          }
         }
-        <div class="bloc-bas">
-          @if (modifs.length) { <span class="modif">{{ modifs.length }} membre(s) modifié(s)</span> }
-          <button type="button" class="btn btn-primary" (click)="enregistrerAppel()" [disabled]="!peutEnregistrerAppel"
-                  [title]="peutEnregistrerAppel ? '' : (pointe.ok && !modifs.length ? 'Appel déjà enregistré : modifiez une présence pour l’enregistrer à nouveau.' : '')">
-            {{ savingAppel ? 'Enregistrement…' : 'Enregistrer l’appel' }}
-          </button>
-        </div>
-      }
-    </section>
-
-    <!-- Mes groupes et leurs notes -->
-    <section class="card bloc" aria-labelledby="t-notes">
-      <div class="bloc-tete"><h2 id="t-notes">Mes groupes et leurs notes</h2></div>
-      @if (!groupes.length) {
-        <p class="muted mb-0">{{ chargement ? 'Chargement…' : 'Aucun groupe.' }}</p>
-      } @else {
-        <table class="table mb-0">
-          <thead><tr><th scope="col">Groupe</th><th scope="col">Salle</th><th scope="col" class="c-note">Note /20</th></tr></thead>
-          <tbody>
-            @for (g of groupes; track g.id) {
-              <tr>
-                <td><button type="button" class="lien" (click)="groupeOuvert = g">{{ g.libelle }}</button> <small class="muted">{{ g.etudiants?.length ?? 0 }} membre(s)</small></td>
-                <td class="muted">{{ nomSalle(g.salle) }}</td>
-                <td class="c-note">
-                  <input type="text" inputmode="decimal" class="form-control note" [ngModel]="valeurNote(g)" (ngModelChange)="saisirNote(g, $event)"
-                         [disabled]="!peutNoter || savingNotes" placeholder="—" [attr.aria-label]="'Note de ' + g.libelle + ' sur 20'" [attr.aria-invalid]="enErreur(g) || null" />
-                  @if (enErreur(g)) { <span class="err">Entre 0 et 20</span> }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-        <div class="bloc-bas">
-          @if (nbNotesErreur) { <span class="err">{{ nbNotesErreur }} note(s) à corriger</span> }
-          @else if (nbNotesModifiees) { <span class="modif">{{ nbNotesModifiees }} note(s) modifiée(s)</span> }
-          <button type="button" class="btn btn-primary" (click)="enregistrerNotes()" [disabled]="!peutNoter || savingNotes || !nbNotesModifiees || !!nbNotesErreur">
-            {{ savingNotes ? 'Enregistrement…' : 'Enregistrer les notes' }}
-          </button>
-        </div>
-      }
-    </section>
+      </section>
+    </div>
 
     @if (!demo && projet) {
       <p class="projet-lien"><button type="button" class="lien" (click)="ouvrirProjet()">Ouvrir le projet complet <i class="bi bi-arrow-right" aria-hidden="true"></i></button></p>
     }
   }
+  <footer class="pied muted small">Un service de <b>MEGA OCTET SOLUTION</b> — Agence de Création de Solutions Digitales — ©{{ annee }} Tous droits réservés</footer>
 </main>
 
 <!-- Membres d'un groupe -->
 <app-dialog [open]="!!groupeOuvert" [title]="groupeOuvert?.libelle ?? ''" icon="bi-people" (closed)="groupeOuvert = undefined">
   @if (groupeOuvert; as g) {
+    <p class="muted small mb-2">{{ nomCoach }} · {{ nomSalle(g.salle) || '—' }} · thématique : {{ g.theme || '—' }}</p>
     <ul class="membres">
       @for (m of g.etudiants ?? []; track m.id) {
-        <li><strong>{{ m.prenom }} {{ m.nom }}</strong><small class="muted">{{ m.matricule }} · {{ m.classe }}</small></li>
+        <li>{{ m.nom }} {{ m.prenom }} · {{ m.classe }}</li>
       } @empty { <li class="muted">Aucun membre.</li> }
     </ul>
   }

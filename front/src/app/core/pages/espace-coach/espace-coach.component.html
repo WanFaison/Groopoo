@@ -6,9 +6,10 @@
       @if (coachs.length) {
         <label class="visually-hidden" for="ec-coach">Coach affiché</label>
         <select id="ec-coach" class="form-select form-select-sm" [ngModel]="coach" (ngModelChange)="choisirCoach($event)">
-          @for (c of coachs; track c.id) { <option [ngValue]="c.id">{{ c.prenom }} {{ c.nom }}</option> }
+          @for (c of coachs; track c.id) { <option [ngValue]="c.id">{{ c.nom }} {{ c.prenom }}</option> }
         </select>
       }
+      <a routerLink="/app" class="demo-retour"><i class="bi bi-arrow-left" aria-hidden="true"></i> Revenir à la vue administrateur</a>
     </div>
   }
 

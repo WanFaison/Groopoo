@@ -1,6 +1,6 @@
 import { Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin, of, catchError } from 'rxjs';
 import { NotifyService } from '../../services/notify.service';
@@ -44,7 +44,7 @@ type Ligne = { id: number; emargement1: boolean; emargement2: boolean };
  */
 @Component({
   selector: 'app-espace-coach',
-  imports: [FormsModule, DialogComponent],
+  imports: [FormsModule, RouterLink, DialogComponent],
   templateUrl: './espace-coach.component.html',
   styleUrl: './espace-coach.component.css',
 })

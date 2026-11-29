@@ -296,8 +296,11 @@
   .page-header-actions {
     display: none; /* « Nouveau » est dans la barre du bas */
   }
+  /* Maquette mobile : recherche en premier, puis Actifs / Archivés et Filtres */
+  .search { order: -1; flex: 1 1 100% !important; }
   .segment {
-    width: 100%;
+    flex: 1 1 0;
+    width: auto;
   }
   .segment button {
     flex: 1;
@@ -305,7 +308,6 @@
   }
   .search {
     max-width: none;
-    flex: 1 1 0;
   }
   .filters-toggle {
     display: inline-flex;
@@ -339,8 +341,9 @@
   }
   .projets-table tbody tr {
     display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 6px 10px;
+    grid-template-columns: auto auto 1fr auto;
+    align-items: center;
+    gap: 6px 8px;
     margin-bottom: 10px;
     padding: 14px 8px 14px 16px;
     background: var(--color-surface);
@@ -352,10 +355,10 @@
     padding: 0;
     border: 0;
   }
-  .cell-name { grid-column: 1; grid-row: 1; }
+  .cell-name { grid-column: 1 / span 3; grid-row: 1; }
   .cell-date { grid-column: 1; grid-row: 2; font-size: 0.8125rem; }
-  .cell-status { grid-column: 1; grid-row: 3; }
-  .cell-actions { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+  .cell-status { grid-column: 2; grid-row: 2; }
+  .cell-actions { grid-column: 4; grid-row: 1 / span 2; align-self: center; }
   .btn-open {
     display: none; /* toute la carte ouvre le projet */
   }

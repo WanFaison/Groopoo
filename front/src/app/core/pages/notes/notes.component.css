@@ -240,3 +240,11 @@ tr.erreur .note {
 }
 
 .enc-phrase { margin: 2px 0; font-size: 0.875rem; }
+
+/* Mobile (maquette « Mobile · Notes ») : encadré condensé */
+@media (max-width: 767px) {
+  .encadre { flex-wrap: wrap; align-items: flex-start; }
+  .encadre > div { flex: 1 1 0; min-width: 0; }
+  .enc-titre, .enc-jours, .rappel { display: none; }
+  .encadre .btn-link-action { flex: 1 1 100%; text-align: left; padding-left: 28px; }
+}

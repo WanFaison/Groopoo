@@ -428,12 +428,10 @@ img.logo-icon {
     display: grid;
     place-items: center;
     width: 44px;
-    height: 44px;
-    margin-top: -18px;
-    border-radius: 50%;
+    height: 32px;
+    border-radius: 10px;
     background: var(--brand-petrol);
     color: #fff;
-    box-shadow: 0 6px 14px rgba(16, 61, 63, 0.3);
   }
   .bottom-new {
     color: var(--brand-petrol) !important;
@@ -525,4 +523,16 @@ button.side-link {
   border: 0;
   background: transparent;
   text-align: left;
+}
+
+@media (max-width: 767px) {
+  .mobile-header { justify-content: space-between; }
+  .m-avatar {
+    display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%;
+    background: #F3B700; color: #172426; font-weight: 700; text-decoration: none;
+  }
+}
+/* Maquettes mobiles : pas de fil d'Ariane, l'en-tête et la barre du bas suffisent. */
+@media (max-width: 767px) {
+  .breadcrumb-bar { display: none; }
 }

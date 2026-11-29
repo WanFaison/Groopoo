@@ -65,8 +65,8 @@
         <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Utilisateur</th><th scope="col">Projet</th><th scope="col">Statut</th><th scope="col"><span class="visually-hidden">Détail</span></th></tr></thead>
         <tbody>
           @for (r of logs!.results; track r.id) {
-            <tr>
-              <td class="c-date">{{ dateHeure(r.date) }}</td>
+            <tr (click)="detail = r">
+              <td class="c-date"><span class="m-user">{{ r.utilisateur || '—' }} · </span>{{ dateHeure(r.date) }}</td>
               <td class="c-action">{{ r.action }}</td>
               <td class="c-sec">{{ r.utilisateur || '—' }}</td>
               <td class="c-sec">{{ r.projet || '—' }}</td>
@@ -77,7 +77,7 @@
                   <span class="badge badge-success"><i class="bi bi-check-circle" aria-hidden="true"></i> Réussie</span>
                 }
               </td>
-              <td class="c-detail"><button type="button" class="btn btn-ghost btn-sm" (click)="detail = r" [attr.aria-label]="'Détail : ' + r.action + ' du ' + dateHeure(r.date)">Détail</button></td>
+              <td class="c-detail"><button type="button" class="btn btn-ghost btn-sm" (click)="$event.stopPropagation(); detail = r" [attr.aria-label]="'Détail : ' + r.action + ' du ' + dateHeure(r.date)">Détail</button></td>
             </tr>
           }
         </tbody>

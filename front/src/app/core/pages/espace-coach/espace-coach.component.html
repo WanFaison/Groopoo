@@ -99,6 +99,7 @@
                 <div class="l-segs">
                   @for (n of [1, 2]; track n) {
                     @let present = n === 1 ? e.emargement1 : e.emargement2;
+                    <span class="m-em" aria-hidden="true">É{{ n }}</span>
                     <div class="seg" role="radiogroup" [attr.aria-label]="'Émargement ' + n + ' de ' + e.prenom + ' ' + e.nom">
                       <button type="button" role="radio" [attr.aria-checked]="present" [class.on]="present" (click)="marquer(e, $any(n), true)" [disabled]="!peutAppel">Présent</button>
                       <button type="button" role="radio" [attr.aria-checked]="!present" [class.on-a]="!present" (click)="marquer(e, $any(n), false)" [disabled]="!peutAppel">Absent</button>

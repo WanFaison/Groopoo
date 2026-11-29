@@ -385,3 +385,16 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Mobile (maquette « Mobile · Groupes ») : recherche + bouton de filtres, coach avec salle et nombre de groupes */
+.filtres-mobiles, .m-coach-sous { display: none; }
+@media (max-width: 767px) {
+  .toolbar { flex-wrap: wrap; }
+  .toolbar .search { flex: 1 1 0 !important; }
+  .filtres-mobiles { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 40px; padding: 0; }
+  .toolbar:not(.ouvert) > :not(.search):not(.filtres-mobiles) { display: none !important; }
+  .toolbar.ouvert .filtres-mobiles { background: var(--color-accent-light); }
+  .par-page { display: none; }
+  .m-coach-sous { display: block; font-size: 0.75rem; font-weight: 500; color: var(--color-text-secondary); }
+  .coach-nom { display: flex; flex-direction: column; }
+}

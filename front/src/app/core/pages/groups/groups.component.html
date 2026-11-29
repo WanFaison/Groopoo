@@ -1,11 +1,13 @@
 <main class="page-content-wide groupes-page">
   <!-- Barre d'outils (ordre des spécifications §4.8) -->
-  <div class="toolbar">
+  <div class="toolbar" [class.ouvert]="filtresMobiles">
     <div class="search-input-wrapper search">
       <i class="bi bi-search" aria-hidden="true"></i>
       <input type="search" class="form-control" [(ngModel)]="filtres.texte" (ngModelChange)="rechercher()"
              placeholder="Coach, salle, groupe ou membre…" aria-label="Rechercher un coach, une salle, un groupe ou un membre" />
     </div>
+    <button type="button" class="btn btn-secondary filtres-mobiles" (click)="filtresMobiles = !filtresMobiles"
+            [attr.aria-expanded]="filtresMobiles" aria-label="Filtres et actions"><i class="bi bi-sliders" aria-hidden="true"></i></button>
     <select class="form-select filtre" [(ngModel)]="filtres.niveau" (ngModelChange)="filtrer()" aria-label="Niveau">
       <option value="">Tous les groupes</option>
       @for (n of niveaux; track n) { <option [value]="n">{{ n }}</option> }
@@ -93,7 +95,7 @@
           <button type="button" class="row-toggle" (click)="basculerCoach(b.cle)" [attr.aria-expanded]="ouvertsCoach.has(b.cle)">
             <i class="bi chevron" [class.bi-chevron-right]="!ouvertsCoach.has(b.cle)" [class.bi-chevron-down]="ouvertsCoach.has(b.cle)" aria-hidden="true"></i>
             <span class="avatar" [class.sans]="b.cle === '__sans'" aria-hidden="true">{{ b.cle === '__sans' ? '?' : initiales(b.nom) }}</span>
-            <span class="coach-nom c-coach-nom">{{ b.nom }}</span>
+            <span class="coach-nom c-coach-nom">{{ b.nom }}<small class="m-coach-sous">{{ b.salle || 'Sans salle' }} · {{ b.groupes.length }} {{ b.groupes.length > 1 ? 'groupes' : 'groupe' }}</small></span>
             <span class="c-salle">@if (b.salle) { <span class="badge badge-neutral"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ b.salle }}</span> } @else { <span class="muted">—</span> }</span>
             <span class="coach-count c-groupes">{{ b.groupes.length }} {{ b.groupes.length > 1 ? 'groupes' : 'groupe' }}</span>
           </button>

@@ -114,6 +114,8 @@ export class GroupsComponent implements OnInit {
   ouvertsCoach = new Set<string>();
   ouvertsGroupe = new Set<number>();
   menu: string | null = null;
+  /** Mobile : filtres, affichage, export et ajout repliés derrière un bouton (maquette). */
+  filtresMobiles = false;
   private recherche$ = new Subject<void>();
 
   // ---- Fenêtres ----

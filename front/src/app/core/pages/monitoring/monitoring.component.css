@@ -57,13 +57,31 @@ button.ind:hover { border-color: var(--color-danger); }
 #devis-liste { margin-top: 12px; }
 tr.attenue td { opacity: .6; }
 
-.devis { margin-top: 16px; padding: 14px 18px; border-radius: 14px; }
-.devis-tete { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: transparent; text-align: left; }
-.devis-tete h2 { margin: 0; font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-.devis-tete > i { margin-left: auto; }
-#devis-liste { margin-top: 12px; }
-tr.attenue td { opacity: .6; }
 
 .toolbar.boite { flex-direction: row; justify-content: flex-start; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); }
 .toolbar.boite .search { margin: 0; }
 .toolbar .filtre { min-width: 190px; padding-right: 2.25rem; }
+
+.m-user { display: none; }
+/* Mobile (maquette « Mobile · Monitoring ») : deux indicateurs, journal en cartes */
+@media (max-width: 767px) {
+  .p-tete p, .p-tete .btn, .indicateurs > :nth-child(3), .ind-sous, .toolbar .filtre { display: none; }
+  .indicateurs { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ind-valeur { font-size: 1.5rem; }
+  .toolbar.boite { background: transparent; border: 0; padding: 0; }
+  .table-card { background: transparent; border: 0; box-shadow: none; overflow: visible; }
+  .table-card thead { display: none; }
+  .table-card table, .table-card tbody { display: block; }
+  .table-card tbody tr {
+    display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center;
+    margin-bottom: 8px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface);
+  }
+  .table-card td { display: block; padding: 0 !important; border: 0 !important; }
+  .table-card td:nth-child(1) { grid-column: 1; grid-row: 2; font-size: 0.75rem; color: var(--color-text-secondary); }
+  .table-card td.c-action { grid-column: 1; grid-row: 1; font-weight: 700; }
+  .table-card td.c-sec { display: none; }
+  .table-card td:nth-child(5) { grid-column: 2; grid-row: 1 / span 2; }
+  .table-card td.c-detail { display: none; }
+  .table-card tbody tr { cursor: pointer; }
+  .m-user { display: inline; }
+}

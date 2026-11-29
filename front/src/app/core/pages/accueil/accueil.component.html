@@ -13,6 +13,16 @@
     }
   </header>
 
+  <!-- Mobile : deux indicateurs -->
+  <section class="m-cartes" aria-label="Indicateurs">
+    <a class="card m-carte" routerLink="/app/projets"><span>Projets actifs</span><strong>{{ nbActifs }}</strong></a>
+    @if (sansPointage; as sp) {
+      <button type="button" class="card m-carte" (click)="allerA('/app/projets/' + journees[0].projet.id + '/journees/' + journees[0].jour.id)">
+        <span>Sans pointage ({{ sp.label }})</span><strong [class.alerte-n]="sp.n">{{ sp.n }}</strong>
+      </button>
+    }
+  </section>
+
   <!-- Indicateurs généraux -->
   <section class="cartes" aria-label="Indicateurs">
     @if (chargement && !cartes.length) {
@@ -45,6 +55,23 @@
           @if (peutCreer) { <button type="button" class="btn btn-primary" (click)="nouveauProjet()">Nouveau projet</button> }
         </div>
       } @else {
+        <ul class="m-projets">
+          @for (p of enCours; track p.projet.id) {
+            <li>
+              <button type="button" class="card m-projet" (click)="ouvrir(p)">
+                <span class="m-p-tete"><strong>{{ p.projet.libelle }}</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+                @if (p.groupes.length) {
+                  <span class="segments" aria-hidden="true">
+                    @for (e of etapes; track e.cle) { <span [class]="'seg ' + segment(p, e.cle)"></span> }
+                  </span>
+                  <small class="muted">{{ p.terminees }} étapes sur 6 · {{ p.groupes.length }} groupes</small>
+                } @else {
+                  <small class="muted">{{ sousTitre(p) }}</small>
+                }
+              </button>
+            </li>
+          }
+        </ul>
         <div class="table-responsive">
           <table class="table">
             <thead><tr><th scope="col">Projet</th><th scope="col">Avancement</th><th scope="col">Étape en cours</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
@@ -99,13 +126,16 @@
       } @else {
         <ul class="alertes">
           @for (a of alertes; track $index) {
-            <li [class]="'alerte ' + a.ton">
-              <i class="bi" [class]="a.icone" aria-hidden="true"></i>
-              <div>
-                <strong>{{ a.texte }}</strong>
-                <span>{{ a.sous }}</span>
-                <button type="button" class="lien" (click)="allerA(a.lien)">{{ a.action }}</button>
-              </div>
+            <li>
+              <button type="button" [class]="'alerte ' + a.ton" (click)="allerA(a.lien)">
+                <i class="bi" [class]="a.icone" aria-hidden="true"></i>
+                <span class="a-corps">
+                  <strong>{{ a.texte }}</strong>
+                  <span>{{ a.sous }}</span>
+                  <span class="lien">{{ a.action }}</span>
+                </span>
+                <i class="bi bi-chevron-right a-chevron" aria-hidden="true"></i>
+              </button>
             </li>
           }
         </ul>

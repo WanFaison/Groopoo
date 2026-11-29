@@ -44,7 +44,8 @@
 .ligne:hover { background: var(--color-bg); }
 .ligne.modifie { background: var(--color-accent-light); }
 .l-nom { min-width: 0; }
-.l-segs { display: flex; gap: 12px; }
+.l-segs { display: flex; align-items: center; gap: 12px; }
+.m-em { display: none; font-size: 0.6875rem; font-weight: 700; color: var(--color-text-secondary); }
 .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--brand-surface-2); }
 .seg button { height: 32px; min-width: 72px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--color-text-secondary); font-size: 0.8125rem; font-weight: 600; }
 .seg button.on { background: var(--color-accent); color: #fff; }
@@ -76,3 +77,19 @@ input[aria-invalid='true'] { border-color: var(--color-danger); }
   .bloc-bas .btn-primary { width: 100%; height: 48px; }
 }
 .demo-retour { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+
+/* Mobile (maquettes « Coach, mes groupes / Appel / Notes ») : cartes compactes côte à côte */
+@media (max-width: 767px) {
+  .espace { gap: 14px; }
+  .e-tete h1 { font-size: 1.25rem; }
+  .e-tete p { font-size: 0.8125rem; }
+  .cartes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .carte { padding: 10px 12px; border-radius: 12px; }
+  .c-label { font-size: 0.6875rem; }
+  .c-valeur { font-size: 1.125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .c-sous { display: none; }
+  .bloc-tete { padding: 14px; }
+  .bloc-tete h2 { font-size: 1.0625rem; }
+  .pied { display: none; }
+}
+@media (max-width: 767px) { .m-em { display: inline; } .l-segs { gap: 6px; } .seg button { min-width: 64px; } }

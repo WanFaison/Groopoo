@@ -376,3 +376,11 @@ tr.coche td {
     width: auto;
   }
 }
+
+/* Mobile : encadré condensé (maquettes mobiles) */
+@media (max-width: 767px) {
+  .m-cache { display: none; }
+  .encadre, .alerte { flex-wrap: wrap; align-items: flex-start; }
+  .encadre > div, .encadre > p, .alerte > p { flex: 1 1 0; min-width: 0; }
+  .encadre .btn-link-action, .alerte .btn-link-action { flex: 1 1 100%; text-align: left; padding-left: 28px; }
+}

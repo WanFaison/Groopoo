@@ -49,7 +49,7 @@
       <div class="menu-wrap">
         <button type="button" class="btn btn-secondary btn-compact-h" (click)="basculerMenu('exporter', $event)"
                 [attr.aria-expanded]="menu === 'exporter'" aria-haspopup="menu">
-          <i class="bi bi-download" aria-hidden="true"></i> Exporter <i class="bi bi-chevron-down small" aria-hidden="true"></i>
+          <i class="bi bi-download" aria-hidden="true"></i><span class="txt-export"> Exporter <i class="bi bi-chevron-down small" aria-hidden="true"></i></span>
         </button>
         @if (menu === 'exporter') {
           <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
@@ -120,7 +120,7 @@
               @else if (etat?.statut === 'surveiller') { <i class="bi bi-exclamation-triangle-fill"></i> }
               @else { {{ e.num }} }
             </span>
-            <span class="step-label">{{ e.num }}. {{ e.label }}</span>
+            <span class="step-label">{{ e.num }}. <span class="lbl-long">{{ e.label }}</span><span class="lbl-court">{{ e.label.split(' ')[0] }}</span></span>
             @if (etat && etatVisible(e)) { <span class="step-etat">{{ etat.court }}</span> }
             @if (etat) {
               <span class="visually-hidden">: {{ etat.statut === 'fait' ? 'terminée' : etat.statut === 'surveiller' ? 'à surveiller' : 'à faire' }}, {{ etat.detail }}</span>

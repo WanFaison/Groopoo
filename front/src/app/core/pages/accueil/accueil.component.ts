@@ -183,6 +183,7 @@ export class AccueilComponent implements OnInit {
       const tous = [...actifs, ...archives];
       const importes = tous.filter(p => p.isImport).length;
       const nbActifs = r.actifs?.totalItems ?? actifs.length;
+      this.nbActifs = nbActifs;
       const nbArchives = r.archives?.totalItems ?? archives.length;
       const cartes: Carte[] = [{
         cle: 'projets', icone: 'bi-folder2', valeur: nbActifs + nbArchives, titre: 'projets', lien: '/app/projets', couleur: 'gris',
@@ -254,6 +255,15 @@ export class AccueilComponent implements OnInit {
     this.prochaine = futures[0] ?? null;
     this.derniereDate = passees[0]?.date ?? null;
     this.chargement = false;
+  }
+
+  /** Mobile : nombre de projets actifs (carte « Projets actifs »). */
+  nbActifs = 0;
+  /** Mobile : coachs sans pointage sur la dernière journée passée (« Sans pointage (J5) »). */
+  get sansPointage(): { n: number; label: string } | null {
+    const j = this.journees[0];
+    if (!j?.jour.pointage) return null;
+    return { n: Math.max(0, j.jour.pointage.attendus - j.jour.pointage.faits), label: `J${j.numero}` };
   }
 
   // ---- Affichage ----

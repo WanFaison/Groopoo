@@ -86,6 +86,11 @@
   <a routerLink="/app" aria-label="Groopoo — accueil">
     <img src="assets/images/Groopoo.png" alt="Groopoo" />
   </a>
+  @if (isCoach) {
+    <a class="m-avatar" routerLink="/app/profil" [attr.aria-label]="'Mon profil (' + (user?.username ?? '') + ')'">{{ initiale }}</a>
+  } @else {
+    <button type="button" class="m-avatar" (click)="sheetOpen = true" aria-controls="menu-sheet" [attr.aria-label]="'Menu du compte (' + (user?.username ?? '') + ')'">{{ initiale }}</button>
+  }
 </header>
 
 <div class="shell-main" id="contenu" tabindex="-1">

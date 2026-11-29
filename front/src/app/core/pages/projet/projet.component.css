@@ -306,3 +306,19 @@
     font-size: 0.8125rem;
   }
 }
+
+/* Mobile (maquette « Mobile · Groupes ») : en-tête compact, étapes en pastilles courtes */
+.lbl-court { display: none; }
+@media (max-width: 767px) {
+  .head-line .btn-compact, .meta, .title-row .badge { display: none; }
+  .head-line { margin-bottom: 2px; }
+  .head-title { flex-direction: row !important; align-items: center; justify-content: space-between; }
+  .title-block { min-width: 0; flex: 1; }
+  .projet-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .head-actions { flex: none; gap: 4px; }
+  .txt-export { display: none; }
+  .btn-compact-h { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .lbl-long { display: none; }
+  .lbl-court { display: inline; }
+  .step-etat { display: none; }
+}

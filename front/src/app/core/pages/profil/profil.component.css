@@ -36,3 +36,6 @@ input[aria-invalid='true'] { border-color: var(--color-danger); }
   .actions .btn, .actions span { width: 100%; }
   .actions .btn { height: 48px; }
 }
+
+.profil { display: flex; flex-direction: column; min-height: calc(100vh - 60px); }
+.pied { margin-top: auto; padding-top: 20px; text-align: center; }

@@ -1,9 +1,8 @@
 <main class="page-content-wide profil">
-  <header class="p-tete">
-    <span class="avatar" aria-hidden="true">{{ (user?.username || '?').charAt(0).toUpperCase() }}</span>
-    <div>
+  <header class="page-header">
+    <div class="page-header-info">
       <h1>Mon profil</h1>
-      <p>{{ roleLibelle }}@if (ecoles) { · {{ ecoles }} }</p>
+      <p>Mettez à jour votre identifiant et votre mot de passe.</p>
     </div>
   </header>
 
@@ -17,10 +16,17 @@
     </div>
 
     <div class="champ">
+      <label class="form-label" for="p-actuel">Mot de passe actuel</label>
+      <p class="form-text mt-0">Confirmez votre identité pour modifier votre compte.</p>
+      <input id="p-actuel" name="actuel" [type]="voir ? 'text' : 'password'" class="form-control" [(ngModel)]="actuel"
+             autocomplete="current-password" [attr.aria-invalid]="champ === 'actuel' || null" />
+    </div>
+
+    <div class="champ">
       <label class="form-label" for="p-nouveau">Nouveau mot de passe <small class="muted">(laissez vide pour le garder)</small></label>
       <div class="mdp">
         <input id="p-nouveau" name="nouveau" [type]="voir ? 'text' : 'password'" class="form-control" [(ngModel)]="nouveau"
-               autocomplete="new-password" aria-describedby="p-force p-regle" [attr.aria-invalid]="champ === 'nouveau' || null" />
+               autocomplete="new-password" placeholder="Au moins {{ min }} caractères" aria-describedby="p-force p-regle" [attr.aria-invalid]="champ === 'nouveau' || null" />
         <button type="button" class="btn-voir" (click)="voir = !voir" [attr.aria-pressed]="voir" [attr.aria-label]="voir ? 'Masquer les mots de passe' : 'Afficher les mots de passe'">
           <i class="bi" [class.bi-eye]="!voir" [class.bi-eye-slash]="voir" aria-hidden="true"></i>
         </button>
@@ -29,23 +35,16 @@
         <span class="segments" aria-hidden="true">
           @for (i of [1, 2, 3, 4]; track i) { <span [class]="'seg' + (force.score >= i ? ' on s' + force.score : '')"></span> }
         </span>
-        <span class="force-label">{{ force.label }}</span>
+        <span class="force-label">@if (force.score) { Force : {{ force.label.toLowerCase() }}@if (force.score < 4) { · ajoutez des mots ou des chiffres pour la renforcer } } @else { {{ force.label }} }</span>
       </div>
       <p class="form-text" id="p-regle">{{ min }} caractères minimum. Mélangez majuscules, minuscules, chiffres et symboles pour un mot de passe plus solide.</p>
     </div>
 
     <div class="champ">
-      <label class="form-label" for="p-conf">Confirmation du nouveau mot de passe</label>
+      <label class="form-label" for="p-conf">Confirmer le nouveau mot de passe</label>
       <input id="p-conf" name="confirmation" [type]="voir ? 'text' : 'password'" class="form-control" [(ngModel)]="confirmation"
              autocomplete="new-password" [disabled]="!nouveau" [attr.aria-invalid]="champ === 'confirmation' || null" />
       @if (nouveau && confirmation && confirmation !== nouveau) { <p class="form-text err">Les deux mots de passe sont différents.</p> }
-    </div>
-
-    <div class="champ identite">
-      <label class="form-label" for="p-actuel">Mot de passe actuel</label>
-      <p class="form-text mt-0">Confirmez votre identité pour modifier votre compte.</p>
-      <input id="p-actuel" name="actuel" [type]="voir ? 'text' : 'password'" class="form-control" [(ngModel)]="actuel"
-             autocomplete="current-password" [attr.aria-invalid]="champ === 'actuel' || null" />
     </div>
 
     @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
@@ -56,4 +55,5 @@
       <span [title]="raison"><button type="submit" class="btn btn-primary" [disabled]="!!raison || enCours">{{ enCours ? 'Enregistrement…' : 'Enregistrer' }}</button></span>
     </div>
   </form>
+  <footer class="pied muted small">Un service de <b>MEGA OCTET SOLUTION</b> — Agence de Création de Solutions Digitales — ©{{ annee }} Tous droits réservés</footer>
 </main>

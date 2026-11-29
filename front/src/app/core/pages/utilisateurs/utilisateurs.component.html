@@ -1,8 +1,8 @@
 <main class="page-content-wide utilisateurs">
   <header class="p-tete">
     <div>
-      <h1>Utilisateurs</h1>
-      <p>Comptes, profils et écoles attribuées. Les droits de chaque profil se règlent dans Rôles &amp; permissions.</p>
+      <h1>Utilisateurs &amp; rôles</h1>
+      <p>Comptes de connexion et droits par rôle.</p>
     </div>
     <div class="p-actions">
       <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirImport()"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Importer Excel</button>
@@ -24,7 +24,7 @@
     </div>
     <div class="search-input-wrapper search">
       <i class="bi bi-search" aria-hidden="true"></i>
-      <input type="search" class="form-control" [(ngModel)]="keyword" (ngModelChange)="rechercher()" placeholder="Nom, identifiant, e-mail…" aria-label="Rechercher un utilisateur" />
+      <input type="search" class="form-control" [(ngModel)]="keyword" (ngModelChange)="rechercher()" placeholder="Rechercher un utilisateur…" aria-label="Rechercher un utilisateur" />
     </div>
     <select class="form-select filtre" [(ngModel)]="ecole" (ngModelChange)="page = 0; charger()" aria-label="Organisation">
       <option [ngValue]="0">Toutes les organisations</option>

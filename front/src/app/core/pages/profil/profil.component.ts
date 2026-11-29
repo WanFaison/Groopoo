@@ -48,6 +48,7 @@ export class ProfilComponent implements OnInit {
   /** Champ en erreur, pour le message et le focus. */
   champ: '' | 'username' | 'actuel' | 'nouveau' | 'confirmation' = '';
 
+  readonly annee = new Date().getFullYear();
   get force() { return forceMotDePasse(this.nouveau); }
   get roleLibelle(): string { return libelleRole(this.user?.role); }
   get ecoles(): string {

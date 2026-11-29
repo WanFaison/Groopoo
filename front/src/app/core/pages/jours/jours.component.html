@@ -3,7 +3,7 @@
   @if (aVerifier; as j) {
     <div class="alerte" role="status">
       <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-      <p><strong>{{ j.libelle }} : {{ j.pointage!.attendus - j.pointage!.faits }} coach(s) n’ont pas encore pointé.</strong>
+      <p><strong>{{ j.libelle }} : {{ j.pointage!.attendus - j.pointage!.faits }} {{ j.pointage!.attendus - j.pointage!.faits > 1 ? 'coachs n’ont' : 'coach n’a' }} pas encore pointé.</strong>
         Les absences non saisies ne seront pas déduites des notes.</p>
       @if (peutAppel) { <button type="button" class="btn-link-action" (click)="faireAppel(j)">Voir le détail</button> }
     </div>

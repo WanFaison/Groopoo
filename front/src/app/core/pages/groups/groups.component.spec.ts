@@ -77,7 +77,7 @@ describe('GroupsComponent', () => {
     expect(component.nbMembres(component.groupes[0])).toBe(4);
     expect(component.blocs.map(b => b.nom)).toEqual(['Ancien coach', 'TALL Amadou']);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.list-count').textContent).toContain('2 coach(s)');
+    expect(fixture.nativeElement.querySelector('.list-count').textContent).toContain('2 coachs');
   });
 
   it('Compacte replie tout ; Détaillée déplie coachs et groupes ; « Déplier les coachs » n’ouvre que les coachs', () => {

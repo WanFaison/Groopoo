@@ -13,7 +13,7 @@
     <div class="generer-main">
       <!-- 1. Configurer -->
       <section class="card step">
-        <h2 class="step-title"><span class="step-num">1</span> Configurer</h2>
+        <h2 class="step-title"><span class="step-num">2</span> Configurer</h2>
 
         <label class="dropzone" [class.drag]="dragOver" [class.loaded]="etudiants.length > 0"
                (dragover)="$event.preventDefault(); dragOver = true" (dragleave)="dragOver = false" (drop)="onDrop($event)">
@@ -94,7 +94,7 @@
 
       <!-- 2. Composer les groupes -->
       <section class="card step">
-        <h2 class="step-title"><span class="step-num">2</span> Composer les groupes</h2>
+        <h2 class="step-title"><span class="step-num">3</span> Composer les groupes</h2>
         <div class="modes">
           <div class="mode">
             <span class="mode-icon" aria-hidden="true"><i class="bi bi-shuffle"></i></span>
@@ -109,17 +109,17 @@
           <div class="mode">
             <span class="mode-icon" aria-hidden="true"><i class="bi bi-collection"></i></span>
             <h3>Par classe (département)</h3>
-            <p>Répartissez les membres en conservant leur classe.</p>
+            <p>Répartissez en conservant la classe (département) de chaque membre.</p>
             <span class="tip" [attr.data-tip]="raison('classe') || null">
               <button type="button" class="btn btn-secondary" (click)="createGroups(1)" [disabled]="!!raison('classe')"
-                      [attr.aria-describedby]="raison('classe') ? 'r-classe' : null">Grouper par classe</button>
+                      [attr.aria-describedby]="raison('classe') ? 'r-classe' : null">Grouper par classe (département)</button>
             </span>
             @if (raison('classe')) { <p class="reason" id="r-classe">{{ raison('classe') }}</p> }
           </div>
           <div class="mode">
             <span class="mode-icon" aria-hidden="true"><i class="bi bi-sliders"></i></span>
             <h3>Sur mesure</h3>
-            <p>Fixez les effectifs par filière, classe, niveau ou sexe.</p>
+            <p>Définissez vos critères par filière (spécialité), classe (département) ou niveau.</p>
             <span class="tip" [attr.data-tip]="raison('mesure') || null">
               <button type="button" class="btn btn-secondary" (click)="rapideOuvert = true" [disabled]="!!raison('mesure')"
                       [attr.aria-describedby]="raison('mesure') ? 'r-mesure' : null">Définir les critères</button>

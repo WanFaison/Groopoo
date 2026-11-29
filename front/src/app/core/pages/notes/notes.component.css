@@ -238,3 +238,5 @@ tr.erreur .note {
     display: none;
   }
 }
+
+.enc-phrase { margin: 2px 0; font-size: 0.875rem; }

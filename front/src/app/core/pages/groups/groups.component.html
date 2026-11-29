@@ -52,7 +52,7 @@
   <!-- En-tête de liste -->
   <div class="list-head">
     <p class="list-count">
-      <strong>{{ blocs.length }} coach(s)</strong> · {{ nbGroupesAffiches }} groupe(s) · groupes rangés par coach
+      <strong>{{ blocs.length }} {{ blocs.length > 1 ? 'coachs' : 'coach' }}</strong> · {{ nbGroupesAffiches }} {{ nbGroupesAffiches > 1 ? 'groupes' : 'groupe' }} · groupes rangés par coach
       @if (recherche) { <span class="muted"> · recherche…</span> }
       @if (filtresActifs) { <button type="button" class="btn-reset" (click)="reinitialiser()">Réinitialiser</button> }
     </p>
@@ -95,7 +95,7 @@
             <span class="avatar" [class.sans]="b.cle === '__sans'" aria-hidden="true">{{ b.cle === '__sans' ? '?' : initiales(b.nom) }}</span>
             <span class="coach-nom c-coach-nom">{{ b.nom }}</span>
             <span class="c-salle">@if (b.salle) { <span class="badge badge-neutral"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ b.salle }}</span> } @else { <span class="muted">—</span> }</span>
-            <span class="coach-count c-groupes">{{ b.groupes.length }} groupe(s)</span>
+            <span class="coach-count c-groupes">{{ b.groupes.length }} {{ b.groupes.length > 1 ? 'groupes' : 'groupe' }}</span>
           </button>
           <span class="c-actions">
           @if (b.coachId) {

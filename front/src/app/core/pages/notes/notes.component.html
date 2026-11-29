@@ -4,6 +4,9 @@
     <i class="bi bi-clipboard-check" aria-hidden="true"></i>
     <div>
       <p class="enc-titre">État de l’émargement avant la saisie</p>
+      @if (derniereJournee?.pointage; as pt) {
+        <p class="enc-phrase">{{ derniereJournee!.libelle }} ({{ derniereJournee!.date.split('-').reverse().join('-') }}) : {{ pt.faits }} coach{{ pt.faits > 1 ? 's' : '' }} sur {{ pt.attendus }} {{ pt.faits > 1 ? 'ont' : 'a' }} pointé.@if (pt.faits < pt.attendus) { Les absences non enregistrées ne seront pas déduites des notes individuelles. }</p>
+      }
       @if (jours.length) {
         <p class="enc-jours">
           @for (j of jours; track j.id; let last = $last) {
@@ -14,7 +17,7 @@
         <p class="enc-jours">Aucune journée pour l’instant.</p>
       }
     </div>
-    <button type="button" class="btn-link-action" (click)="voirEmargement()">Voir l’émargement</button>
+    <button type="button" class="btn-link-action" (click)="voirEmargement()">Voir l’émargement@if (derniereJournee) { de la {{ derniereJournee.libelle.toLowerCase() }} }</button>
   </div>
   <p class="rappel"><i class="bi bi-info-circle" aria-hidden="true"></i> La note attribuée au groupe s’applique à tous ses membres, puis elle est ajustée selon les absences individuelles.</p>
 

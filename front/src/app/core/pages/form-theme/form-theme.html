@@ -15,7 +15,7 @@
       <div class="bloc-head">
         <div>
           <h2 id="titre-repartition">Répartition aléatoire</h2>
-          <p class="muted">Cochez les thématiques à répartir : chaque groupe en reçoit une, de façon équilibrée.</p>
+          <p class="muted">Chaque groupe reçoit une thématique, avec une répartition équilibrée. Une même thématique peut servir à plusieurs groupes. Décochez celles à ne pas utiliser.</p>
         </div>
         <a routerLink="/app/donnees" class="lien-gerer"><i class="bi bi-gear" aria-hidden="true"></i> Gérer les thématiques</a>
       </div>
@@ -48,7 +48,7 @@
       <div class="bloc-head">
         <div>
           <h2 id="titre-groupes">Thématiques des groupes</h2>
-          <p class="muted">{{ groups.length }} groupe(s) · {{ dejaAttribuees }} avec une thématique · {{ compte(null) }} sans thématique</p>
+          <p class="muted">{{ groups.length }} {{ groups.length > 1 ? 'groupes' : 'groupe' }} · {{ dejaAttribuees }} avec une thématique · {{ compte(null) }} sans thématique</p>
         </div>
         @if (canEdit) {
           <div class="enregistrer">
@@ -64,7 +64,7 @@
       <div class="toolbar">
         <div class="search-input-wrapper search">
           <i class="bi bi-search" aria-hidden="true"></i>
-          <input type="search" class="form-control" [(ngModel)]="keyword" (ngModelChange)="page = 0" placeholder="Groupe ou coach…" aria-label="Rechercher un groupe ou un coach" />
+          <input type="search" class="form-control" [(ngModel)]="keyword" (ngModelChange)="page = 0" placeholder="Rechercher un groupe…" aria-label="Rechercher un groupe ou un coach" />
         </div>
         <select class="form-select filtre" [(ngModel)]="filtre" (ngModelChange)="page = 0" aria-label="Filtrer par thématique">
           <option value="">Toutes les thématiques</option>

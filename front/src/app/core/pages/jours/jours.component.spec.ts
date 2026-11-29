@@ -40,7 +40,7 @@ describe('JoursComponent', () => {
     expect(journeeAVerifier(c.jours, new Date('2026-11-25'))?.id).toBe(2);
     expect(journeeAVerifier([jour(9, '2026-12-01', 0, 48)], new Date('2026-11-25'))).toBeUndefined();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.alerte')?.textContent).toContain('22 coach(s) n’ont pas encore pointé');
+    expect(fixture.nativeElement.querySelector('.alerte')?.textContent).toContain('22 coachs n’ont pas encore pointé');
   });
 
   it('affiche la barre de pointage « 26/48 coachs »', () => {

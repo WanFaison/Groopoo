@@ -57,7 +57,7 @@ describe('FinalistComponent', () => {
   it('affiche l’encadré « Classement provisoire » quand des groupes n’ont pas de note', () => {
     component.nbSansNote = 3;
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Classement provisoire — 3 groupe(s) n’ont pas encore de note.');
+    expect(fixture.nativeElement.textContent).toContain('Classement provisoire — 3 groupes n’ont pas encore de note.');
   });
 
   it('coche les groupes affichés puis enregistre toute la sélection', () => {

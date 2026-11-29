@@ -9,7 +9,7 @@
     <div class="import-main">
       <!-- 1. Fichier et rattachement -->
       <section class="card step">
-        <h2 class="step-title"><span class="step-num">1</span> Fichier et rattachement</h2>
+        <h2 class="step-title"><span class="step-num">2</span> Fichier et rattachement</h2>
 
         <label class="dropzone" [class.drag]="dragOver" [class.loaded]="studentCount > 0" [class.disabled]="submitting"
                (dragover)="$event.preventDefault(); dragOver = true" (dragleave)="dragOver = false" (drop)="onDrop($event)">
@@ -70,7 +70,7 @@
 
       <!-- 2. Vérifier et importer -->
       <section class="card step">
-        <h2 class="step-title"><span class="step-num">2</span> Vérifier et importer</h2>
+        <h2 class="step-title"><span class="step-num">3</span> Vérifier et importer</h2>
 
         @if (!etudiantGroups.length) {
           <p class="form-text mb-0">Chargez un fichier : Groopoo vérifie son contenu avant l’import.</p>

@@ -64,5 +64,6 @@ tr.attenue td { opacity: .6; }
 #devis-liste { margin-top: 12px; }
 tr.attenue td { opacity: .6; }
 
-.toolbar.card { padding: 10px 12px; border-radius: 14px; flex-wrap: wrap; align-items: center; }
+.toolbar.boite { flex-direction: row; justify-content: flex-start; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); }
+.toolbar.boite .search { margin: 0; }
 .toolbar .filtre { min-width: 190px; padding-right: 2.25rem; }

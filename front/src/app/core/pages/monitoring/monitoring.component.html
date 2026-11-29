@@ -29,7 +29,7 @@
   </div>
 
   <!-- Filtres -->
-  <div class="toolbar card">
+  <div class="toolbar boite">
   <div class="segment" role="radiogroup" aria-label="Période">
       @for (p of periodes; track p.cle) {
         <button type="button" role="radio" [attr.aria-checked]="filters.periode === p.cle" [class.active]="filters.periode === p.cle" (click)="choisirPeriode(p.cle)">{{ p.label }}</button>

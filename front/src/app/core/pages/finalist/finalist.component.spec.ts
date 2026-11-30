@@ -47,6 +47,18 @@ describe('FinalistComponent', () => {
     expect(component.nAffiche).toBe(4);
   });
 
+  it('« Meilleurs par » : thématique ou jury au choix', () => {
+    const cl = spyOn(groupes, 'findClassement').and.returnValue(of(vide));
+    component.n = 2;
+    component.par = 'theme';
+    component.afficher('coach');
+    expect(cl).toHaveBeenCalledWith(6, 'theme', 2);
+    expect(component.description).toBe('Les 2 meilleurs groupes de chaque thématique.');
+    component.par = 'jury';
+    component.afficher('coach');
+    expect(cl).toHaveBeenCalledWith(6, 'jury', 2);
+  });
+
   it('montre les erreurs du classement', () => {
     spyOn(groupes, 'findClassement').and.returnValue(throwError(() => ({ error: { error: 'Classement indisponible' } })));
     component.afficher('top');

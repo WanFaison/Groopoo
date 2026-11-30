@@ -22,6 +22,8 @@ export type VueFinalistes = 'top' | 'coach' | 'retenus';
  * Étape 6 — Finalistes & jury (spécifications §4.13).
  * Accessible même si des notes manquent : le classement est alors provisoire.
  */
+export type RubriquePar = 'coach' | 'theme' | 'jury';
+
 @Component({
   selector: 'app-finalist',
   imports: [FormsModule, DialogComponent],
@@ -46,6 +48,13 @@ export class FinalistComponent implements OnInit {
   /** Saisie « Afficher les [n] meilleurs groupes par coach » ; nAffiche : valeur appliquée. */
   n = 3;
   nAffiche = 3;
+  /** « Meilleurs par » : coach, thématique ou jury (classement du serveur par rubrique). */
+  par: RubriquePar = 'coach';
+  parAffiche: RubriquePar = 'coach';
+  readonly rubriques: { cle: RubriquePar; libelle: string }[] = [
+    { cle: 'coach', libelle: 'coach' }, { cle: 'theme', libelle: 'thématique' }, { cle: 'jury', libelle: 'jury' },
+  ];
+  get libellePar(): string { return this.rubriques.find(r => r.cle === this.parAffiche)?.libelle ?? 'coach'; }
   groupes: GroupeFinalModel[] = [];
   chargement = false;
   erreur = '';
@@ -79,7 +88,7 @@ export class FinalistComponent implements OnInit {
   get tousCoches(): boolean { return this.groupes.length > 0 && this.groupes.every(g => this.finalIds.has(g.id)); }
   get description(): string {
     switch (this.vue) {
-      case 'coach': return `Les ${this.nAffiche} meilleurs groupes de chaque coach.`;
+      case 'coach': return `Les ${this.nAffiche} meilleurs groupes de chaque ${this.libellePar}.`;
       case 'retenus': return 'Groupes retenus comme finalistes.';
       default: return 'Les 100 meilleurs groupes du projet, classés par note.';
     }
@@ -106,6 +115,7 @@ export class FinalistComponent implements OnInit {
       const n = Math.round(Number(this.n));
       if (!Number.isFinite(n) || n < 1 || n > 200) { this.erreur = 'Indiquez un nombre de groupes entre 1 et 200.'; return; }
       this.nAffiche = n;
+      this.parAffiche = this.par;
     }
     this.vue = vue;
     const id = ++this.requete;
@@ -118,7 +128,7 @@ export class FinalistComponent implements OnInit {
   }
 
   private requeteClassement(): Observable<RestResponse<GroupeFinalModel[]>> {
-    return this.vue === 'coach' ? this.groupeService.findClassement(this.liste, 'coach', this.nAffiche)
+    return this.vue === 'coach' ? this.groupeService.findClassement(this.liste, this.parAffiche, this.nAffiche)
       : this.vue === 'retenus' ? this.groupeService.findClassement(this.liste, 'final', 0)
       : this.groupeService.findClassement(this.liste, 'global', 100);
   }
@@ -212,7 +222,7 @@ export class FinalistComponent implements OnInit {
 
   exporterFinalistes(): void {
     if (this.exportEnCours) return;
-    const [mode, n] = this.vue === 'coach' ? ['coach', this.nAffiche] : this.vue === 'retenus' ? ['final', 0] : ['global', 100];
+    const [mode, n] = this.vue === 'coach' ? [this.parAffiche, this.nAffiche] : this.vue === 'retenus' ? ['final', 0] : ['global', 100];
     this.telecharger(this.groupeService.getFinalisteSheet(this.liste, mode, n), 'Finalistes');
   }
 

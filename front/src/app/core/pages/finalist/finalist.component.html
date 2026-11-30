@@ -15,7 +15,7 @@
       <div class="toolbar">
         <div class="segment" role="tablist" aria-label="Groupes affichés">
           <button type="button" role="tab" [class.active]="vue === 'top'" [attr.aria-selected]="vue === 'top'" (click)="afficher('top')">Top 100</button>
-          <button type="button" role="tab" [class.active]="vue === 'coach'" [attr.aria-selected]="vue === 'coach'" (click)="afficher('coach')">Meilleurs par coach</button>
+          <button type="button" role="tab" [class.active]="vue === 'coach'" [attr.aria-selected]="vue === 'coach'" (click)="afficher('coach')">Meilleurs par {{ libellePar }}</button>
           <button type="button" role="tab" [class.active]="vue === 'retenus'" [attr.aria-selected]="vue === 'retenus'" (click)="afficher('retenus')">
             Finalistes retenus <span class="count">{{ savedFinalIds.size }}</span>
           </button>
@@ -31,8 +31,11 @@
       @if (vue === 'coach') {
         <form class="par-coach" (submit)="$event.preventDefault(); afficher('coach')">
           <label for="f-n">Afficher les</label>
-          <input id="f-n" name="n" type="number" min="1" max="200" step="1" class="form-control nombre" [(ngModel)]="n" aria-label="Nombre de groupes par coach" />
-          <span>meilleurs groupes par coach</span>
+          <input id="f-n" name="n" type="number" min="1" max="200" step="1" class="form-control nombre" [(ngModel)]="n" aria-label="Nombre de groupes" />
+          <label for="f-par">meilleurs groupes par</label>
+          <select id="f-par" name="par" class="form-select par" [(ngModel)]="par" (ngModelChange)="afficher('coach')">
+            @for (r of rubriques; track r.cle) { <option [ngValue]="r.cle">{{ r.libelle }}</option> }
+          </select>
           <button type="submit" class="btn btn-secondary btn-sm">Afficher</button>
         </form>
       }
@@ -53,9 +56,9 @@
       } @else if (!groupes.length && !erreur) {
         <div class="empty-state">
           <div class="empty-state-icon"><i class="bi bi-trophy" aria-hidden="true"></i></div>
-          <p class="empty-state-title">{{ vue === 'retenus' ? 'Aucun finaliste retenu' : vue === 'coach' ? 'Aucun groupe avec un coach' : 'Aucun groupe' }}</p>
-          <p class="empty-state-desc">{{ vue === 'retenus' ? 'Cochez des groupes dans « Top 100 » ou « Meilleurs par coach », puis enregistrez.'
-            : vue === 'coach' ? 'Affectez des coachs aux groupes à l’étape Coachs & salles.' : 'Ce projet ne contient pas encore de groupe.' }}</p>
+          <p class="empty-state-title">{{ vue === 'retenus' ? 'Aucun finaliste retenu' : vue === 'coach' ? 'Aucun groupe à classer' : 'Aucun groupe' }}</p>
+          <p class="empty-state-desc">{{ vue === 'retenus' ? 'Cochez des groupes dans « Top 100 » ou « Meilleurs par », puis enregistrez.'
+            : vue === 'coach' ? (parAffiche === 'coach' ? 'Affectez des coachs aux groupes à l’étape Coachs & salles.' : parAffiche === 'theme' ? 'Attribuez des thématiques à l’étape 3.' : 'Les jurys sont créés à la validation des coachs (étape 2).') : 'Ce projet ne contient pas encore de groupe.' }}</p>
         </div>
       } @else if (groupes.length) {
         <div class="card table-card">
@@ -67,6 +70,7 @@
                 <th scope="col" class="c-note">Note /20</th>
                 <th scope="col">Coach</th>
                 <th scope="col" class="c-theme">Thématique</th>
+                @if (vue === 'coach' && parAffiche === 'jury') { <th scope="col">Jury</th> }
                 <th scope="col" class="c-final">Finaliste</th>
               </tr>
             </thead>
@@ -78,6 +82,7 @@
                   <td class="c-note"><span [class.sans]="note(g) === '—'">{{ note(g) }}</span></td>
                   <td class="c-sec">{{ g.coach || 'Sans coach' }}</td>
                   <td class="c-sec c-theme">{{ g.theme || '—' }}</td>
+                  @if (vue === 'coach' && parAffiche === 'jury') { <td class="c-sec">{{ g.rubrique || 'Sans jury' }}</td> }
                   <td class="c-final">
                     <label class="final-cell">
                       @if (peutChoisir) {

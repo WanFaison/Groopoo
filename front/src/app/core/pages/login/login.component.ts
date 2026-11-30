@@ -20,7 +20,8 @@ export class LoginComponent implements OnInit{
   submitting = false;
   errorMessage = '';
   error:boolean = false
-  resterConnecte = true;
+  /** Décoché par défaut (maquette) : la session se termine à la fermeture du navigateur. */
+  resterConnecte = false;
   // « Mot de passe oublié ? »
   oubliOuvert = false;
   oubliIdentifiant = '';

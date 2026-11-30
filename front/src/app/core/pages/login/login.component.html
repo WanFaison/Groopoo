@@ -61,9 +61,6 @@
       pédagogique
     </div>
     <div class="signin-form-wrap">
-      <div class="signin-welcome-icon" aria-hidden="true">
-        <i class="bi bi-door-open"></i>
-      </div>
       <p class="signin-form-eyebrow">Bienvenue sur Groopoo</p>
       <h2>Ravi de vous retrouver<span>.</span></h2>
       <p class="signin-form-intro">
@@ -77,7 +74,7 @@
       </div>
 
       <form
-        (ngSubmit)="loginForm.valid && onLogin()"
+        (ngSubmit)="loginForm.valid ? onLogin() : loginForm.form.markAllAsTouched()"
         #loginForm="ngForm"
         [attr.aria-busy]="submitting"
       >
@@ -168,7 +165,7 @@
         <button
           class="signin-submit"
           type="submit"
-          [disabled]="loginForm.invalid || submitting"
+          [disabled]="submitting"
         >
           <span>{{ submitting ? "Connexion en cours…" : "Se connecter" }}</span
           ><i
@@ -181,13 +178,9 @@
         Pas encore de compte ? <a routerLink="/inscription">Créer un compte</a>
         <span aria-hidden="true">&nbsp;·&nbsp;</span><a routerLink="/">Découvrir Groopoo</a>
       </p>
-      <div class="signin-help">
+      <div class="signin-help" role="note">
         <i class="bi bi-info-circle" aria-hidden="true"></i>
-        <p>
-          Besoin d’un accès ?<br /><span
-            >Contactez l’administrateur de votre organisation.</span
-          >
-        </p>
+        <p><strong>Besoin d’un accès ?</strong> Contactez l’administrateur de votre organisation.</p>
       </div>
     </div>
     <footer class="signin-footer">

@@ -2029,3 +2029,15 @@ textarea:focus-visible {
 .signin-forgot { min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: #103D3F; font-weight: 600; }
 .signin-forgot:hover { background: #E9F1F0; }
 .signin-logo-blanc { display: block; width: 160px; height: auto; }
+
+/* Connexion alignée sur la maquette « PC · Connexion » */
+.signin .signin-overline { color: #F3B700 !important; font-size: 12px !important; font-weight: 700 !important; letter-spacing: .1em !important; }
+.signin .signin-input-wrap > i:not(.bi-eye):not(.bi-eye-slash) { display: none; }
+.signin .signin-input-wrap input { padding-left: 16px !important; height: 52px !important; }
+.signin .signin-submit:not(:disabled) { background: #103D3F; color: #fff; }
+.signin .signin-help {
+  margin-top: 20px; padding: 12px 14px; border: 1px solid #9BD8F5; border-top-color: #9BD8F5; border-radius: 12px;
+  background: #DBF5FF; color: #0C4A6E; align-items: center;
+}
+.signin .signin-help > i { font-size: 16px; margin-top: 0; color: #0C4A6E; }
+.signin .signin-help p { font-size: 14px; color: #0C4A6E; line-height: 1.5; }

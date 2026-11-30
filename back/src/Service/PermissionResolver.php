@@ -67,7 +67,7 @@ class PermissionResolver
             throw new \InvalidArgumentException('Rôle non réglable.');
         }
         $config = $this->configCode($code) ?? new RolePermission($code);
-        $config->setPermissions(array_map(static fn (Permission $p) => $p->value, $permissions));
+        $config->setPermissions(Permission::toCodes($permissions));
         $this->em->persist($config);
         $this->cache[$code] = $config;
         $this->em->flush();
@@ -118,7 +118,7 @@ class PermissionResolver
             $this->cache[$role->value] = null;
         } else {
             $config ??= new RolePermission($role->value);
-            $config->setPermissions(array_map(static fn (Permission $p) => $p->value, Permission::fromCodes(array_map(static fn (Permission $p) => $p->value, $permissions))));
+            $config->setPermissions(Permission::toCodes($permissions));
             $this->em->persist($config);
             $this->cache[$role->value] = $config;
         }

@@ -150,7 +150,7 @@ export class AccueilComponent implements OnInit {
   get isAdmin(): boolean { return this.user?.role === 'ROLE_ADMIN'; }
   can(p: string): boolean { return this.auth.can(p, this.user); }
   get peutCreer(): boolean { return this.can('LISTES_GENERER') || this.can('LISTES_IMPORTER'); }
-  get peutPlanifier(): boolean { return this.can('JOURNEES') && this.enCours.some(p => !p.projet.isComplet); }
+  get peutPlanifier(): boolean { return this.can('JOURNEES_AJOUTER') && this.enCours.some(p => !p.projet.isComplet); }
   get projetsPlanifiables(): ListeModel[] { return this.enCours.filter(p => !p.projet.isComplet).map(p => p.projet); }
 
   /** Nom donné automatiquement à la journée planifiée (« Journée n »). */

@@ -17,9 +17,13 @@ final class PermissionTest extends TestCase
 {
     private function check(User $user, string $route, string $method = 'POST'): void
     {
+        $this->checkRequest($user, Request::create('/api/x', $method), $route);
+    }
+
+    private function checkRequest(User $user, Request $request, string $route): void
+    {
         $tokens = new TokenStorage();
         $tokens->setToken(new UsernamePasswordToken($user, 'api', $user->getRoles()));
-        $request = Request::create('/api/x', $method);
         $request->attributes->set('_route', $route);
         $event = new ControllerEvent($this->createMock(HttpKernelInterface::class), static fn () => null, $request, HttpKernelInterface::MAIN_REQUEST);
         (new PermissionSubscriber($tokens))->check($event);
@@ -28,7 +32,7 @@ final class PermissionTest extends TestCase
     public function testRoleDefaultsKeepExistingAccess(): void
     {
         self::assertSame(Permission::cases(), (new User())->setRoles(['ROLE_ECOLE_ADMIN'])->getPermissions());
-        self::assertSame([Permission::ABSENCES, Permission::NOTES, Permission::FINALISTES], (new User())->setRoles(['ROLE_COACH'])->getPermissions());
+        self::assertSame([Permission::ABSENCES, Permission::POINTAGE, Permission::ROTATION, Permission::NOTES, Permission::FINALISTES], (new User())->setRoles(['ROLE_COACH'])->getPermissions());
         self::assertSame([], (new User())->setRoles(['ROLE_VISITEUR'])->getPermissions());
     }
 
@@ -42,9 +46,16 @@ final class PermissionTest extends TestCase
 
     public function testGrantedPermissionOpensTheRoute(): void
     {
-        $coach = (new User())->setRoles(['ROLE_COACH'])->setPermissions([Permission::COACHS_JURYS]);
+        $coach = (new User())->setRoles(['ROLE_COACH'])->setPermissions([Permission::COACHS_AFFECTER]);
         $this->check($coach, 'api_assign_coach');
         $this->addToAssertionCount(1);
+    }
+
+    public function testRenamingNeedsItsOwnPermission(): void
+    {
+        $resp = (new User())->setRoles(['ROLE_ECOLE_ADMIN'])->setPermissions([Permission::LISTES_ARCHIVER]);
+        $this->expectException(AccessDeniedHttpException::class);
+        $this->checkRequest($resp, \Symfony\Component\HttpFoundation\Request::create('/api/liste-modif?liste=1&keyword=Autre', 'PATCH'), 'api_liste_modif');
     }
 
     public function testRevokedPermissionClosesTheRoute(): void

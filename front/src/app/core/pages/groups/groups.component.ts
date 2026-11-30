@@ -153,7 +153,7 @@ export class GroupsComponent implements OnInit {
   /** Projet chargé, ni archivé ni verrouillé. Chaque action vérifie en plus sa permission. */
   get canEditGroup(): boolean { return !!this.listeResponse && !this.listeResponse.results.isArchived && !this.listeResponse.results.isComplet; }
   get voitNotes(): boolean { return this.user?.role !== 'ROLE_VISITEUR'; }
-  get peutGererCoach(): boolean { return this.canEditGroup && this.can('COACHS_JURYS'); }
+  get peutGererCoach(): boolean { return this.canEditGroup && this.can('COACHS_CHANGER'); }
 
   ngOnInit(): void {
     this.user = this.authService.getUser();

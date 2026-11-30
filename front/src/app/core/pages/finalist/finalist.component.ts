@@ -71,7 +71,7 @@ export class FinalistComponent implements OnInit {
 
   get modifiable(): boolean { return !!this.projet && !this.projet.isArchived && !this.projet.isComplet; }
   get peutChoisir(): boolean { return this.modifiable && this.auth.can('FINALISTES', this.user); }
-  get peutComposerJury(): boolean { return this.modifiable && this.auth.can('COACHS_JURYS', this.user); }
+  get peutComposerJury(): boolean { return this.modifiable && this.auth.can('JURYS', this.user); }
   get nbModifs(): number {
     return [...this.finalIds].filter(id => !this.savedFinalIds.has(id)).length
       + [...this.savedFinalIds].filter(id => !this.finalIds.has(id)).length;

@@ -63,8 +63,10 @@ export class JoursComponent implements OnInit {
   enCours = false;
 
   get modifiable(): boolean { return !!this.projet && !this.projet.isArchived && !this.projet.isComplet; }
-  get peutGerer(): boolean { return this.modifiable && this.auth.can('JOURNEES', this.user); }
-  get peutPointer(): boolean { return this.modifiable && this.auth.can('ABSENCES', this.user); }
+  get peutAjouter(): boolean { return this.modifiable && this.auth.can('JOURNEES_AJOUTER', this.user); }
+  get peutChangerDate(): boolean { return this.modifiable && this.auth.can('JOURNEES_DATE', this.user); }
+  get peutSupprimer(): boolean { return this.modifiable && this.auth.can('JOURNEES_SUPPRIMER', this.user); }
+  get peutPointer(): boolean { return this.modifiable && this.auth.can('POINTAGE', this.user); }
   get peutAppel(): boolean { return this.auth.can('ABSENCES', this.user); }
   get aVerifier(): JourModel | undefined { return journeeAVerifier(this.jours); }
 

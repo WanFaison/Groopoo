@@ -94,7 +94,7 @@ export class ProjetsComponent implements OnInit, OnDestroy {
   can(permission: string): boolean { return this.auth.can(permission, this.user); }
   get isAdmin(): boolean { return this.user?.role === 'ROLE_ADMIN'; }
   get isEcoleAdmin(): boolean { return this.user?.role === 'ROLE_ECOLE_ADMIN'; }
-  get peutVoirArchives(): boolean { return this.can('LISTES_GERER'); }
+  get peutVoirArchives(): boolean { return this.can('LISTES_ARCHIVER'); }
   get peutCreer(): boolean { return this.can('LISTES_GENERER') || this.can('LISTES_IMPORTER'); }
   get filtreOrganisation(): boolean { return !this.isEcoleAdmin && this.user?.role !== 'ROLE_COACH'; }
   get filtresActifs(): boolean { return !!this.keyword.trim() || +this.annee !== 0 || +this.ecole !== 0; }
@@ -267,7 +267,7 @@ export class ProjetsComponent implements OnInit, OnDestroy {
 
   /** Le menu « ⋯ » a-t-il au moins une action en plus de « Ouvrir » ? */
   aDesActions(projet: ListeModel): boolean {
-    if (projet.isArchived) return this.peutVoirArchives || this.isAdmin;
-    return this.can('LISTES_GENERER') || this.can('LISTES_GERER') || this.isAdmin;
+    if (projet.isArchived) return this.peutVoirArchives || this.can('LISTES_SUPPRIMER');
+    return ['LISTES_GENERER', 'LISTES_VERROUILLER', 'LISTES_ARCHIVER', 'LISTES_SUPPRIMER'].some(p => this.can(p)) || (this.isAdmin && this.can('LISTES_DEPLACER'));
   }
 }

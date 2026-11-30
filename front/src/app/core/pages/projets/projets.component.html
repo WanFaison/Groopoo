@@ -161,13 +161,13 @@
                               <span>Réutiliser <small>Nouveau projet avec ces membres</small></span>
                             </button>
                           }
-                          @if (isAdmin) {
+                          @if (isAdmin && can('LISTES_DEPLACER')) {
                             <button role="menuitem" type="button" (click)="ouvrirDialogue('deplacer', projet)">
                               <i class="bi bi-arrow-right-circle" aria-hidden="true"></i>
                               <span>Déplacer vers… <small>Autre organisation</small></span>
                             </button>
                           }
-                          @if (can('LISTES_GERER')) {
+                          @if (can('LISTES_VERROUILLER')) {
                             @if (projet.isComplet) {
                               <button role="menuitem" type="button" (click)="deverrouiller(projet)">
                                 <i class="bi bi-unlock" aria-hidden="true"></i><span>Déverrouiller</span>
@@ -178,7 +178,7 @@
                               </button>
                             }
                           }
-                          @if (isAdmin) {
+                          @if (can('LISTES_ARCHIVER')) {
                             <button role="menuitem" type="button" (click)="basculerArchive(projet)">
                               <i class="bi bi-archive" aria-hidden="true"></i><span>Archiver</span>
                             </button>
@@ -188,7 +188,7 @@
                             <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span>Restaurer</span>
                           </button>
                         }
-                        @if (isAdmin) {
+                        @if (can('LISTES_SUPPRIMER')) {
                           <hr />
                           <button role="menuitem" type="button" class="danger" (click)="ouvrirDialogue('supprimer', projet)">
                             <i class="bi bi-trash3" aria-hidden="true"></i><span>Supprimer…</span>
@@ -242,7 +242,7 @@
          [attr.aria-invalid]="nomSaisi && !nomConfirme ? true : null" (keydown.enter)="supprimer()" />
   <p class="form-text mb-0">Le bouton s’active quand le nom est exact.</p>
   <div dialog-actions>
-    @if (isAdmin && cible && !cible.isArchived) {
+    @if (can('LISTES_ARCHIVER') && cible && !cible.isArchived) {
       <button type="button" class="btn btn-ghost me-auto" (click)="basculerArchive(cible)">
         <i class="bi bi-archive" aria-hidden="true"></i> Archiver plutôt
       </button>

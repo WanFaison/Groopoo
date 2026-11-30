@@ -14,9 +14,9 @@ export type Etape = {
 
 export const ETAPES: Etape[] = [
   { cle: 'groupes', num: 1, label: 'Groupes', droits: null },
-  { cle: 'coachs', num: 2, label: 'Coachs & salles', droits: ['COACHS_JURYS'] },
+  { cle: 'coachs', num: 2, label: 'Coachs & salles', droits: ['COACHS_AFFECTER', 'COACHS_CHANGER', 'JURYS'] },
   { cle: 'thematiques', num: 3, label: 'Thématiques', droits: ['THEMATIQUES'] },
-  { cle: 'journees', num: 4, label: 'Journées & émargement', droits: ['JOURNEES', 'ABSENCES'] },
+  { cle: 'journees', num: 4, label: 'Journées & émargement', droits: ['JOURNEES_AJOUTER', 'JOURNEES_DATE', 'JOURNEES_SUPPRIMER', 'ABSENCES', 'POINTAGE'] },
   { cle: 'notes', num: 5, label: 'Notes', droits: ['NOTES'] },
   { cle: 'finalistes', num: 6, label: 'Finalistes & jury', droits: ['FINALISTES'] },
 ];

@@ -7,6 +7,16 @@ import { AuthResponse, RestResponse } from "../../models/rest.response";
 import { LogUser } from "../../models/user.model";
 import { isPlatformBrowser } from "@angular/common";
 
+/** Anciens droits regroupés → droits par action (même table que App\\Enums\\Permission::ANCIENS). */
+export const ANCIENS_DROITS: Record<string, string[]> = {
+    LISTES_GENERER: ['LISTES_REGENERER'],
+    LISTES_GERER: ['LISTES_RENOMMER', 'LISTES_VERROUILLER', 'LISTES_ARCHIVER', 'LISTES_SUPPRIMER', 'LISTES_DEPLACER'],
+    GROUPES_MODIFIER: ['MEMBRES_AJOUTER', 'MEMBRES_RETIRER'],
+    COACHS_JURYS: ['COACHS_AFFECTER', 'COACHS_CHANGER', 'JURYS'],
+    JOURNEES: ['JOURNEES_AJOUTER', 'JOURNEES_DATE', 'JOURNEES_SUPPRIMER'],
+    ABSENCES: ['POINTAGE', 'ROTATION'],
+};
+
 @Injectable({
     providedIn: 'root'
   })
@@ -57,7 +67,11 @@ export class AuthServiceImpl implements AuthService{
 
     /** Vrai si le compte connecté dispose de la fonctionnalité (code de App\Enums\Permission). */
     can(permission: string, user: LogUser | undefined = this.getUser()): boolean {
-        return user?.role === 'ROLE_ADMIN' || (user?.permissions ?? []).includes(permission);
+        if (user?.role === 'ROLE_ADMIN') return true;
+        const codes = user?.permissions ?? [];
+        if (codes.includes(permission)) return true;
+        // Session ouverte avant le découpage des droits par action : anciens codes regroupés.
+        return Object.entries(ANCIENS_DROITS).some(([ancien, nouveaux]) => codes.includes(ancien) && nouveaux.includes(permission));
     }
 
     /** Session ouverte avant l'ajout des permissions : l'utilisateur doit se reconnecter une fois. */

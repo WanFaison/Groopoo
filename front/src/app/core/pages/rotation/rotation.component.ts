@@ -76,7 +76,7 @@ export class RotationComponent implements OnInit {
   get estCoach(): boolean {
     return this.user?.role === 'ROLE_COACH';
   }
-  get peutEnregistrer(): boolean { return this.auth.can('ABSENCES', this.user); }
+  get peutEnregistrer(): boolean { return this.auth.can('ROTATION', this.user); }
   get coachChoisi(): CoachModel | undefined { return this.coachs.find(c => c.id === this.coach); }
   get coachNom(): string { const c = this.coachChoisi; return c ? `${c.nom} ${c.prenom}` : ''; }
   get salle(): string { return this.coachChoisi?.salles?.[0]?.libelle ?? ''; }

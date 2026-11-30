@@ -249,10 +249,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, JWTUser
     public function setPermissions(?array $permissions): static
     {
         // Ordre du catalogue, sans doublon.
-        $this->permissions = $permissions === null ? null : array_values(array_map(
-            static fn (Permission $p) => $p->value,
-            array_filter(Permission::cases(), static fn (Permission $p) => in_array($p, $permissions, true))
-        ));
+        $this->permissions = $permissions === null ? null : Permission::toCodes($permissions);
 
         return $this;
     }

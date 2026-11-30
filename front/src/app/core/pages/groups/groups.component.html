@@ -46,7 +46,7 @@
         </div>
       }
     </div>
-    @if (canEditGroup && can('GROUPES_MODIFIER')) {
+    @if (canEditGroup && can('MEMBRES_AJOUTER')) {
       <button type="button" class="btn btn-primary btn-main" (click)="ouvrirAjoutMembre()"><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter un membre</button>
     }
   </div>
@@ -148,9 +148,9 @@
               <div class="groupe-detail">
                 @if (canEditGroup) {
                   <div class="groupe-actions">
-                    @if (can('GROUPES_MODIFIER')) { <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirAjoutMembre(g)"><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter un membre</button> }
+                    @if (can('MEMBRES_AJOUTER')) { <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirAjoutMembre(g)"><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter un membre</button> }
                     @if (can('THEMATIQUES')) { <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirTheme(g)"><i class="bi bi-lightbulb" aria-hidden="true"></i> Ajuster la thématique</button> }
-                    @if (can('COACHS_JURYS')) {
+                    @if (can('COACHS_CHANGER')) {
                       <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirCoach(g, 'coach')"><i class="bi bi-person-badge" aria-hidden="true"></i> Changer de coach</button>
                       <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirCoach(g, 'deplacer')"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Déplacer le groupe</button>
                     }
@@ -165,7 +165,7 @@
                       <th scope="col">Sexe</th>
                       <th scope="col">Classe (département)</th>
                       @if (voitNotes) { <th scope="col">Note du membre</th><th scope="col">Note finale</th> }
-                      @if (canEditGroup && (can('ETUDIANTS_TRANSFERER') || can('GROUPES_MODIFIER'))) { <th scope="col"><span class="visually-hidden">Actions</span></th> }
+                      @if (canEditGroup && (can('ETUDIANTS_TRANSFERER') || can('MEMBRES_RETIRER'))) { <th scope="col"><span class="visually-hidden">Actions</span></th> }
                     </tr>
                   </thead>
                   <tbody>
@@ -179,12 +179,12 @@
                         <td><span class="badge badge-neutral">{{ m.sexe }}</span></td>
                         <td>{{ m.classe }}</td>
                         @if (voitNotes) { <td>{{ m.noteEtd ?? '—' }}</td><td>{{ m.noteFinal ?? '—' }}</td> }
-                        @if (canEditGroup && (can('ETUDIANTS_TRANSFERER') || can('GROUPES_MODIFIER'))) {
+                        @if (canEditGroup && (can('ETUDIANTS_TRANSFERER') || can('MEMBRES_RETIRER'))) {
                           <td class="actions-cell">
                             @if (can('ETUDIANTS_TRANSFERER')) {
                               <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirTransfert(m, g)">Déplacer</button>
                             }
-                            @if (can('GROUPES_MODIFIER')) {
+                            @if (can('MEMBRES_RETIRER')) {
                               <div class="menu-wrap">
                                 <button type="button" class="btn-dots" (click)="basculerMenu('m-' + m.id, $event)" [attr.aria-expanded]="menu === 'm-' + m.id"
                                         aria-haspopup="menu" [attr.aria-label]="'Autres actions pour ' + m.prenom + ' ' + m.nom"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
@@ -233,9 +233,9 @@
               aria-haspopup="menu" [attr.aria-label]="'Actions pour ' + g.libelle"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
       @if (menu === 'g-' + g.id) {
         <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
-          @if (can('GROUPES_MODIFIER')) { <button role="menuitem" type="button" (click)="ouvrirAjoutMembre(g)"><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter un membre</button> }
+          @if (can('MEMBRES_AJOUTER')) { <button role="menuitem" type="button" (click)="ouvrirAjoutMembre(g)"><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter un membre</button> }
           @if (can('THEMATIQUES')) { <button role="menuitem" type="button" (click)="ouvrirTheme(g)"><i class="bi bi-lightbulb" aria-hidden="true"></i> Ajuster la thématique</button> }
-          @if (can('COACHS_JURYS')) {
+          @if (can('COACHS_CHANGER')) {
             <button role="menuitem" type="button" (click)="ouvrirCoach(g, 'coach')"><i class="bi bi-person-badge" aria-hidden="true"></i> Changer de coach</button>
             <button role="menuitem" type="button" (click)="ouvrirCoach(g, 'deplacer')"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Déplacer le groupe</button>
           }

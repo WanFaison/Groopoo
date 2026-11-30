@@ -15,7 +15,7 @@
     @if (user?.role !== 'ROLE_COACH' || peutAppel) {
       <button type="button" class="btn btn-secondary btn-sm" (click)="attribuerNotes()"><i class="bi bi-pencil-square" aria-hidden="true"></i> Attribuer les notes</button>
     }
-    @if (peutGerer) {
+    @if (peutAjouter) {
       <button type="button" class="btn btn-primary btn-main" (click)="ouvrir('ajouter')" title="Ajouter une journée au projet">
         <i class="bi bi-calendar-plus" aria-hidden="true"></i> Nouvelle journée
       </button>
@@ -30,7 +30,7 @@
       <div class="empty-state-icon"><i class="bi bi-calendar-x" aria-hidden="true"></i></div>
       <p class="empty-state-title">Aucune journée</p>
       <p class="empty-state-desc">Ajoutez une journée pour commencer les émargements.</p>
-      @if (peutGerer) { <button type="button" class="btn btn-primary" (click)="ouvrir('ajouter')"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Nouvelle journée</button> }
+      @if (peutAjouter) { <button type="button" class="btn btn-primary" (click)="ouvrir('ajouter')"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Nouvelle journée</button> }
     </div>
   } @else {
     <div class="card table-card">
@@ -80,9 +80,9 @@
                           [attr.aria-label]="'Autres actions pour ' + j.libelle"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
                   @if (menu === j.id) {
                     <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
-                      @if (peutGerer) { <button role="menuitem" type="button" (click)="ouvrir('date', j)"><i class="bi bi-calendar-event" aria-hidden="true"></i> Modifier la date…</button> }
+                      @if (peutChangerDate) { <button role="menuitem" type="button" (click)="ouvrir('date', j)"><i class="bi bi-calendar-event" aria-hidden="true"></i> Modifier la date…</button> }
                       <button role="menuitem" type="button" (click)="exporterFeuilles()"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Exporter la feuille d’émargement</button>
-                      @if (peutGerer) {
+                      @if (peutSupprimer) {
                         <hr />
                         <button role="menuitem" type="button" class="danger" (click)="ouvrir('supprimer', j)"><i class="bi bi-trash3" aria-hidden="true"></i> Supprimer la journée…</button>
                       }

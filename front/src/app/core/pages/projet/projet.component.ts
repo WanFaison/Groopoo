@@ -121,6 +121,10 @@ export class ProjetComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void { this.subs.unsubscribe(); }
 
   can(p: string): boolean { return this.auth.can(p, this.user); }
+  /** Menu « ⋯ » : au moins une action permise. */
+  get aDesActions(): boolean {
+    return ['LISTES_REGENERER', 'LISTES_GENERER', 'COACHS_AFFECTER', 'LISTES_VERROUILLER', 'LISTES_ARCHIVER', 'LISTES_SUPPRIMER'].some(p => this.can(p));
+  }
   get isAdmin(): boolean { return this.user?.role === 'ROLE_ADMIN'; }
   get modifiable(): boolean { return !!this.projet && !this.projet.isComplet && !this.projet.isArchived; }
   get etapeLabel(): string { return ETAPES.find(e => e.cle === this.etapeActive)?.label ?? ''; }

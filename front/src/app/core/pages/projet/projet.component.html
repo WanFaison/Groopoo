@@ -24,7 +24,7 @@
     <div class="title-block">
       <div class="title-row">
         <h1 class="projet-titre" [title]="projet?.libelle ?? ''">{{ projet?.libelle ?? 'Chargement…' }}</h1>
-        @if (can('LISTES_GERER') && modifiable) {
+        @if (can('LISTES_RENOMMER') && modifiable) {
           <button type="button" class="btn-pencil" (click)="ouvrir('renommer')" aria-label="Renommer le projet" title="Renommer">
             <i class="bi bi-pencil" aria-hidden="true"></i>
           </button>
@@ -66,7 +66,7 @@
       </div>
       }
 
-      @if (can('LISTES_GENERER') || can('LISTES_GERER') || can('COACHS_JURYS') || isAdmin) {
+      @if (aDesActions) {
         <div class="menu-wrap">
           <button type="button" class="btn-dots" (click)="basculerMenu('plus', $event)" [attr.aria-expanded]="menu === 'plus'"
                   aria-haspopup="menu" aria-label="Autres actions du projet">
@@ -74,17 +74,17 @@
           </button>
           @if (menu === 'plus') {
             <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
-              @if (can('LISTES_GENERER') && modifiable) {
+              @if (can('LISTES_REGENERER') && modifiable) {
                 <button role="menuitem" type="button" (click)="ouvrir('regenerer')"><i class="bi bi-shuffle" aria-hidden="true"></i> Régénérer les groupes…</button>
               }
               @if (can('LISTES_GENERER')) {
                 <button role="menuitem" type="button" (click)="reutiliser()"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Réutiliser <small>Nouveau projet avec ces membres</small></button>
               }
               <a role="menuitem" [routerLink]="'/app/projets/' + id + '/groupes/rotation'"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Rotation sans répétition <span class="badge badge-highlight">Pass Projet</span></a>
-              @if (can('COACHS_JURYS') && modifiable) {
+              @if (can('COACHS_AFFECTER') && modifiable) {
                 <a role="menuitem" [routerLink]="'/app/projets/' + id + '/coachs/salles'"><i class="bi bi-building" aria-hidden="true"></i> Répartition des salles</a>
               }
-              @if (can('LISTES_GERER') && !projet?.isArchived) {
+              @if (can('LISTES_VERROUILLER') && !projet?.isArchived) {
                 <hr />
                 @if (projet?.isComplet) {
                   <button role="menuitem" type="button" (click)="verrouiller(false)"><i class="bi bi-unlock" aria-hidden="true"></i> Déverrouiller</button>
@@ -92,11 +92,13 @@
                   <button role="menuitem" type="button" (click)="ouvrir('verrouiller')"><i class="bi bi-lock" aria-hidden="true"></i> Verrouiller…</button>
                 }
               }
-              @if (isAdmin) {
+              @if (can('LISTES_ARCHIVER')) {
                 <button role="menuitem" type="button" (click)="archiver()">
                   <i class="bi" [class.bi-archive]="!projet?.isArchived" [class.bi-arrow-counterclockwise]="projet?.isArchived" aria-hidden="true"></i>
                   {{ projet?.isArchived ? 'Restaurer' : 'Archiver' }}
                 </button>
+              }
+              @if (can('LISTES_SUPPRIMER')) {
                 <hr />
                 <button role="menuitem" type="button" class="danger" (click)="ouvrir('supprimer')"><i class="bi bi-trash3" aria-hidden="true"></i> Supprimer…</button>
               }
@@ -174,7 +176,7 @@
   <p class="form-text mb-0">Le bouton s’active quand le nom est exact.</p>
   @if (erreurDialogue) { <p class="field-error" role="alert">{{ erreurDialogue }}</p> }
   <div dialog-actions>
-    @if (!projet?.isArchived) {
+    @if (!projet?.isArchived && can('LISTES_ARCHIVER')) {
       <button type="button" class="btn btn-ghost me-auto" (click)="fermer(); archiver()"><i class="bi bi-archive" aria-hidden="true"></i> Archiver plutôt</button>
     }
     <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>

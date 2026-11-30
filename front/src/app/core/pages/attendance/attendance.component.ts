@@ -68,7 +68,7 @@ export class AttendanceComponent implements OnInit {
 
   get estCoach(): boolean { return this.user?.role === 'ROLE_COACH'; }
   get modifiable(): boolean { return !!this.projet && !this.projet.isComplet && !this.projet.isArchived; }
-  get canPoint(): boolean { return this.modifiable && this.auth.can('ABSENCES', this.user); }
+  get canPoint(): boolean { return this.modifiable && this.auth.can('POINTAGE', this.user); }
   get coachChoisi(): CoachModel | undefined { return this.coachs.find(c => c.id === this.coach); }
 
   ngOnInit(): void {

@@ -39,7 +39,7 @@ final class PermissionResolverTest extends TestCase
     public function testWithoutRoleSettingsTheOriginalDefaultsApply(): void
     {
         $resolver = $this->resolver();
-        self::assertSame([Permission::ABSENCES, Permission::NOTES, Permission::FINALISTES], $resolver->permissionsOf((new User())->setRoles(['ROLE_COACH'])));
+        self::assertSame([Permission::ABSENCES, Permission::POINTAGE, Permission::ROTATION, Permission::NOTES, Permission::FINALISTES], $resolver->permissionsOf((new User())->setRoles(['ROLE_COACH'])));
         self::assertTrue($resolver->has((new User())->setRoles(['ROLE_ECOLE_ADMIN']), Permission::ETUDIANTS_TRANSFERER));
         self::assertSame([], $resolver->permissionsOf((new User())->setRoles(['ROLE_VISITEUR'])));
     }
@@ -62,6 +62,29 @@ final class PermissionResolverTest extends TestCase
     public function testTransferIsASeparatePermission(): void
     {
         self::assertSame(Permission::ETUDIANTS_TRANSFERER, Permission::forRoute('api_etudiant_transfer'));
-        self::assertSame(Permission::GROUPES_MODIFIER, Permission::forRoute('api_etudiant_delete'));
+        self::assertSame(Permission::MEMBRES_RETIRER, Permission::forRoute('api_etudiant_delete'));
+        self::assertSame(Permission::MEMBRES_AJOUTER, Permission::forRoute('api_etudiant_to_liste'));
+    }
+
+    /** liste-modif : une permission par action (renommer, verrouiller, archiver). */
+    public function testProjectActionsAreSeparatePermissions(): void
+    {
+        $req = static fn (string $q) => \Symfony\Component\HttpFoundation\Request::create('/api/liste-modif?'.$q, 'PATCH');
+        self::assertSame(Permission::LISTES_RENOMMER, Permission::forRequest('api_liste_modif', $req('liste=1&keyword=Nouveau')));
+        self::assertSame(Permission::LISTES_VERROUILLER, Permission::forRequest('api_liste_modif', $req('liste=1&motif=verr')));
+        self::assertSame(Permission::LISTES_VERROUILLER, Permission::forRequest('api_liste_modif', $req('liste=1&motif=deverr')));
+        self::assertSame(Permission::LISTES_ARCHIVER, Permission::forRequest('api_liste_modif', $req('liste=1&motif=archive')));
+        self::assertSame(Permission::LISTES_SUPPRIMER, Permission::forRoute('api_liste_delete'));
+    }
+
+    /** Droits enregistrés avant le découpage : traduits ; enregistrés depuis : pris tels quels. */
+    public function testOldGroupedCodesAreTranslated(): void
+    {
+        self::assertSame([Permission::LISTES_RENOMMER, Permission::LISTES_VERROUILLER, Permission::LISTES_ARCHIVER, Permission::LISTES_SUPPRIMER, Permission::LISTES_DEPLACER, Permission::NOTES],
+            Permission::fromCodes(['LISTES_GERER', 'NOTES']));
+        self::assertSame([Permission::ABSENCES, Permission::POINTAGE, Permission::ROTATION], Permission::fromCodes(['ABSENCES']));
+        // Après enregistrement au nouveau format, un droit décoché le reste.
+        self::assertSame([Permission::ABSENCES], Permission::fromCodes(Permission::toCodes([Permission::ABSENCES])));
+        self::assertSame([Permission::LISTES_GENERER], Permission::fromCodes(Permission::toCodes([Permission::LISTES_GENERER])));
     }
 }

@@ -98,6 +98,7 @@ export class EspaceCoachComponent implements OnInit {
   }
   get salleLibelle(): string { return this.coachChoisi?.salles?.[0]?.libelle ?? ''; }
   get modifiable(): boolean { return !this.demo && !!this.projet && !this.projet.isArchived && !this.projet.isComplet; }
+  get peutPointer(): boolean { return this.modifiable && this.auth.can('POINTAGE', this.user); }
   get peutAppel(): boolean { return this.modifiable && this.auth.can('ABSENCES', this.user); }
   get peutNoter(): boolean { return this.modifiable && this.auth.can('NOTES', this.user); }
   /** « 18-11-2026 » */
@@ -243,7 +244,7 @@ export class EspaceCoachComponent implements OnInit {
 
   pointer(): void {
     const j = this.jour;
-    if (!j || this.pointageBusy || !this.peutAppel || this.pointe.ok) return;
+    if (!j || this.pointageBusy || !this.peutPointer || this.pointe.ok) return;
     this.pointageBusy = true;
     this.jourService.setPointage(j.id, true).pipe(finalize(() => this.pointageBusy = false)).subscribe({
       next: r => { j.pointage = r.data; this.notify.success('Votre présence est pointée.'); },

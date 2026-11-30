@@ -42,7 +42,7 @@ export class JuryComponent implements OnInit{
   
   ngOnInit(): void {
     this.user = this.authService.getUser();
-    if(!this.authService.can('COACHS_JURYS')){
+    if(!this.authService.can('JURYS')){
       void this.projetNav.allerA(0)
     }
 

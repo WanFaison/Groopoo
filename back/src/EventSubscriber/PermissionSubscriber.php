@@ -39,7 +39,7 @@ final class PermissionSubscriber implements EventSubscriberInterface
             return;
         }
         $route = $request->attributes->get('_route');
-        $permission = Permission::forRoute($route);
+        $permission = Permission::forRequest($route, $request);
         if ($permission) {
             if (!($this->resolver ? $this->resolver->has($user, $permission) : $user->hasPermission($permission))) {
                 throw new AccessDeniedHttpException('Permission requise : '.$permission->label());

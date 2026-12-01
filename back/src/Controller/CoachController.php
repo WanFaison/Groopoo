@@ -315,17 +315,23 @@ class CoachController extends AbstractController
     public function coachsDeListe(Request $request): JsonResponse
     {
         $liste = $this->listeRepository->find($request->query->getInt('liste', 0)) ?? throw $this->createNotFoundException('Liste introuvable.');
-        $rooms = []; $counts = [];
+        $rooms = []; $counts = []; $affectes = [];
         foreach ($this->groupeRepository->findAllByListe($liste) as $groupe) {
             $id = $groupe->getCoach()?->getId();
             if (!$id) continue;
+            $affectes[$id] = $groupe->getCoach();
             $counts[$id] = ($counts[$id] ?? 0) + 1;
             if ($groupe->getSalle()) $rooms[$id][$groupe->getSalle()->getId()] = ['id' => $groupe->getSalle()->getId(), 'libelle' => $groupe->getSalle()->getLibelle()];
         }
+        // Coachs de l'organisation, plus toute personne qui encadre un groupe du projet
+        // (ex. un responsable d'école affecté comme coach) : sinon ses groupes seraient invisibles.
+        $coachs = $this->userRepository->findAllByEcoleOrRole($liste->getEcole(), Role::COACH->value);
+        foreach ($coachs as $c) unset($affectes[$c->getId()]);
+        $coachs = [...$coachs, ...array_values($affectes)];
         $results = array_map(static fn (User $c) => [
             'id' => $c->getId(), 'nom' => $c->getNom(), 'prenom' => $c->getPrenom(),
             'salles' => array_values($rooms[$c->getId()] ?? []), 'nbGroupes' => $counts[$c->getId()] ?? 0,
-        ], $this->userRepository->findAllByEcoleOrRole($liste->getEcole(), Role::COACH->value));
+        ], $coachs);
         usort($results, static fn ($a, $b) => strnatcasecmp($a['nom'].' '.$a['prenom'], $b['nom'].' '.$b['prenom']));
         return RestResponse::linearResponse($results, count($results), JsonResponse::HTTP_OK);
     }

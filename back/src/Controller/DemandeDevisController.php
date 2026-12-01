@@ -52,4 +52,17 @@ class DemandeDevisController extends AbstractController
         $em->flush();
         return new JsonResponse(['message' => 'Demande mise à jour.', 'data' => DemandeDevisService::ligne($demande), 'status' => 200]);
     }
+
+    /** Monitoring : « Activer » — l'établissement devient une organisation cliente (offre Établissement). */
+    #[IsGranted('ROLE_ADMIN')]
+    #[Route('/api/monitoring/devis-activer', name: 'api_monitoring_devis_activer', methods: ['POST'])]
+    public function activer(Request $request, \App\Service\ActivationDevisService $activation): JsonResponse
+    {
+        $data = $request->toArray();
+        $demande = $this->demandes->find((int) ($data['id'] ?? 0)) ?? throw $this->createNotFoundException('Demande introuvable');
+        $r = $activation->activer($demande, $data);
+        $request->attributes->set('_audit_message', 'Demande d’établissement activée : '.$r['organisation']['libelle']);
+        return new JsonResponse(['message' => 'Établissement activé.', 'data' => $r + ['demande' => DemandeDevisService::ligne($demande)], 'status' => 201],
+            JsonResponse::HTTP_CREATED, ['Cache-Control' => 'no-store']);
+    }
 }

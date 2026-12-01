@@ -9,7 +9,7 @@ import { ActionConnue, AuditLogRow, MonitoringFilters, MonitoringServiceImpl, Mo
 import { NotifyService } from '../../services/notify.service';
 import { dateHeure } from '../../models/jour-pointage';
 import { DialogComponent } from '../../ui/dialog/dialog.component';
-import { DemandeDevisRecue, PublicService } from '../../services/public.service';
+import { ActivationDevis, ActivationDevisResultat, DemandeDevisRecue, PublicService } from '../../services/public.service';
 import { AbonnementService, Commande } from '../../services/abonnement.service';
 import { EcoleServiceImpl } from '../../services/impl/ecole.service.impl';
 import { EcoleModel } from '../../models/ecole.model';
@@ -137,6 +137,43 @@ export class MonitoringComponent implements OnInit {
 
   chargerDevis(): void {
     this.publicApi.devisRecus().subscribe({ next: r => this.devis = r.results ?? [], error: () => this.devis = [] });
+  }
+
+  // ---- « Activer » une demande d'établissement ----
+  aActiver?: DemandeDevisRecue;
+  activ: ActivationDevis = { id: 0, organisation: '', debut: '', fin: '', quota: null, projets: null, compte: false };
+  erreurDevis = '';
+  resultat?: ActivationDevisResultat;
+  static estEmail(v: string): boolean { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((v ?? '').trim()); }
+  get contactEmail(): boolean { return !!this.aActiver && MonitoringComponent.estEmail(this.aActiver.contact); }
+
+  ouvrirActivationDevis(d: DemandeDevisRecue): void {
+    const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    const debut = new Date(); const fin = new Date(debut); fin.setFullYear(fin.getFullYear() + 1); fin.setDate(fin.getDate() - 1);
+    this.aActiver = d; this.erreurDevis = '';
+    this.activ = { id: d.id, organisation: d.etablissement, debut: iso(debut), fin: iso(fin), quota: d.membres, projets: null, compte: MonitoringComponent.estEmail(d.contact) };
+  }
+
+  activerDevis(): void {
+    const d = this.aActiver;
+    if (!d || this.traitement) return;
+    if (this.activ.organisation.trim().length < 2) { this.erreurDevis = 'Indiquez le nom de l’organisation.'; return; }
+    if (!this.activ.debut || !this.activ.fin || this.activ.fin <= this.activ.debut) { this.erreurDevis = 'La date de fin doit suivre la date de début.'; return; }
+    this.traitement = true; this.erreurDevis = '';
+    this.publicApi.activerDevis({ ...this.activ, organisation: this.activ.organisation.trim(), compte: this.activ.compte && this.contactEmail }).subscribe({
+      next: r => {
+        this.traitement = false; Object.assign(d, r.data.demande); this.aActiver = undefined; this.resultat = r.data;
+        this.notify.success(`${r.data.organisation.libelle} : offre Établissement activée.`);
+      },
+      error: e => { this.traitement = false; this.erreurDevis = NotifyService.message(e, 'Activation impossible.'); },
+    });
+  }
+
+  copierIdentifiants(): void {
+    const c = this.resultat?.compte;
+    if (!c?.motDePasse) return;
+    void navigator.clipboard?.writeText(`Groopoo — ${window.location.origin}/login\nIdentifiant : ${c.username}\nMot de passe initial : ${c.motDePasse}`)
+      .then(() => this.notify.success('Identifiants copiés.'));
   }
 
   basculerTraitee(d: DemandeDevisRecue): void {

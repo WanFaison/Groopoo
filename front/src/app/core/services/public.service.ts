@@ -5,6 +5,12 @@ import { environment } from '../../../environments/environment';
 
 export type DemandeDevis = { etablissement: string; membres: number; contact: string };
 export type DemandeDevisRecue = DemandeDevis & { id: number; date: string; traitee: boolean };
+export type ActivationDevis = { id: number; organisation: string; debut: string; fin: string; quota: number | null; projets: number | null; compte: boolean };
+export type ActivationDevisResultat = {
+  organisation: { id: number; libelle: string; creee: boolean };
+  compte: { username: string; email: string; motDePasse: string | null; existant: boolean } | null;
+  demande: DemandeDevisRecue;
+};
 
 /** Appels de la page publique (sans compte) et leur suivi par l'administrateur. */
 @Injectable({ providedIn: 'root' })
@@ -26,5 +32,10 @@ export class PublicService {
 
   marquerTraitee(id: number, traitee: boolean): Observable<{ data: DemandeDevisRecue }> {
     return this.http.patch<{ data: DemandeDevisRecue }>(`${environment.APIURL}/monitoring/devis-traitee`, { id, traitee });
+  }
+
+  /** « Activer » : l'établissement devient une organisation cliente (offre Établissement). */
+  activerDevis(a: ActivationDevis): Observable<{ message: string; data: ActivationDevisResultat }> {
+    return this.http.post<{ message: string; data: ActivationDevisResultat }>(`${environment.APIURL}/monitoring/devis-activer`, a);
   }
 }

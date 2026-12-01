@@ -171,10 +171,15 @@
                     <td><strong>{{ d.etablissement }}</strong></td>
                     <td>{{ d.membres }}</td>
                     <td>{{ d.contact }}</td>
-                    <td>
-                      <button type="button" class="btn btn-sm" [class.btn-secondary]="d.traitee" [class.btn-primary]="!d.traitee" (click)="basculerTraitee(d)">
-                        {{ d.traitee ? 'Traitée' : 'Marquer traitée' }}
-                      </button>
+                    <td class="text-nowrap">
+                      @if (!d.traitee) {
+                        <button type="button" class="btn btn-sm btn-primary" (click)="ouvrirActivationDevis(d)" title="Créer l’organisation et activer l’offre Établissement">
+                          <i class="bi bi-patch-check" aria-hidden="true"></i> Activer
+                        </button>
+                        <button type="button" class="btn btn-sm btn-secondary ms-1" (click)="basculerTraitee(d)">Marquer traitée</button>
+                      } @else {
+                        <button type="button" class="btn btn-sm btn-secondary" (click)="basculerTraitee(d)" title="Remettre à traiter">Traitée</button>
+                      }
                     </td>
                   </tr>
                 }
@@ -244,5 +249,54 @@
   <div dialog-actions>
     <button type="button" class="btn btn-secondary" (click)="activation = false">Annuler</button>
     <button type="button" class="btn btn-primary" (click)="activerOffre()" [disabled]="traitement">Activer</button>
+  </div>
+</app-dialog>
+
+<!-- Activer une demande d'établissement -->
+<app-dialog [open]="!!aActiver" [title]="'Activer ' + (aActiver?.etablissement ?? '')" icon="bi-building-check" (closed)="aActiver = undefined">
+  <p class="muted">L’établissement devient une organisation avec l’offre Établissement (projets illimités). Si une organisation porte déjà ce nom, elle est réutilisée.</p>
+  <label class="form-label" for="dv-org">Nom de l’organisation</label>
+  <input id="dv-org" class="form-control mb-3" [(ngModel)]="activ.organisation" maxlength="80" />
+  <div class="d-flex gap-2 mb-3">
+    <label class="flex-fill"><span class="form-label">Début</span><input type="date" class="form-control" [(ngModel)]="activ.debut" /></label>
+    <label class="flex-fill"><span class="form-label">Fin</span><input type="date" class="form-control" [(ngModel)]="activ.fin" /></label>
+  </div>
+  <div class="d-flex gap-2 mb-3">
+    <label class="flex-fill"><span class="form-label">Membres maximum</span><input type="number" min="1" class="form-control" [(ngModel)]="activ.quota" placeholder="Sans limite" /></label>
+    <label class="flex-fill"><span class="form-label">Projets (vide = illimité)</span><input type="number" min="0" class="form-control" [(ngModel)]="activ.projets" placeholder="Illimité" /></label>
+  </div>
+  <label class="form-check">
+    <input type="checkbox" class="form-check-input" [(ngModel)]="activ.compte" [disabled]="!contactEmail" />
+    <span class="form-check-label">Créer le compte du responsable pour <strong>{{ aActiver?.contact }}</strong></span>
+  </label>
+  @if (!contactEmail) { <p class="form-text mb-0">Le contact n’est pas une adresse e-mail : créez le compte ensuite depuis Utilisateurs &amp; rôles.</p> }
+  @if (erreurDevis) { <p class="field-error" role="alert">{{ erreurDevis }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="aActiver = undefined">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="activerDevis()" [disabled]="traitement">Activer</button>
+  </div>
+</app-dialog>
+
+<!-- Résultat de l'activation -->
+<app-dialog [open]="!!resultat" title="Établissement activé" icon="bi-check-circle" (closed)="resultat = undefined">
+  @if (resultat; as r) {
+    <p><strong>{{ r.organisation.libelle }}</strong> {{ r.organisation.creee ? 'a été ajoutée aux organisations' : 'existait déjà' }}, avec l’offre Établissement.</p>
+    @if (r.compte; as c) {
+      @if (c.motDePasse) {
+        <p class="mb-1">Compte du responsable créé — à transmettre maintenant, le mot de passe ne sera plus affiché :</p>
+        <dl class="detail">
+          <dt>Identifiant</dt><dd><code>{{ c.username }}</code></dd>
+          <dt>Mot de passe initial</dt><dd><code>{{ c.motDePasse }}</code></dd>
+        </dl>
+      } @else {
+        <p class="mb-0">Le compte <code>{{ c.username }}</code> ({{ c.email }}) existait déjà : il a été rattaché à cette organisation.</p>
+      }
+    } @else {
+      <p class="mb-0 muted">Aucun compte créé : ajoutez le responsable depuis Utilisateurs &amp; rôles.</p>
+    }
+  }
+  <div dialog-actions>
+    @if (resultat?.compte?.motDePasse) { <button type="button" class="btn btn-secondary" (click)="copierIdentifiants()"><i class="bi bi-clipboard" aria-hidden="true"></i> Copier les identifiants</button> }
+    <button type="button" class="btn btn-primary" (click)="resultat = undefined">Fermer</button>
   </div>
 </app-dialog>

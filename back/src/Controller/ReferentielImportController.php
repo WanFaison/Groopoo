@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-#[IsGranted('ROLE_ADMIN')]
+/** Administrateur : tous les référentiels. Responsable d'école : étages, salles et thématiques de son organisation. */
 class ReferentielImportController extends AbstractController
 {
     #[Route('/api/import-referentiel', name: 'api_import_referentiel', methods: ['POST'])]
@@ -21,7 +21,9 @@ class ReferentielImportController extends AbstractController
         if (!is_string($data['type'] ?? null) || !is_array($rows)) {
             throw new \InvalidArgumentException('Import invalide.');
         }
-        $result = $service->import($data['type'], array_values($rows));
+        $acteur = $this->getUser();
+        \App\Service\Perimetre::exiger($acteur instanceof \App\Entity\User && (\App\Service\Perimetre::estAdmin($acteur) || \App\Service\Perimetre::estResponsable($acteur)));
+        $result = $service->import($data['type'], array_values($rows), \App\Service\Perimetre::estAdmin($acteur) ? null : $acteur);
         return RestResponse::requestResponse('Import terminé', $result, JsonResponse::HTTP_OK);
     }
 }

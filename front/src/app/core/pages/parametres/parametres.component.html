@@ -4,9 +4,16 @@
       <h1>Paramètres</h1>
       <p>{{ estAdmin ? 'Référentiels communs à tous les projets.' : 'Les salles, thématiques et coachs de votre organisation.' }}</p>
     </div>
-    <!-- Imports Excel : réservés à l'administrateur de la plateforme. -->
-    <div class="p-actions" [hidden]="!estAdmin">
-      @if (onglet === 'pedagogie') {
+    <!-- Imports Excel : le responsable importe pour son organisation (salles, thématiques, coachs) ; organisations et années restent à l'administrateur. -->
+    <div class="p-actions">
+      @if (onglet === 'pedagogie' && !estAdmin) {
+        <button type="button" class="btn btn-secondary btn-sm" (click)="impTheme.downloadTemplate()">
+          <i class="bi bi-download" aria-hidden="true"></i> Télécharger le modèle
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="impTheme.toggle()" [attr.aria-expanded]="impTheme.open">
+          <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Importer Excel
+        </button>
+      } @else if (onglet === 'pedagogie') {
         <!-- Deux référentiels : on choisit lequel dans un petit menu. -->
         <div class="menu-wrap">
           <button type="button" class="btn btn-secondary btn-sm" (click)="basculerMenu('modele', $event)" [attr.aria-expanded]="menuImport === 'modele'" aria-haspopup="menu">

@@ -54,7 +54,7 @@ security:
         - { path: ^/api/public/inscription$, roles: PUBLIC_ACCESS, methods: [POST] }
         - { path: ^/api/public/paiement-infos$, roles: PUBLIC_ACCESS, methods: [GET] }
         - { path: ^/api/, roles: PUBLIC_ACCESS, methods: [OPTIONS] }
-        - { path: ^/api/(import-users|users-import-template|add-annee|annee-modif|add-ecole|ecole-modif|remove-empty-groups|permissions-catalogue|user-permissions|import-referentiel|role-permissions|monitoring/logs|monitoring/stats|monitoring/devis|monitoring/devis-traitee|monitoring/commandes|monitoring/commande-valider|monitoring/commande-refuser|monitoring/abonnement-activer|reglages-paiement)$, roles: ROLE_ADMIN }
+        - { path: ^/api/(users-import-template|add-annee|annee-modif|add-ecole|ecole-modif|remove-empty-groups|permissions-catalogue|user-permissions|role-permissions|monitoring/logs|monitoring/stats|monitoring/devis|monitoring/devis-traitee|monitoring/commandes|monitoring/commande-valider|monitoring/commande-refuser|monitoring/abonnement-activer|reglages-paiement)$, roles: ROLE_ADMIN }
         # Comptes (lister-users, add-user, user-*, reset-user-password, coach-update) et thématiques (add-theme, theme-modif) :
         # administrateur, ou Responsable d'école dans son organisation (contrôle dans les contrôleurs, App\\Service\\Perimetre).
         # Les écritures sont contrôlées par App\EventSubscriber\PermissionSubscriber

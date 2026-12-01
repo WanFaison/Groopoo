@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\{Request, JsonResponse, BinaryFileResponse,
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-#[IsGranted('ROLE_ADMIN')]
+/** Import de comptes : administrateur (tous profils), ou Responsable d'école (coachs et visiteurs de son organisation). */
 final class UserImportController extends AbstractController
 {
     #[Route('/api/import-users', name: 'api_import_users', methods: ['POST'])]
@@ -17,10 +17,13 @@ final class UserImportController extends AbstractController
     {
         $rows = $request->toArray()['users'] ?? null;
         if (!is_array($rows)) throw new \InvalidArgumentException('Liste d’utilisateurs invalide.');
-        return new JsonResponse(['message'=>'Utilisateurs créés.', 'data'=>$service->import($rows)], 201, ['Cache-Control'=>'no-store']);
+        $acteur = $this->getUser();
+        \App\Service\Perimetre::exiger($acteur instanceof \App\Entity\User && (\App\Service\Perimetre::estAdmin($acteur) || \App\Service\Perimetre::estResponsable($acteur)));
+        return new JsonResponse(['message'=>'Utilisateurs créés.', 'data'=>$service->import($rows, \App\Service\Perimetre::estAdmin($acteur) ? null : $acteur)], 201, ['Cache-Control'=>'no-store']);
     }
 
     #[Route('/api/users-import-template', name: 'api_users_import_template', methods: ['GET'])]
+    #[IsGranted('ROLE_ADMIN')]
     public function template(EcoleRepository $schools): BinaryFileResponse
     {
         $book = new Spreadsheet(); $sheet = $book->getActiveSheet()->setTitle('Utilisateurs');

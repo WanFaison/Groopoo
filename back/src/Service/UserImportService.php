@@ -11,8 +11,10 @@ final class UserImportService
     public const MAX_ROWS = 200;
     public function __construct(private UserRepository $users, private EcoleRepository $schools, private EntityManagerInterface $em) {}
 
-    public function import(array $rows): array
+    /** @param ?\App\Entity\User $responsable Responsable d'école : coachs et visiteurs de ses organisations (null : administrateur) */
+    public function import(array $rows, ?\App\Entity\User $responsable = null): array
     {
+        $siennes = $responsable ? \App\Service\Perimetre::ecoleIds($responsable) : null;
         if (!$rows || count($rows) > self::MAX_ROWS) throw new \InvalidArgumentException('Importez entre 1 et 200 utilisateurs par fichier.');
         $schools = $this->schools->findAll();
         $nameKey = static fn (string $name) => mb_strtolower(preg_replace('/\s+/u', ' ', trim($name)));
@@ -43,6 +45,7 @@ final class UserImportService
                 default => null,
             };
             if (!$role) throw $fail('profil autorisé : Responsable d’école, Coach ou Visiteur.');
+            if ($responsable && !in_array($role, \App\Service\Perimetre::PROFILS_GERABLES, true)) throw $fail('vous pouvez importer des coachs ou des visiteurs.');
             $organisation = $row['organisations'] ?? '';
             $telephone = $row['telephone'] ?? '';
             if (!is_string($organisation) || !is_string($telephone) || mb_strlen(trim($telephone)) > 20) throw $fail('organisations ou téléphone invalides.');
@@ -57,6 +60,7 @@ final class UserImportService
                 } else {
                     $key = $nameKey($name);
                     $matches = $byName[$key] ?? [];
+                    if (!$matches && $responsable) throw $fail('organisation inconnue « '.$name.' » : indiquez la vôtre.');
                     if (!$matches) {
                         $school = (new Ecole())->setLibelle(preg_replace('/\s+/u', ' ', $name))->setArchived(false);
                         $newSchools[$key] = $school;
@@ -65,9 +69,12 @@ final class UserImportService
                 }
                 if (count($matches) !== 1) throw $fail('organisation ambiguë « '.$name.' ». Utilisez son ID dans la feuille Organisations.');
                 $school = $matches[0];
+                if ($siennes !== null && !in_array((int) $school->getId(), $siennes, true)) throw $fail('l’organisation « '.$school->getLibelle().' » n’est pas la vôtre.');
                 if ($school->isArchived()) throw $fail('l’organisation « '.$school->getLibelle().' » est archivée. Réactivez-la avant de l’utiliser.');
                 $assigned[spl_object_id($school)] = $school;
             }
+            // Responsable : sans organisation indiquée, le compte est rattaché à la sienne.
+            if (!$assigned && $responsable && ($sienne = $responsable->getEcoles()->first())) $assigned[spl_object_id($sienne)] = $sienne;
             if (!$assigned && $role !== Role::VISITEUR) throw $fail('au moins une organisation est requise pour ce profil.');
             $plan[] = ['nom'=>$row['nom'], 'prenom'=>$row['prenom'], 'email'=>$email, 'role'=>$role, 'schools'=>$assigned, 'telephone'=>trim($telephone)];
         }

@@ -124,4 +124,30 @@ final class UserImportTest extends TestCase
         }
     }
 
+    private function responsable(): User
+    {
+        return (new User())->setRoles([Role::ECOLE_ADMIN->value])->addEcole((new Ecole())->setId('1')->setLibelle('ISM'));
+    }
+    public function testResponsableImportsCoachsAttachedToHisOrganisationByDefault(): void
+    {
+        $saved=[];
+        $this->service($saved)->import([$this->row(['organisations'=>'']), $this->row(['line'=>3,'email'=>'v@example.test','profil'=>'Visiteur','organisations'=>'ISM'])], $this->responsable());
+        self::assertCount(2,$saved);
+        self::assertSame('ISM',$saved[0]->getEcoles()->first()->getLibelle());
+    }
+    public function testResponsableCannotImportResponsables(): void
+    {
+        $saved=[]; $this->expectExceptionMessage('coachs ou des visiteurs');
+        $this->service($saved,false)->import([$this->row(['profil'=>'Responsable d’école'])], $this->responsable());
+    }
+    public function testResponsableCannotUseAnotherOrganisation(): void
+    {
+        $saved=[]; $this->expectExceptionMessage('n’est pas la vôtre');
+        $this->service($saved,false)->import([$this->row(['organisations'=>'Campus'])], $this->responsable());
+    }
+    public function testResponsableCannotCreateAnOrganisation(): void
+    {
+        $saved=[]; $this->expectExceptionMessage('organisation inconnue');
+        $this->service($saved,false)->import([$this->row(['organisations'=>'Nouvelle école'])], $this->responsable());
+    }
 }

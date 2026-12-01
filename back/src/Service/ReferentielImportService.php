@@ -43,10 +43,14 @@ class ReferentielImportService
      * @param list<array{line?: int, libelle?: mixed, organisation?: mixed, etage?: mixed}> $rows
      * @return array{created: int, skipped: int, etagesCreated: int, skippedLabels: list<string>}
      */
-    public function import(string $type, array $rows): array
+    /** @param ?\App\Entity\User $responsable Responsable d'école : limité à ses organisations (null : administrateur) */
+    public function import(string $type, array $rows, ?\App\Entity\User $responsable = null): array
     {
         if (!in_array($type, self::TYPES, true)) {
             throw new \InvalidArgumentException('Type d’import inconnu.');
+        }
+        if ($responsable && !in_array($type, ['etage', 'salle', 'theme'], true)) {
+            throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Les organisations et les années sont importées par l’administrateur.');
         }
         if (!$rows) {
             throw new \InvalidArgumentException('Aucune ligne à importer.');
@@ -85,7 +89,10 @@ class ReferentielImportService
         $schools = [];
         if (in_array($type, ['etage', 'salle'], true)) {
             $byId = []; $byName = [];
+            $siennes = $responsable ? \App\Service\Perimetre::ecoleIds($responsable) : null;
             foreach ($this->ecoles->findAll() as $school) {
+                // Responsable : seules ses organisations sont reconnues dans le fichier.
+                if ($siennes !== null && !in_array((int) $school->getId(), $siennes, true)) continue;
                 $byId[(string) $school->getId()] = $school;
                 $byName[self::key((string) $school->getLibelle())][] = $school;
             }
@@ -115,18 +122,21 @@ class ReferentielImportService
         }
 
         return match ($type) {
-            'annee', 'ecole', 'theme' => $this->importLabels($type, $clean),
+            'annee', 'ecole', 'theme' => $this->importLabels($type, $clean, $responsable),
             'etage' => $this->importEtages($clean, $schools),
             'salle' => $this->importSalles($clean, $schools),
         };
     }
 
-    private function importLabels(string $type, array $rows): array
+    private function importLabels(string $type, array $rows, ?\App\Entity\User $responsable = null): array
     {
         $repository = ['annee' => $this->annees, 'ecole' => $this->ecoles, 'theme' => $this->themes][$type];
         $existing = [];
+        // Thématiques d'un responsable : doublons cherchés dans son organisation seulement, créées pour elle.
+        $ecoleTheme = $type === 'theme' && $responsable ? ($responsable->getEcoles()->first() ?: null) : null;
+        $existants = $ecoleTheme ? $repository->findBy(['ecole' => $ecoleTheme]) : $repository->findBy([]);
         // Archivés compris : un élément archivé n'est pas recréé en double.
-        foreach ($repository->findBy([]) as $item) {
+        foreach ($existants as $item) {
             $existing[self::key((string) $item->getLibelle())] = true;
         }
         $created = 0; $skipped = [];
@@ -139,6 +149,7 @@ class ReferentielImportService
             $existing[$key] = true;
             $entity = match ($type) { 'annee' => new Annee(), 'ecole' => new Ecole(), 'theme' => new Theme() };
             $entity->setLibelle(self::tidy($row['libelle']))->setArchived(false);
+            if ($ecoleTheme && $entity instanceof Theme) $entity->setEcole($ecoleTheme);
             $this->em->persist($entity);
             $created++;
         }

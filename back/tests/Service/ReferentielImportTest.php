@@ -97,4 +97,30 @@ final class ReferentielImportTest extends TestCase
         $this->expectExceptionMessage('Type d’import inconnu');
         $this->service()->import('user', [['libelle' => 'x']]);
     }
+
+    private function responsable(Ecole $ecole): \App\Entity\User
+    {
+        return (new \App\Entity\User())->setRoles(['ROLE_ECOLE_ADMIN'])->addEcole($ecole);
+    }
+
+    public function testResponsableCannotImportYearsOrOrganisations(): void
+    {
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException::class);
+        $this->service()->import('annee', [['libelle' => '2030']], $this->responsable($this->school(1, 'ISM')));
+    }
+
+    public function testResponsableThemesBelongToHisOrganisation(): void
+    {
+        $ism = $this->school(1, 'ISM');
+        $result = $this->service()->import('theme', [['line' => 2, 'libelle' => 'Santé']], $this->responsable($ism));
+        self::assertSame(1, $result['created']);
+        self::assertSame($ism, $this->persisted[0]->getEcole());
+    }
+
+    public function testResponsableSallesOnlyInHisOrganisation(): void
+    {
+        $ism = $this->school(1, 'ISM'); $autre = $this->school(2, 'Campus');
+        $this->expectException(\InvalidArgumentException::class);
+        $this->service([], [$ism, $autre])->import('salle', [['line' => 2, 'libelle' => 'S1', 'organisation' => 'Campus', 'etage' => 'RDC']], $this->responsable($ism));
+    }
 }

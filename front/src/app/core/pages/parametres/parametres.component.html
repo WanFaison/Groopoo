@@ -2,9 +2,10 @@
   <header class="p-tete">
     <div>
       <h1>Paramètres</h1>
-      <p>Référentiels communs à tous les projets.</p>
+      <p>{{ estAdmin ? 'Référentiels communs à tous les projets.' : 'Les salles, thématiques et coachs de votre organisation.' }}</p>
     </div>
-    <div class="p-actions">
+    <!-- Imports Excel : réservés à l'administrateur de la plateforme. -->
+    <div class="p-actions" [hidden]="!estAdmin">
       @if (onglet === 'pedagogie') {
         <!-- Deux référentiels : on choisit lequel dans un petit menu. -->
         <div class="menu-wrap">
@@ -49,7 +50,7 @@
   </header>
 
   <nav class="onglets" aria-label="Rubriques des paramètres">
-    @for (o of onglets; track o.cle) {
+    @for (o of ongletsVisibles; track o.cle) {
       <a [routerLink]="['/app/parametres', o.cle]" [class.active]="onglet === o.cle" [attr.aria-current]="onglet === o.cle ? 'page' : null">
         <i class="bi" [class]="o.icone" aria-hidden="true"></i> {{ o.label }}
       </a>
@@ -70,7 +71,7 @@
       <div class="cascade">
         <app-param-colonne titre="Organisations" [sousTitre]="listeEcoles.length + (listeEcoles.length > 1 ? ' organisations' : ' organisation')" icone="bi-building"
           [items]="listeEcoles" [choisi]="ecole?.id ?? 0" [selectionnable]="true" [chargement]="chargeEcoles"
-          ajoutTitre="Ajouter une organisation" vide="Aucune organisation. Ajoutez-en une ou importez un fichier Excel."
+          ajoutTitre="Ajouter une organisation" vide="Aucune organisation. Ajoutez-en une ou importez un fichier Excel." [lectureSeule]="!estAdmin"
           (choisir)="choisirEcole($event)" (ajouter)="ouvrirSaisie('ecole')"
           (modifier)="ouvrirSaisie('ecole', $event)" (supprimer)="ouvrirSuppression('ecole', $event)" />
         <app-param-colonne titre="Étages" [sousTitre]="ecole?.libelle ?? ''" icone="bi-layers"
@@ -92,7 +93,7 @@
     @case ('pedagogie') {
       <div class="cascade deux">
         <app-param-colonne titre="Années" sousTitre="Utilisées pour classer les projets" icone="bi-calendar4-week"
-          [items]="listeAnnees" [chargement]="chargePedagogie" ajoutTitre="Ajouter une année" vide="Aucune année."
+          [items]="listeAnnees" [chargement]="chargePedagogie" ajoutTitre="Ajouter une année" vide="Aucune année." [lectureSeule]="!estAdmin"
           (ajouter)="ouvrirSaisie('annee')" (modifier)="ouvrirSaisie('annee', $event)" (supprimer)="ouvrirSuppression('annee', $event)" />
         <app-param-colonne titre="Thématiques" sousTitre="Attribuées aux groupes à l’étape 3" icone="bi-lightbulb"
           [items]="listeThemes" [chargement]="chargePedagogie" ajoutTitre="Ajouter une thématique" vide="Aucune thématique."

@@ -129,3 +129,5 @@ li.choisi .ligne {
     height: 40px;
   }
 }
+
+.verrou { color: var(--color-text-secondary); padding: 0 8px; }

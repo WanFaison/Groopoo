@@ -214,9 +214,10 @@ class UserController extends AbstractController
             foreach ($ecoles as $e) {
                 \App\Service\Perimetre::exiger(\App\Service\Perimetre::dansSesEcoles($this->getUser(), $e), 'Cette organisation n’est pas la vôtre.');
             }
-            if (isset($data['profil']) && $data['profil'] !== '') {
+            if (isset($data['profil']) && $data['profil'] !== '' && $data['profil'] !== ($user->getRoles()[0] ?? null)) {
                 throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Seul l’administrateur peut changer le profil d’un compte.');
             }
+            unset($data['profil']);
         }
         if (isset($data['profil']) && $data['profil'] !== '') {
             $this->changerProfil($user, $data['profil']);

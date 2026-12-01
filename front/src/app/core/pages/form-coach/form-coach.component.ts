@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { ProjetNavService } from '../../services/projet-nav.service';
 import { Component, OnInit, inject } from '@angular/core';
@@ -21,7 +22,7 @@ export type VueCoachs = 'tous' | 'selectionnes' | 'sansSalle';
 interface CoachSelection { id: number; add: boolean; nom: string; salleId?: number | null; }
 
 @Component({
-  selector: 'app-form-coach', imports: [CommonModule, FormsModule, DialogComponent, CoachSalleActionsComponent],
+  selector: 'app-form-coach', imports: [CommonModule, FormsModule, RouterLink, DialogComponent, CoachSalleActionsComponent],
   templateUrl: './form-coach.component.html', styleUrl: './form-coach.component.css'
 })
 export class FormCoachComponent implements OnInit {

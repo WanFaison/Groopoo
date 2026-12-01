@@ -1,6 +1,7 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 
-export type ElementParametre = { id: number; libelle: string };
+/** verrou : raison pour laquelle l'élément n'est pas modifiable (ex. thématique commune). */
+export type ElementParametre = { id: number; libelle: string; verrou?: string };
 
 /**
  * Une colonne de Paramètres (§4.15) : titre, sous-titre, bouton « Ajouter » avec infobulle,
@@ -20,6 +21,8 @@ export class ColonneComponent {
   readonly selectionnable = input(false);
   readonly ajoutTitre = input('Ajouter');
   readonly ajoutActif = input(true);
+  /** Colonne en consultation seule (ex. organisations et années pour un Responsable d'école). */
+  readonly lectureSeule = input(false);
   readonly chargement = input(false);
   /** Message quand la colonne attend une sélection à gauche. */
   readonly attente = input('');

@@ -59,6 +59,9 @@ export class ParametresComponent implements OnInit {
     { cle: 'paiement', label: 'Paiement', icone: 'bi-wallet2' },
   ];
   onglet: OngletParametres = 'lieux';
+  /** Administrateur de la plateforme ; sinon Responsable d'école (ses étages, salles, thématiques et coachs). */
+  estAdmin = true;
+  get ongletsVisibles() { return this.onglets.filter(o => this.estAdmin || o.cle !== 'paiement'); }
   readonly coachs = viewChild<ParamCoachsComponent>('coachs');
   menuImport: '' | 'modele' | 'import' = '';
 
@@ -104,7 +107,9 @@ export class ParametresComponent implements OnInit {
 
   ngOnInit(): void {
     const user = this.auth.getUser();
-    if (user?.role !== 'ROLE_ADMIN') { void this.router.navigate(['/app/not-found']); return; }
+    if (user?.role !== 'ROLE_ADMIN' && user?.role !== 'ROLE_ECOLE_ADMIN') { void this.router.navigate(['/app/not-found']); return; }
+    this.estAdmin = user?.role === 'ROLE_ADMIN';
+    if (!this.estAdmin && this.route.snapshot.data['onglet'] === 'paiement') { void this.router.navigate(['/app/parametres/lieux']); return; }
     this.route.data.subscribe(d => {
       this.onglet = (d['onglet'] as OngletParametres) ?? 'lieux';
       this.menuImport = '';
@@ -177,7 +182,7 @@ export class ParametresComponent implements OnInit {
       error: e => { fini(); this.notify.error(e, 'Impossible de charger les années.'); },
     });
     this.themes.findAll().subscribe({
-      next: r => { this.listeThemes = (r.results ?? []).map(t => ({ id: t.id, libelle: t.libelle })); fini(); },
+      next: r => { this.listeThemes = (r.results ?? []).map(t => ({ id: t.id, libelle: t.libelle, verrou: !this.estAdmin && (t as { commune?: boolean }).commune ? 'Thématique commune : modifiable par l’administrateur' : undefined })); fini(); },
       error: e => { fini(); this.notify.error(e, 'Impossible de charger les thématiques.'); },
     });
   }

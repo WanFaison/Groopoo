@@ -1,18 +1,18 @@
 <main class="page-content-wide utilisateurs">
   <header class="p-tete">
     <div>
-      <h1>Utilisateurs &amp; rôles</h1>
-      <p>Comptes de connexion et droits par rôle.</p>
+      <h1>{{ estAdmin ? 'Utilisateurs & rôles' : 'Coachs et comptes' }}</h1>
+      <p>{{ estAdmin ? 'Comptes de connexion et droits par rôle.' : 'Les comptes coach et visiteur de votre organisation : créez-les, transmettez les identifiants.' }}</p>
     </div>
     <div class="p-actions">
-      <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirImport()"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Importer Excel</button>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirImport()" [hidden]="!estAdmin"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Importer Excel</button>
       <button type="button" class="btn btn-primary btn-main" (click)="ajouter()" title="Créer un compte : un identifiant et un mot de passe initial sont générés">
         <i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter un utilisateur
       </button>
     </div>
   </header>
 
-  <nav class="onglets" aria-label="Utilisateurs et rôles">
+  <nav class="onglets" aria-label="Utilisateurs et rôles" [hidden]="!estAdmin">
     <a routerLink="/app/utilisateurs" class="active" aria-current="page"><i class="bi bi-people" aria-hidden="true"></i> Utilisateurs</a>
     <a routerLink="/app/utilisateurs/roles"><i class="bi bi-shield-lock" aria-hidden="true"></i> Rôles &amp; permissions</a>
   </nav>
@@ -72,14 +72,14 @@
                     <div class="action-menu" role="menu" (click)="$event.stopPropagation()">
                       @if (vue === 'actifs') {
                         <button role="menuitem" type="button" (click)="ouvrir('mdp', u)"><i class="bi bi-key" aria-hidden="true"></i> Réinitialiser le mot de passe</button>
-                        @if (u.roles[0] !== 'ROLE_ADMIN') {
+                        @if (estAdmin && u.roles[0] !== 'ROLE_ADMIN') {
                           <button role="menuitem" type="button" (click)="droits(u)"><i class="bi bi-sliders" aria-hidden="true"></i> Droits particuliers (exceptions)</button>
                         }
                         @if (u.id !== moi) {
                           <hr />
                           <button role="menuitem" type="button" class="danger" (click)="ouvrir('archiver', u)"><i class="bi bi-archive" aria-hidden="true"></i> Archiver le compte…</button>
                         }
-                      } @else {
+                      } @else if (estAdmin) {
                         <button role="menuitem" type="button" class="danger" (click)="ouvrir('supprimer', u)"><i class="bi bi-trash3" aria-hidden="true"></i> Supprimer définitivement…</button>
                       }
                     </div>
@@ -132,17 +132,18 @@
       <div class="deux">
         <div>
           <label class="form-label" for="u-profil">Profil</label>
-          <select id="u-profil" name="profil" class="form-select" [(ngModel)]="fiche.role" [disabled]="fiche.id === moi">
+          <select id="u-profil" name="profil" class="form-select" [(ngModel)]="fiche.role" [disabled]="fiche.id === moi || (!estAdmin && !!cible)">
             <optgroup label="Profils Groopoo">
-              @for (r of rolesStandard; track r.code) { <option [value]="r.code">{{ r.libelle }}</option> }
+              @for (r of rolesFiche; track r.code) { <option [value]="r.code">{{ r.libelle }}</option> }
             </optgroup>
-            @if (persos.length) {
+            @if (estAdmin && persos.length) {
               <optgroup label="Rôles personnalisés">
                 @for (p of persos; track p.role) { <option [value]="p.role">{{ p.libelle }}</option> }
               </optgroup>
             }
           </select>
           @if (fiche.id === moi) { <p class="form-text">Vous ne pouvez pas changer votre propre profil.</p> }
+          @else if (!estAdmin && cible) { <p class="form-text">Seul l’administrateur peut changer le profil d’un compte.</p> }
           @else if (cible && fiche.role !== cible.roles[0]) { <p class="form-text">Les droits particuliers éventuels de ce compte seront remplacés par ceux du nouveau profil.</p> }
         </div>
         <div><label class="form-label" for="u-tel">Téléphone <small class="muted">(facultatif)</small></label><input id="u-tel" name="tel" type="tel" class="form-control" [(ngModel)]="fiche.telephone" maxlength="20" /></div>

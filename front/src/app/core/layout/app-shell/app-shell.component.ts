@@ -69,6 +69,8 @@ export class AppShellComponent implements OnInit {
   }
 
   get isAdmin(): boolean { return this.user?.role === 'ROLE_ADMIN'; }
+  /** Responsable d'école : Paramètres et comptes de son organisation. */
+  get isResponsable(): boolean { return this.user?.role === 'ROLE_ECOLE_ADMIN'; }
   /** Coach : barre latérale réduite (Mon espace, Mon profil, Déconnexion). */
   get isCoach(): boolean { return this.user?.role === 'ROLE_COACH'; }
   get canCreate(): boolean { return this.can('LISTES_GENERER') || this.can('LISTES_IMPORTER'); }

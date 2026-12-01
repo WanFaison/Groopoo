@@ -52,11 +52,10 @@ class ThemeController extends AbstractController
             $dtos[] = (new ThemeResponseDto())->toDto($theme);
         }
         $results = [];
-        foreach ($dtos as $r) {
-            $results[] = [
-                'id' => $r->getId(),
-                'libelle' => $r->getLibelle()
-            ];
+        foreach (array_values(is_array($themes) ? $themes : iterator_to_array($themes)) as $i => $t) {
+            $r = $dtos[$i];
+            // commune : thématique sans organisation (modifiable par l'administrateur seulement).
+            $results[] = ['id' => $r->getId(), 'libelle' => $r->getLibelle(), 'commune' => $t->getEcole() === null];
         }
 
         $totalItems = $themes->count();
@@ -75,11 +74,10 @@ class ThemeController extends AbstractController
             $dtos[] = (new ThemeResponseDto())->toDto($theme);
         }
         $results = [];
-        foreach ($dtos as $r) {
-            $results[] = [
-                'id' => $r->getId(),
-                'libelle' => $r->getLibelle()
-            ];
+        foreach (array_values(is_array($themes) ? $themes : iterator_to_array($themes)) as $i => $t) {
+            $r = $dtos[$i];
+            // commune : thématique sans organisation (modifiable par l'administrateur seulement).
+            $results[] = ['id' => $r->getId(), 'libelle' => $r->getLibelle(), 'commune' => $t->getEcole() === null];
         }
 
         $totalItems = count($themes);

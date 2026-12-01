@@ -67,8 +67,12 @@ export class UtilisateursComponent implements OnInit {
   readonly profilImport = userProfileLabel;
 
   readonly rolesStandard = ROLES_STANDARD;
+  /** Administrateur de la plateforme ; sinon Responsable d'école (comptes coach et visiteur de son organisation). */
+  estAdmin = true;
+  /** Profils du champ « Profil » : tous pour l'administrateur, coach et visiteur pour un responsable. */
+  get rolesFiche() { return this.estAdmin ? ROLES_STANDARD : ROLES_STANDARD.filter(r => r.code === 'ROLE_COACH' || r.code === 'ROLE_VISITEUR'); }
   get profils(): { code: string; libelle: string }[] {
-    return [...ROLES_STANDARD.map(r => ({ code: r.code, libelle: r.libelle })), ...this.persos.map(p => ({ code: p.role, libelle: p.libelle }))];
+    return [...this.rolesFiche.map(r => ({ code: r.code, libelle: r.libelle })), ...(this.estAdmin ? this.persos.map(p => ({ code: p.role, libelle: p.libelle })) : [])];
   }
   libelle(code?: string | null): string { return libelleRole(code, this.persos); }
   get ficheValide(): boolean {
@@ -91,11 +95,12 @@ export class UtilisateursComponent implements OnInit {
 
   ngOnInit(): void {
     const u = this.auth.getUser();
-    if (u?.role !== 'ROLE_ADMIN') { void this.router.navigate(['/app/not-found']); return; }
+    if (u?.role !== 'ROLE_ADMIN' && u?.role !== 'ROLE_ECOLE_ADMIN') { void this.router.navigate(['/app/not-found']); return; }
+    this.estAdmin = u.role === 'ROLE_ADMIN';
     this.moi = u.id;
     this.role = this.route.snapshot.queryParamMap.get('profil') ?? '';
     this.ecoleService.findAll().subscribe({ next: r => this.ecoles = r.results ?? [], error: () => this.ecoles = [] });
-    this.permissions.roles().pipe(catchError(() => of({ results: [] }))).subscribe(r =>
+    if (this.estAdmin) this.permissions.roles().pipe(catchError(() => of({ results: [] }))).subscribe(r =>
       this.persos = (r.results ?? []).filter(x => x.perso).map(x => ({ role: x.role, libelle: x.libelle })));
     this.charger();
   }
@@ -160,7 +165,7 @@ export class UtilisateursComponent implements OnInit {
       this.erreur = e?.status === 409 ? 'Cet e-mail est déjà utilisé par un autre compte. Rien n’a été enregistré.' : NotifyService.message(e, 'Enregistrement impossible.');
     };
     if (f.id) {
-      this.users.updateUser({ id: f.id, ...base, ecoles: f.ecoles, profil: f.role }).subscribe({
+      this.users.updateUser({ id: f.id, ...base, ecoles: f.ecoles, ...(this.estAdmin ? { profil: f.role } : {}) }).subscribe({
         next: () => { this.enCours = false; this.fenetre = null; this.notify.success('Utilisateur modifié.'); this.charger(); },
         error: echec,
       });

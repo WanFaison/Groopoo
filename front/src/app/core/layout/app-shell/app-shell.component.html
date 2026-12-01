@@ -39,20 +39,22 @@
     </a>
     }
 
-    @if (isAdmin) {
-      <p class="side-section">Administration</p>
+    @if (isAdmin || isResponsable) {
+      <p class="side-section">{{ isAdmin ? 'Administration' : 'Mon organisation' }}</p>
       <a class="side-link" routerLink="/app/parametres" data-label="Paramètres"
          [class.active]="active === 'parametres'" [attr.aria-current]="active === 'parametres' ? 'page' : null">
         <i class="bi bi-gear" aria-hidden="true"></i><span>Paramètres</span>
       </a>
       <a class="side-link" routerLink="/app/utilisateurs" data-label="Utilisateurs & rôles"
          [class.active]="active === 'utilisateurs'" [attr.aria-current]="active === 'utilisateurs' ? 'page' : null">
-        <i class="bi bi-people" aria-hidden="true"></i><span>Utilisateurs &amp; rôles</span>
+        <i class="bi bi-people" aria-hidden="true"></i><span>{{ isAdmin ? 'Utilisateurs & rôles' : 'Coachs et comptes' }}</span>
       </a>
+      @if (isAdmin) {
       <a class="side-link" routerLink="/app/monitoring" data-label="Monitoring"
          [class.active]="active === 'monitoring'" [attr.aria-current]="active === 'monitoring' ? 'page' : null">
         <i class="bi bi-activity" aria-hidden="true"></i><span>Monitoring</span>
       </a>
+      }
     }
   </nav>
 
@@ -162,11 +164,11 @@
         <i class="bi bi-x-lg" aria-hidden="true"></i>
       </button>
     </div>
-    @if (isAdmin) {
-      <p class="sheet-section">Administration</p>
+    @if (isAdmin || isResponsable) {
+      <p class="sheet-section">{{ isAdmin ? 'Administration' : 'Mon organisation' }}</p>
       <a class="sheet-link" routerLink="/app/parametres"><i class="bi bi-gear" aria-hidden="true"></i> Paramètres</a>
-      <a class="sheet-link" routerLink="/app/utilisateurs"><i class="bi bi-people" aria-hidden="true"></i> Utilisateurs &amp; rôles</a>
-      <a class="sheet-link" routerLink="/app/monitoring"><i class="bi bi-activity" aria-hidden="true"></i> Monitoring</a>
+      <a class="sheet-link" routerLink="/app/utilisateurs"><i class="bi bi-people" aria-hidden="true"></i> {{ isAdmin ? 'Utilisateurs & rôles' : 'Coachs et comptes' }}</a>
+      @if (isAdmin) { <a class="sheet-link" routerLink="/app/monitoring"><i class="bi bi-activity" aria-hidden="true"></i> Monitoring</a> }
     }
     <p class="sheet-section">Compte</p>
     <a class="sheet-link" routerLink="/app/profil"><i class="bi bi-person" aria-hidden="true"></i> Mon profil</a>

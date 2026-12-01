@@ -34,7 +34,15 @@
 .table { margin: 0; }
 .table th { padding: 10px 18px; background: var(--color-bg); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-text-secondary); }
 .table td { padding: 12px 18px; vertical-align: middle; font-size: 0.875rem; }
-.t-projet { max-width: 220px; }
+.grille .table { table-layout: fixed; width: 100%; }
+.grille .table th:nth-child(2) { width: 150px; }
+.grille .table th:nth-child(3) { width: 140px; }
+.grille .table th:nth-child(4) { width: 96px; }
+.t-projet { max-width: none; }
+/* Nom long sans espaces (ex. nom de fichier importé) : une ligne, « … », nom complet au survol. */
+.t-projet small { display: block; }
+.t-projet strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-p-tete strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grille .table tbody tr { cursor: pointer; }
 .grille .table tbody tr:hover td { background: var(--color-bg); }
 .t-action { text-align: right; }

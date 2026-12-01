@@ -87,7 +87,7 @@
             <tbody>
               @for (p of enCours; track p.projet.id) {
                 <tr (click)="ouvrir(p)">
-                  <td class="t-projet">
+                  <td class="t-projet" [title]="p.projet.libelle">
                     <strong>{{ p.projet.libelle }}</strong>
                     <small class="muted d-block">{{ sousTitre(p) }}@if (p.projet.isComplet) { · verrouillé }</small>
                   </td>

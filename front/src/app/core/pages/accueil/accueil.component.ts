@@ -307,7 +307,7 @@ export class AccueilComponent implements OnInit {
   sousTitre(p: ProjetEnCours): string {
     const d = dateJour(p.projet.date);
     const quand = `${p.projet.isImport ? 'importé' : 'créé'} le ${d ? dateCourte(d) : p.projet.date}`;
-    return p.groupes.length ? `${p.groupes.length} groupes · ${quand}` : quand;
+    return p.groupes.length ? `${p.groupes.length} ${p.groupes.length > 1 ? 'groupes' : 'groupe'} · ${quand}` : quand;
   }
   /** « Toutes les journées » : celles du projet le plus récent qui en a. */
   get lienJournees(): string {

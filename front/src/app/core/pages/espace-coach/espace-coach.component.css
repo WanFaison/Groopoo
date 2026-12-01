@@ -63,7 +63,8 @@
 .note { width: 96px; }
 input[aria-invalid='true'] { border-color: var(--color-danger); }
 .lien { padding: 0; border: 0; background: transparent; color: var(--color-text-primary); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-.projet-lien { margin: 0; text-align: right; }
+.e-droite { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.projet-lien { white-space: nowrap; }
 .membres { margin: 0; padding-left: 18px; }
 .membres li { padding: 2px 0; font-size: 0.875rem; }
 .pied { margin-top: auto; padding-top: 20px; text-align: center; }

@@ -18,6 +18,7 @@
       <h1>Bonjour {{ nomCoach }}</h1>
       <p>Vous voyez uniquement vos groupes et votre salle.</p>
     </div>
+    <div class="e-droite">
     @if (projets.length > 1) {
       <div class="projet-choix">
         <label class="form-label" for="ec-projet">Projet</label>
@@ -28,6 +29,10 @@
     } @else if (projet) {
       <p class="projet-seul"><i class="bi bi-folder2" aria-hidden="true"></i> {{ projet.libelle }}</p>
     }
+    @if (!demo && projet) {
+      <button type="button" class="btn btn-secondary btn-sm projet-lien" (click)="ouvrirProjet()">Ouvrir le projet complet <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+    }
+    </div>
   </header>
 
   @if (!projets.length && !chargement) {
@@ -166,9 +171,6 @@
       </section>
     </div>
 
-    @if (!demo && projet) {
-      <p class="projet-lien"><button type="button" class="lien" (click)="ouvrirProjet()">Ouvrir le projet complet <i class="bi bi-arrow-right" aria-hidden="true"></i></button></p>
-    }
   }
   <footer class="pied muted small">Un service de <b>MEGA OCTET SOLUTION</b> — Agence de Création de Solutions Digitales — ©{{ annee }} Tous droits réservés</footer>
 </main>

@@ -54,7 +54,7 @@
   <!-- En-tête de liste -->
   <div class="list-head">
     <p class="list-count">
-      <strong>{{ blocs.length }} {{ blocs.length > 1 ? 'coachs' : 'coach' }}</strong> · {{ nbGroupesAffiches }} {{ nbGroupesAffiches > 1 ? 'groupes' : 'groupe' }} · groupes rangés par coach
+      <strong>{{ nbCoachs }} {{ nbCoachs > 1 ? 'coachs' : 'coach' }}</strong> · {{ nbGroupesAffiches }} {{ nbGroupesAffiches > 1 ? 'groupes' : 'groupe' }} · groupes rangés par coach
       @if (recherche) { <span class="muted"> · recherche…</span> }
       @if (filtresActifs) { <button type="button" class="btn-reset" (click)="reinitialiser()">Réinitialiser</button> }
     </p>
@@ -122,6 +122,10 @@
                 </div>
               }
             </div>
+          } @else if (peutAffecter) {
+            <button type="button" class="btn btn-primary btn-sm" (click)="affecterCoachs()" title="Choisir les coachs et les salles du projet">
+              <i class="bi bi-person-badge" aria-hidden="true"></i> Affecter des coachs
+            </button>
           }
           </span>
         </div>
@@ -151,7 +155,7 @@
                     @if (can('MEMBRES_AJOUTER')) { <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirAjoutMembre(g)"><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter un membre</button> }
                     @if (can('THEMATIQUES')) { <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirTheme(g)"><i class="bi bi-lightbulb" aria-hidden="true"></i> Ajuster la thématique</button> }
                     @if (can('COACHS_CHANGER')) {
-                      <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirCoach(g, 'coach')"><i class="bi bi-person-badge" aria-hidden="true"></i> Changer de coach</button>
+                      <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirCoach(g, 'coach')"><i class="bi bi-person-badge" aria-hidden="true"></i> {{ g.coach ? 'Changer de coach' : 'Affecter un coach' }}</button>
                       <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirCoach(g, 'deplacer')"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Déplacer le groupe</button>
                     }
                     <button type="button" class="btn btn-ghost btn-sm" (click)="copierLienGroupe(g)"><i class="bi bi-link-45deg" aria-hidden="true"></i> Copier le lien du groupe</button>
@@ -236,7 +240,7 @@
           @if (can('MEMBRES_AJOUTER')) { <button role="menuitem" type="button" (click)="ouvrirAjoutMembre(g)"><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter un membre</button> }
           @if (can('THEMATIQUES')) { <button role="menuitem" type="button" (click)="ouvrirTheme(g)"><i class="bi bi-lightbulb" aria-hidden="true"></i> Ajuster la thématique</button> }
           @if (can('COACHS_CHANGER')) {
-            <button role="menuitem" type="button" (click)="ouvrirCoach(g, 'coach')"><i class="bi bi-person-badge" aria-hidden="true"></i> Changer de coach</button>
+            <button role="menuitem" type="button" (click)="ouvrirCoach(g, 'coach')"><i class="bi bi-person-badge" aria-hidden="true"></i> {{ g.coach ? 'Changer de coach' : 'Affecter un coach' }}</button>
             <button role="menuitem" type="button" (click)="ouvrirCoach(g, 'deplacer')"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Déplacer le groupe</button>
           }
           <button role="menuitem" type="button" (click)="copierLienGroupe(g)"><i class="bi bi-link-45deg" aria-hidden="true"></i> Copier le lien du groupe</button>
@@ -304,7 +308,7 @@
 </app-dialog>
 
 <!-- Changer de coach / Déplacer le groupe -->
-<app-dialog [open]="fenetre === 'coach' || fenetre === 'deplacer'" [title]="fenetre === 'coach' ? 'Changer de coach' : 'Déplacer le groupe'"
+<app-dialog [open]="fenetre === 'coach' || fenetre === 'deplacer'" [title]="fenetre === 'coach' ? (groupe?.coach ? 'Changer de coach' : 'Affecter un coach') : 'Déplacer le groupe'"
             [icon]="fenetre === 'coach' ? 'bi-person-badge' : 'bi-box-arrow-right'" (closed)="fermer()">
   <p class="contexte"><strong>{{ groupe?.libelle }}</strong> · actuellement {{ groupe?.coach || 'sans coach' }}{{ groupe?.salle ? ', ' + groupe?.salle : '' }}</p>
   @if (fenetre === 'deplacer') {
@@ -314,7 +318,7 @@
     </div>
   }
   @if (fenetre === 'coach' || deplacerPar === 'coach') {
-    <label class="form-label" for="nouveau-coach">{{ fenetre === 'coach' ? 'Nouveau coach' : 'Nouveau coach (sa salle suit)' }}</label>
+    <label class="form-label" for="nouveau-coach">{{ fenetre === 'coach' ? (groupe?.coach ? 'Nouveau coach' : 'Coach') : 'Nouveau coach (sa salle suit)' }}</label>
     <select id="nouveau-coach" class="form-select" [(ngModel)]="newCoach" (ngModelChange)="choisirCoach()" [disabled]="enCours">
       <option [ngValue]="0">Choisir un coach…</option>
       @for (c of coachsDispo; track c.id) {
@@ -336,13 +340,13 @@
     </select>
   }
   <p class="note-info"><i class="bi bi-info-circle" aria-hidden="true"></i>
-    @if (fenetre === 'coach') { Le groupe change aussi de salle : il rejoint celle du nouveau coach. }
+    @if (fenetre === 'coach') { Le groupe rejoint la salle du coach choisi. Pour répartir tous les coachs d’un coup, utilisez l’étape 2. Coachs & salles. }
     @else { Chaque coach a une seule salle : choisir l’un détermine l’autre. }
   </p>
   @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
   <div dialog-actions>
     <button type="button" class="btn btn-secondary" (click)="fermer()">Annuler</button>
-    <button type="button" class="btn btn-primary" (click)="changerCoach()" [disabled]="!newCoach || enCours">{{ fenetre === 'coach' ? 'Changer de coach' : 'Déplacer le groupe' }}</button>
+    <button type="button" class="btn btn-primary" (click)="changerCoach()" [disabled]="!newCoach || enCours">{{ fenetre === 'coach' ? (groupe?.coach ? 'Changer de coach' : 'Affecter') : 'Déplacer le groupe' }}</button>
   </div>
 </app-dialog>
 

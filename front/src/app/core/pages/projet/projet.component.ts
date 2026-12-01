@@ -46,7 +46,7 @@ export function etatsEtapes(groupes: GroupeModel[], jours: JourModel[], finalist
   const jLabel = derniere?.j.pointage ? `J${derniere.i + 1} : ${derniere.j.pointage.faits}/${derniere.j.pointage.attendus}` : `${jours.length} journée(s)`;
 
   return {
-    groupes: { statut: n ? 'fait' : 'afaire', court: `${n} groupes`, detail: `${n} groupe(s) dans ce projet` },
+    groupes: { statut: n ? 'fait' : 'afaire', court: `${n} ${n > 1 ? 'groupes' : 'groupe'}`, detail: `${n} groupe(s) dans ce projet` },
     coachs: {
       statut: n && complets === n ? 'fait' : n && avecCoach < n && avecCoach > 0 ? 'surveiller' : 'afaire',
       court: `${complets}/${n}`, detail: `${complets} groupe(s) sur ${n} avec un coach et une salle`,

@@ -153,6 +153,11 @@ export class GroupsComponent implements OnInit {
   /** Projet chargé, ni archivé ni verrouillé. Chaque action vérifie en plus sa permission. */
   get canEditGroup(): boolean { return !!this.listeResponse && !this.listeResponse.results.isArchived && !this.listeResponse.results.isComplet; }
   get voitNotes(): boolean { return this.user?.role !== 'ROLE_VISITEUR'; }
+  /** Coachs réels (le bloc « Sans coach » n'en est pas un). */
+  get nbCoachs(): number { return this.blocs.filter(b => b.cle !== '__sans').length; }
+  get peutAffecter(): boolean { return this.canEditGroup && (this.can('COACHS_AFFECTER') || this.can('COACHS_CHANGER')); }
+  /** Étape 2 du projet : choix des coachs et des salles, puis répartition. */
+  affecterCoachs(): void { void this.router.navigate(['/app/projets', this.liste, 'coachs']); }
   get peutGererCoach(): boolean { return this.canEditGroup && this.can('COACHS_CHANGER'); }
 
   ngOnInit(): void {

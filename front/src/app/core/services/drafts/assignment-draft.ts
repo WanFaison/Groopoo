@@ -25,4 +25,5 @@ export function writeAssignmentDraft(kind: 'salleForm' | 'coachForm', liste: num
 export function clearAssignmentDraft(liste: number): void {
   localStorage.removeItem(`salleForm:${liste}`);
   localStorage.removeItem(`coachForm:${liste}`);
+  localStorage.removeItem(`coachForm:base:${liste}`);
 }

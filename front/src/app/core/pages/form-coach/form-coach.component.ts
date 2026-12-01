@@ -71,7 +71,14 @@ export class FormCoachComponent implements OnInit {
             next: response => {
               this.rooms = response.rooms.results;
               this.loadAvailability();
-              if (draft === null) {
+              // Le brouillon n'est repris que si les affectations enregistrées n'ont pas changé depuis
+              // (ex. « Changer de coach » sur la page Groupes) : sinon il afficherait un état périmé.
+              const cleBase = `coachForm:base:${this.liste}`;
+              const base = JSON.stringify(response.active.results.map(c => [c.id, (c.salles ?? []).map(x => x.id).sort((a, b) => a - b)]).sort((a, b) => (a[0] as number) - (b[0] as number)));
+              const perime = draft !== null && localStorage.getItem(cleBase) !== base;
+              if (draft === null || perime) {
+                localStorage.setItem(cleBase, base);
+                if (perime) this.notify.success('Les affectations ont changé depuis vos derniers choix : la page affiche l’état enregistré.');
                 this.coachForm = response.active.results.map(coach => ({id: coach.id, nom: `${coach.nom} ${coach.prenom}`.trim(), add: true,
                   salleId: coach.salles?.length === 1 ? coach.salles[0].id : null}));
               } else {

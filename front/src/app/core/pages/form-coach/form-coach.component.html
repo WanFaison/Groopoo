@@ -5,7 +5,7 @@
       <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
       <p>
         <strong>{{ selectedRoomCount }} affectation(s) complète(s) pour {{ selectedCoachCount }} coach(s) sélectionné(s).</strong>
-        Sélectionnez les coachs, puis choisissez une salle unique pour chacun : tous les groupes d’un coach partagent sa salle.
+        Sélectionnez les coachs, puis choisissez une salle unique pour chacun : tous les groupes d’un coach partagent sa salle. Pour seulement changer la salle d’un coach déjà réparti, choisissez-la dans sa ligne.
         Les choix sont conservés jusqu’à validation.
       </p>
     </div>
@@ -14,10 +14,12 @@
         <span class="tip" [attr.data-tip]="raisonValider || null">
           <button type="button" class="btn btn-primary btn-main" (click)="valider()" [disabled]="!!raisonValider"
                   [attr.aria-describedby]="raisonValider ? 'raison-valider' : null">
-            <i class="bi bi-check2" aria-hidden="true"></i> Valider la répartition
+            @if (sallesChangees) { <i class="bi bi-door-open" aria-hidden="true"></i> Changer les salles ({{ sallesChangees }}) }
+            @else { <i class="bi bi-check2" aria-hidden="true"></i> Valider la répartition }
           </button>
         </span>
         @if (raisonValider && !loading) { <p class="reason" id="raison-valider">{{ raisonValider }}</p> }
+        @else if (sallesChangees) { <p class="reason">Groupes et jurys inchangés.</p> }
       </div>
     }
   </div>

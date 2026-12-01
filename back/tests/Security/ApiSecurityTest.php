@@ -29,7 +29,7 @@ final class ApiSecurityTest extends WebTestCase
     {
         static::createClient();
         $access = static::getContainer()->get('security.access_map');
-        foreach ([['/api/import-users','POST'], ['/api/users-import-template','GET'], ['/api/reset-user-password','POST']] as [$path,$method]) {
+        foreach ([['/api/import-users','POST'], ['/api/users-import-template','GET']] as [$path,$method]) {
             [$roles] = $access->getPatterns(\Symfony\Component\HttpFoundation\Request::create($path,$method));
             self::assertSame(['ROLE_ADMIN'],$roles);
         }

@@ -26,7 +26,7 @@ final class ThemeAssignmentTest extends TestCase
             foreach ($themes as $theme) if ($theme->getId() === $id) return $theme;
             return null;
         });
-        return new ThemeController($manager, $themeRepo, $lists, $groupRepo);
+        return \App\Tests\Connecte::dans(new ThemeController($manager, $themeRepo, $lists, $groupRepo));
     }
     private function request(array $data): Request
     {

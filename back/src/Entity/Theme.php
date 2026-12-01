@@ -17,6 +17,14 @@ class Theme extends AbstractEntity
     #[ORM\OneToMany(targetEntity: Groupe::class, mappedBy: 'theme')]
     private Collection $groupes;
 
+    /** Organisation propriétaire ; null : thématique commune (créée avant le découpage par organisation). */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?Ecole $ecole = null;
+
+    public function getEcole(): ?Ecole { return $this->ecole; }
+    public function setEcole(?Ecole $ecole): static { $this->ecole = $ecole; return $this; }
+
     public function __construct()
     {
         $this->groupes = new ArrayCollection();

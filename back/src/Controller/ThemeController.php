@@ -24,7 +24,7 @@ class ThemeController extends AbstractController
     private $groupeRepository;
     private $entityManager;
 
-    public function __construct(EntityManagerInterface $entityManager, ThemeRepository $themeRepository, ListeRepository $listeRepository, GroupeRepository $groupeRepository)
+    public function __construct(EntityManagerInterface $entityManager, ThemeRepository $themeRepository, ListeRepository $listeRepository, GroupeRepository $groupeRepository, private ?\App\Service\Perimetre $perimetreService = null)
     {
         $this->entityManager = $entityManager;
         $this->themeRepository = $themeRepository;
@@ -45,7 +45,8 @@ class ThemeController extends AbstractController
         $limit = $request->query->getInt('limit', 10);
         $keyword = $request->query->getString('keyword', '');
 
-        $themes = $this->themeRepository->findAllPaginatedUnarchived($page, $limit, $keyword);
+        [$ids, $communs] = $this->perimetre();
+        $themes = $this->themeRepository->findAllPaginatedUnarchived($page, $limit, $keyword, $ids, $communs);
         $dtos = [];
         foreach ($themes as $theme) {
             $dtos[] = (new ThemeResponseDto())->toDto($theme);
@@ -67,7 +68,8 @@ class ThemeController extends AbstractController
     #[Route('/api/theme-liste', name: 'app_liste_theme', methods: ['GET'])]
     public function listerTheme(Request $request): JsonResponse
     {
-        $themes = $this->themeRepository->findBy(['isArchived' => false]);
+        [$ids, $communs] = $this->perimetre();
+        $themes = $this->themeRepository->findVisibles($ids, $communs);
         $dtos = [];
         foreach ($themes as $theme) {
             $dtos[] = (new ThemeResponseDto())->toDto($theme);
@@ -94,13 +96,20 @@ class ThemeController extends AbstractController
             return new JsonResponse(['error' => 'Saisissez d’abord un nom.'], JsonResponse::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        if($this->themeRepository->checkExistByLibelle($libelle)){
+        $user = $this->getUser();
+        \App\Service\Perimetre::exiger(\App\Service\Perimetre::estAdmin($user) || \App\Service\Perimetre::estResponsable($user));
+        [$ids, $communs] = $this->perimetre();
+        if($this->themeRepository->existeVisible($libelle, $ids, $communs)){
             return RestResponse::requestResponse('Ce theme existe deja', 1, JsonResponse::HTTP_OK);
         }
         if($libelle){
             $theme = new Theme();
             $theme->setLibelle($libelle);
             $theme->setArchived(false);
+            // Responsable : thématique de son organisation. Administrateur : thématique commune.
+            if (!\App\Service\Perimetre::estAdmin($user)) {
+                $theme->setEcole($user->getEcoles()->first() ?: null);
+            }
             $this->themeRepository->addOrUpdate($theme);
 
             return RestResponse::requestResponse('theme created!', 0, JsonResponse::HTTP_OK);
@@ -115,11 +124,13 @@ class ThemeController extends AbstractController
         $themeId = $request->query->getInt('theme', 0);
         $keyword = $request->query->getString('keyword', '');
 
-        $theme = $this->themeRepository->find($themeId);
+        $theme = $this->themeRepository->find($themeId) ?? throw $this->createNotFoundException('Thématique introuvable');
+        \App\Service\Perimetre::exiger(\App\Service\Perimetre::themeModifiable($this->getUser(), $theme), 'Cette thématique est commune : seul l’administrateur peut la modifier.');
         if($keyword == ''){
             $theme->setArchived(true);
         }else{
-            if($this->themeRepository->checkExistByLibelle($keyword)){
+            [$ids, $communs] = $this->perimetre();
+            if($this->themeRepository->existeVisible($keyword, $ids, $communs, $theme->getId())){
                 return RestResponse::requestResponse('Cette theme existe deja', 1, JsonResponse::HTTP_OK);
             }
             $theme->setLibelle($keyword);
@@ -229,6 +240,16 @@ class ThemeController extends AbstractController
         return RestResponse::requestResponse('Thématiques enregistrées.', 0, Response::HTTP_OK);
     }
 
+    /** @return array{0: ?list<int>, 1: bool} organisations visibles (null = toutes) et thématiques communes visibles */
+    private function perimetre(): array
+    {
+        $user = $this->getUser();
+        if (!$user instanceof \App\Entity\User || \App\Service\Perimetre::estAdmin($user)) {
+            return [null, true];
+        }
+        return [\App\Service\Perimetre::ecoleIds($user), ($this->perimetreService ?? new \App\Service\Perimetre())->voitThemesCommuns($user)];
+    }
+
     private function positiveId(mixed $id): int
     {
         if (!is_scalar($id) || is_bool($id) || filter_var($id, FILTER_VALIDATE_INT) === false || (int) $id < 1) {
@@ -240,7 +261,7 @@ class ThemeController extends AbstractController
     private function activeTheme(mixed $id): Theme
     {
         $theme = $this->themeRepository->find($this->positiveId($id));
-        if (!$theme || $theme->isArchived()) {
+        if (!$theme || $theme->isArchived() || !($this->perimetreService ?? new \App\Service\Perimetre())->themeVisible($this->getUser(), $theme)) {
             throw new UnprocessableEntityHttpException('Thématique introuvable ou archivée.');
         }
         return $theme;

@@ -65,9 +65,18 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
         return $user;
     }
     
-    public function findAllPaginated(int $page, int $limit, string $keyword, string $role='', int $ecole = 0, bool $arch = false): Paginator
+    public function findAllPaginated(int $page, int $limit, string $keyword, string $role='', int $ecole = 0, bool $arch = false, ?array $rolesParmi = null): Paginator
     {
         $queryBuilder = $this->createQueryBuilder('r');
+        // Responsable d'école : seulement les profils qu'il gère (coach, visiteur).
+        if ($rolesParmi !== null) {
+            $or = [];
+            foreach (array_values($rolesParmi) as $i => $r) {
+                $or[] = 'r.roles LIKE :rp'.$i;
+                $queryBuilder->setParameter('rp'.$i, '%"'.$r.'"%');
+            }
+            $queryBuilder->andWhere($or ? implode(' OR ', $or) : '1 = 0');
+        }
         if (!empty($keyword)) {
             $queryBuilder->andWhere('r.email LIKE :keyword OR r.nom LIKE :keyword OR r.prenom LIKE :keyword OR r.username LIKE :keyword')
                 ->setParameter('keyword', '%' . $keyword . '%');

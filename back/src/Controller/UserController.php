@@ -44,7 +44,16 @@ class UserController extends AbstractController
         $ecole = $request->query->getInt('ecole', 0);
         $arch = $request->query->getBoolean('arch', false);
 
-        $users = $this->userRepository->findAllPaginated($page, $limit, $keyword, $role, $ecole, $arch);
+        $acteur = $this->getUser();
+        $rolesParmi = null;
+        if (!\App\Service\Perimetre::estAdmin($acteur)) {
+            \App\Service\Perimetre::exiger(\App\Service\Perimetre::estResponsable($acteur));
+            // Responsable : ses organisations, comptes coach et visiteur seulement.
+            $siennes = \App\Service\Perimetre::ecoleIds($acteur);
+            if (!in_array($ecole, $siennes, true)) $ecole = $siennes[0] ?? -1;
+            $rolesParmi = array_map(static fn (Role $r) => $r->value, \App\Service\Perimetre::PROFILS_GERABLES);
+        }
+        $users = $this->userRepository->findAllPaginated($page, $limit, $keyword, $role, $ecole, $arch, $rolesParmi);
         $results = $this->userService->userListeDto($users);
 
         $totalItems = $users->count();
@@ -69,6 +78,21 @@ class UserController extends AbstractController
         $telephone = $data['telephone'] ?? '';
         if (!is_string($telephone) || mb_strlen(trim($telephone)) > 20) {
             throw new \InvalidArgumentException('Téléphone invalide (20 caractères maximum)');
+        }
+        $acteur = $this->getUser();
+        if (!\App\Service\Perimetre::estAdmin($acteur)) {
+            // Responsable d'école : comptes coach ou visiteur, dans ses organisations seulement.
+            \App\Service\Perimetre::exiger(\App\Service\Perimetre::estResponsable($acteur));
+            if ($perso || !in_array($role, \App\Service\Perimetre::PROFILS_GERABLES, true)) {
+                throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Vous pouvez créer des comptes coach ou visiteur.');
+            }
+            $demandees = is_array($data['ecole'] ?? null) && $data['ecole'] ? $data['ecole'] : [\App\Service\Perimetre::ecoleIds($acteur)[0] ?? 0];
+            foreach ($demandees as $id) {
+                if (!in_array((int) $id, \App\Service\Perimetre::ecoleIds($acteur), true)) {
+                    throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Cette organisation n’est pas la vôtre.');
+                }
+            }
+            $data['ecole'] = array_map('intval', $demandees);
         }
         if ($role && in_array($role, [Role::ADMIN, Role::PRE_ADMIN], true) && !$this->isGranted('ROLE_ADMIN')) {
             throw $this->createAccessDeniedException('Seul un administrateur peut créer un compte administrateur.');
@@ -105,13 +129,13 @@ class UserController extends AbstractController
     }
 
     #[Route('/api/reset-user-password', name: 'api_reset_user_password', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
     public function resetPassword(Request $request, UserPasswordHasherInterface $passwordHasher): JsonResponse
     {
         $id = filter_var($request->toArray()['user'] ?? null, FILTER_VALIDATE_INT);
         if (!$id || $id < 1) throw new \InvalidArgumentException('Identifiant utilisateur invalide.');
         $user = $this->userRepository->find($id);
         if (!$user) throw $this->createNotFoundException('Utilisateur introuvable.');
+        $this->exigerGerable($user);
         if ($user->isArchived()) throw new \InvalidArgumentException('Réactivez ce compte avant de réinitialiser son mot de passe.');
         $password = bin2hex(random_bytes(10));
         $user->setPassword($passwordHasher->hashPassword($user, $password));
@@ -129,7 +153,11 @@ class UserController extends AbstractController
         $userId = $request->query->getInt('user', 0);
         $motif = $request->query->getInt('motif', 0);
 
-        $user = $this->userRepository->find($userId);
+        $user = $this->userRepository->find($userId) ?? throw $this->createNotFoundException('Utilisateur introuvable');
+        $this->exigerGerable($user);
+        if ($motif != 0 && !\App\Service\Perimetre::estAdmin($this->getUser())) {
+            throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Seul l’administrateur peut supprimer un compte : archivez-le.');
+        }
         if($user && $motif == 0){
             $user->setArchived(!$user->isArchived());
             $this->userRepository->addOrUpdate($user);
@@ -145,6 +173,7 @@ class UserController extends AbstractController
     public function userDetails(Request $request): JsonResponse
     {
         $user = $this->userRepository->find($request->query->getInt('user')) ?? throw $this->createNotFoundException('Utilisateur introuvable');
+        $this->exigerGerable($user);
         return new JsonResponse(['results' => [
             'id' => $user->getId(), 'username' => $user->getUsername(),
             'nom' => $user->getNom(), 'prenom' => $user->getPrenom(), 'email' => $user->getEmail(),
@@ -168,6 +197,7 @@ class UserController extends AbstractController
         if (!$user) {
             throw $this->createNotFoundException('Utilisateur introuvable');
         }
+        $this->exigerGerable($user);
         $ids = $data['ecoles'] ?? null;
         if (!is_array($ids)) {
             throw new \InvalidArgumentException('Organisations invalides');
@@ -179,6 +209,14 @@ class UserController extends AbstractController
                 throw new \InvalidArgumentException('Organisation introuvable');
             }
             $ecoles[] = $ecole;
+        }
+        if (!\App\Service\Perimetre::estAdmin($this->getUser())) {
+            foreach ($ecoles as $e) {
+                \App\Service\Perimetre::exiger(\App\Service\Perimetre::dansSesEcoles($this->getUser(), $e), 'Cette organisation n’est pas la vôtre.');
+            }
+            if (isset($data['profil']) && $data['profil'] !== '') {
+                throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException('Seul l’administrateur peut changer le profil d’un compte.');
+            }
         }
         if (isset($data['profil']) && $data['profil'] !== '') {
             $this->changerProfil($user, $data['profil']);
@@ -213,12 +251,14 @@ class UserController extends AbstractController
         if (!$coach || !in_array(Role::COACH->value, $coach->getRoles(), true)) {
             throw $this->createNotFoundException('Coach introuvable');
         }
+        $this->exigerGerable($coach);
         if ($conflict = $this->applyIdentity($coach, $data)) {
             return $conflict;
         }
         $ecoleId = filter_var($data['ecole'] ?? null, FILTER_VALIDATE_INT);
         if ($ecoleId) {
             $ecole = $this->ecoleRepository->find($ecoleId) ?? throw new \InvalidArgumentException('Organisation introuvable');
+            \App\Service\Perimetre::exiger(\App\Service\Perimetre::estAdmin($this->getUser()) || \App\Service\Perimetre::dansSesEcoles($this->getUser(), $ecole), 'Cette organisation n’est pas la vôtre.');
             $coach->addEcole($ecole);
         }
         $this->userRepository->addOrUpdate($coach);
@@ -229,6 +269,13 @@ class UserController extends AbstractController
      * Nom, prénom, email et téléphone. Un email déjà utilisé par un autre compte est refusé (409)
      * et l'utilisateur n'est alors pas modifié.
      */
+    /** Administrateur : tout compte. Responsable d'école : comptes coach et visiteur de ses organisations. */
+    private function exigerGerable(User $cible): void
+    {
+        $acteur = $this->getUser();
+        \App\Service\Perimetre::exiger($acteur instanceof User && \App\Service\Perimetre::compteGerable($acteur, $cible), 'Ce compte n’appartient pas à votre organisation, ou vous ne pouvez pas le gérer.');
+    }
+
     /** Code d'un rôle personnalisé existant, ou null si $profil n'en est pas un. */
     private function rolePerso(mixed $profil): ?string
     {

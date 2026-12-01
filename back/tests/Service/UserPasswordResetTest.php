@@ -16,7 +16,7 @@ final class UserPasswordResetTest extends TestCase
     {
         $controller = (new \ReflectionClass(UserController::class))->newInstanceWithoutConstructor();
         (new \ReflectionProperty($controller,'userRepository'))->setValue($controller,$repository);
-        return $controller;
+        return \App\Tests\Connecte::dans($controller);
     }
     private function request(int $id): Request
     {

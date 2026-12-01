@@ -23,7 +23,7 @@ final class CoachEmailUniquenessTest extends KernelTestCase
 
     private function update(UserRepository $users, array $payload)
     {
-        $controller = new UserController($this->createMock(EntityManagerInterface::class), $this->createMock(UserService::class), $users, $this->createMock(EcoleRepository::class));
+        $controller = \App\Tests\Connecte::dans(new UserController($this->createMock(EntityManagerInterface::class), $this->createMock(UserService::class), $users, $this->createMock(EcoleRepository::class)));
         return $controller->updateCoach(Request::create('/api/coach-update', 'PATCH', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($payload)));
     }
 
@@ -57,7 +57,7 @@ final class CoachEmailUniquenessTest extends KernelTestCase
     {
         $ecoles = $this->createMock(EcoleRepository::class);
         $ecoles->method('find')->willReturnCallback(static fn (int $id) => $schools[$id] ?? null);
-        $controller = new UserController($this->createMock(EntityManagerInterface::class), $this->createMock(UserService::class), $users, $ecoles);
+        $controller = \App\Tests\Connecte::dans(new UserController($this->createMock(EntityManagerInterface::class), $this->createMock(UserService::class), $users, $ecoles));
         return $controller->adminUpdateUser(Request::create('/api/user-update', 'PATCH', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($payload)));
     }
 
@@ -99,12 +99,13 @@ final class CoachEmailUniquenessTest extends KernelTestCase
         self::assertSame('N', $coach->getNom(), 'rien n’est modifié');
     }
 
-    public function testCoachUpdateIsReservedToGlobalAdmins(): void
+    /** Comptes : plus réservés à l'administrateur au pare-feu, le contrôleur vérifie le périmètre (Perimetre). */
+    public function testCompteRoutesOuvertesAuxResponsablesAvecControleDuPerimetre(): void
     {
         self::bootKernel();
-        foreach ([['/api/coach-update', 'PATCH'], ['/api/user-update', 'PATCH'], ['/api/user-details', 'GET']] as [$path, $method]) {
+        foreach ([['/api/coach-update', 'PATCH'], ['/api/user-update', 'PATCH'], ['/api/user-details', 'GET'], ['/api/reset-user-password', 'POST']] as [$path, $method]) {
             [$roles] = static::getContainer()->get('security.access_map')->getPatterns(Request::create($path, $method));
-            self::assertSame(['ROLE_ADMIN'], $roles, $path);
+            self::assertSame(['IS_AUTHENTICATED_FULLY'], $roles, $path);
         }
     }
 }

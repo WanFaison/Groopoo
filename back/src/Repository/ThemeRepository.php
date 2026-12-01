@@ -55,9 +55,36 @@ class ThemeRepository extends ServiceEntityRepository
                             ->getResult();
     }
 
-    public function findAllPaginatedUnarchived(int $page, int $limit, string $keyword): Paginator
+    /**
+     * Restreint aux thématiques visibles : celles des organisations $ecoleIds, plus les communes si $communs.
+     * $ecoleIds null : administrateur, aucune restriction.
+     */
+    public static function visibles(\Doctrine\ORM\QueryBuilder $qb, string $alias, ?array $ecoleIds, bool $communs): \Doctrine\ORM\QueryBuilder
     {
-        $queryBuilder = $this->createQueryBuilder('n');
+        if ($ecoleIds === null) return $qb;
+        $cond = $alias.'.ecole IN (:perimetreEcoles)'.($communs ? ' OR '.$alias.'.ecole IS NULL' : '');
+        return $qb->andWhere($cond)->setParameter('perimetreEcoles', $ecoleIds ?: [0]);
+    }
+
+    /** @return list<Theme> */
+    public function findVisibles(?array $ecoleIds, bool $communs): array
+    {
+        $qb = $this->createQueryBuilder('t')->andWhere('t.isArchived = :a')->setParameter('a', false)->orderBy('t.id', 'ASC');
+        return self::visibles($qb, 't', $ecoleIds, $communs)->getQuery()->getResult();
+    }
+
+    /** Nom déjà pris parmi les thématiques visibles (même organisation ou communes). */
+    public function existeVisible(string $libelle, ?array $ecoleIds, bool $communs, ?int $sauf = null): bool
+    {
+        $qb = $this->createQueryBuilder('t')->select('COUNT(t.id)')->andWhere('t.libelle = :l')->andWhere('t.isArchived = :a')
+            ->setParameter('l', $libelle)->setParameter('a', false);
+        if ($sauf) $qb->andWhere('t.id != :sauf')->setParameter('sauf', $sauf);
+        return (int) self::visibles($qb, 't', $ecoleIds, $communs)->getQuery()->getSingleScalarResult() > 0;
+    }
+
+    public function findAllPaginatedUnarchived(int $page, int $limit, string $keyword, ?array $ecoleIds = null, bool $communs = true): Paginator
+    {
+        $queryBuilder = self::visibles($this->createQueryBuilder('n'), 'n', $ecoleIds, $communs);
         if (!empty($keyword)) {
             $queryBuilder->andWhere('n.libelle LIKE :keyword')
                 ->setParameter('keyword', '%' . $keyword . '%');

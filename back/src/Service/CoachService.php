@@ -112,8 +112,13 @@ class CoachService{
         if ($aleatoire) {
             shuffle($groups);
         }
-        if (!$assignments || count($assignments) > count($groups)) {
-            throw new \InvalidArgumentException('Il faut au moins un groupe par coach sélectionné.');
+        if (!$assignments) {
+            throw new \InvalidArgumentException('Sélectionnez au moins un coach.');
+        }
+        if (count($assignments) > count($groups)) {
+            $c = count($assignments); $g = count($groups);
+            throw new \InvalidArgumentException(sprintf('%d coachs cochés pour %d groupe%s : chaque coach doit recevoir au moins un groupe. Décochez %d coach%s.',
+                $c, $g, $g > 1 ? 's' : '', $c - $g, $c - $g > 1 ? 's' : ''));
         }
         // Detach all old associations before redistributing, including loaded collections.
         foreach ($groups as $group) {

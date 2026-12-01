@@ -360,6 +360,10 @@ export class FormCoachComponent implements OnInit {
     if (this.readOnly) return 'Projet verrouillé ou archivé : la répartition ne peut plus changer.';
     if (!this.selectedCoachCount) return 'Sélectionnez au moins un coach.';
     if (this.sansSalleCount) return `${this.sansSalleCount} coach(s) sans salle : choisissez une salle ou tirez-les au hasard.`;
+    if (this.groupCount && this.selectedCoachCount > this.groupCount) {
+      const g = this.groupCount, c = this.selectedCoachCount;
+      return `${c} coachs cochés pour ${g} groupe${g > 1 ? 's' : ''} : chaque coach doit recevoir au moins un groupe. Décochez ${c - g} coach${c - g > 1 ? 's' : ''}.`;
+    }
     if (this.saving) return 'Enregistrement…';
     return '';
   }

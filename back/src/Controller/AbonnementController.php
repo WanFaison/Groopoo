@@ -23,6 +23,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /** Inscription, offres, commandes et abonnements (phase 1 : paiement par lien, validation manuelle). */
 class AbonnementController extends AbstractController
@@ -39,13 +40,17 @@ class AbonnementController extends AbstractController
     ) {}
 
     #[Route('/api/public/inscription', name: 'api_inscription', methods: ['POST'])]
-    public function inscrire(Request $request, InscriptionService $inscription, JWTTokenManagerInterface $jwt, PermissionResolver $permissions, Connection $connection): JsonResponse
+    public function inscrire(Request $request, InscriptionService $inscription, JWTTokenManagerInterface $jwt, PermissionResolver $permissions, Connection $connection,
+        #[Autowire('%kernel.environment%')] string $environnement = 'prod'): JsonResponse
     {
-        try {
-            $recentes = (int) $connection->fetchOne('SELECT COUNT(*) FROM audit_log WHERE route = ? AND ip = ? AND status < 400 AND created_at >= ?',
-                ['api_inscription', $request->getClientIp(), (new \DateTime('-1 hour'))->format('Y-m-d H:i:s')]);
-        } catch (\Throwable) {
-            $recentes = 0;
+        // Limite anti-abus appliquée en production seulement : les essais en local ne sont jamais bloqués.
+        $recentes = 0;
+        if ($environnement === 'prod') {
+            try {
+                $recentes = (int) $connection->fetchOne('SELECT COUNT(*) FROM audit_log WHERE route = ? AND ip = ? AND status < 400 AND created_at >= ?',
+                    ['api_inscription', $request->getClientIp(), (new \DateTime('-1 hour'))->format('Y-m-d H:i:s')]);
+            } catch (\Throwable) {
+            }
         }
         if ($recentes >= self::LIMITE_INSCRIPTIONS_PAR_HEURE) {
             return new JsonResponse(['error' => 'Trop d’inscriptions depuis cette connexion : réessayez dans une heure.'], JsonResponse::HTTP_TOO_MANY_REQUESTS);

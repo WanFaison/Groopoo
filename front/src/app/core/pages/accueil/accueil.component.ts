@@ -21,6 +21,7 @@ import { GroupeModel } from '../../models/groupe.model';
 import { JourModel } from '../../models/jour.model';
 import { LogUser } from '../../models/user.model';
 import { DialogComponent } from '../../ui/dialog/dialog.component';
+import { AbonnementService, MonAbonnement } from '../../services/abonnement.service';
 
 /** Carte d'indicateur (une ligne : nombre + titre, précision dessous). */
 export type Carte = { cle: string; icone: string; valeur: number; titre: string; precision: string; lien: string; couleur: 'gris' | 'bleu' | 'jaune' | 'rose' | 'vert' };
@@ -114,6 +115,7 @@ export class AccueilComponent implements OnInit {
   private permissions = inject(PermissionServiceImpl);
   private monitoring = inject(MonitoringServiceImpl);
   private auth = inject(AuthServiceImpl);
+  private offres = inject(AbonnementService);
   private notify = inject(NotifyService);
   private nav = inject(ProjetNavService);
 
@@ -145,7 +147,30 @@ export class AccueilComponent implements OnInit {
       });
     }
     this.charger();
+    // Organisation cliente (inscrite en libre-service) : état de son offre.
+    if (this.user?.role === 'ROLE_ECOLE_ADMIN') {
+      this.offres.monAbonnement().pipe(catchError(() => of(null))).subscribe(r => this.abonnement = r?.results ?? null);
+    }
   }
+
+  /** Offre de l'organisation (null : client historique, aucun bandeau). */
+  abonnement: MonAbonnement | null = null;
+  get bandeau(): { ton: 'info' | 'warning' | 'success'; texte: string; action?: string } | null {
+    const a = this.abonnement;
+    if (!a?.cliente) return null;
+    const c = a.commande;
+    const date = (iso?: string | null) => iso ? iso.slice(0, 10).split('-').reverse().join('-') : '';
+    if (c?.statut === 'declaree') return { ton: 'info', texte: `Paiement ${c.reference} en cours de vérification : votre Pass Projet sera activé sous peu.` };
+    if (c?.statut === 'refusee') return { ton: 'warning', texte: `Paiement ${c.reference} non retrouvé${c.motif ? ' : ' + c.motif : ''}.`, action: 'Déclarer à nouveau' };
+    if (a.actif) {
+      const reste = a.actif.projetsRestants;
+      return { ton: 'success', texte: `${a.actif.offre === 'pass' ? 'Pass Projet' : 'Licence Établissement'} actif jusqu’au ${date(a.actif.fin)}`
+        + (reste === null ? '.' : reste > 0 ? ` · ${reste} projet à créer.` : ' · projet déjà créé.') };
+    }
+    if (a.dernier) return { ton: 'warning', texte: `Votre offre a pris fin le ${date(a.dernier.fin)} : vos projets sont en lecture seule (exports disponibles).`, action: 'Renouveler le Pass' };
+    return { ton: 'info', texte: `Offre Découverte : activez un Pass Projet (${a.pass.montant.toLocaleString('fr-FR')} FCFA, 60 jours) pour créer votre premier projet.`, action: 'Activer un Pass Projet' };
+  }
+  ouvrirOffre(): void { void this.router.navigate(['/inscription'], { queryParams: { offre: 'pass' } }); }
 
   get isAdmin(): boolean { return this.user?.role === 'ROLE_ADMIN'; }
   can(p: string): boolean { return this.auth.can(p, this.user); }

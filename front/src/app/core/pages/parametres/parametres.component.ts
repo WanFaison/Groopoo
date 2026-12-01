@@ -15,7 +15,7 @@ import { ExcelImportComponent } from '../../components/excel-import/excel-import
 import { ColonneComponent, ElementParametre } from './colonne/colonne.component';
 import { ParamCoachsComponent } from './coachs/coachs.component';
 
-export type OngletParametres = 'lieux' | 'pedagogie' | 'coachs';
+export type OngletParametres = 'lieux' | 'pedagogie' | 'coachs' | 'paiement';
 
 /** Noms affichés : [singulier, avec article indéfini, avec article défini]. */
 const NOMS: Record<TypeParametre, [string, string, string]> = {
@@ -32,9 +32,11 @@ type Fenetre = 'saisie' | 'supprimer' | null;
  * Paramètres (§4.15) : onglets Lieux (Organisations → Étages → Salles en cascade),
  * Pédagogie (Années, Thématiques) et Coachs.
  */
+import { ParamPaiementComponent } from './paiement/paiement.component';
+
 @Component({
   selector: 'app-parametres',
-  imports: [FormsModule, RouterLink, DialogComponent, ExcelImportComponent, ColonneComponent, ParamCoachsComponent],
+  imports: [FormsModule, RouterLink, DialogComponent, ExcelImportComponent, ColonneComponent, ParamCoachsComponent, ParamPaiementComponent],
   templateUrl: './parametres.component.html',
   styleUrl: './parametres.component.css',
 })
@@ -54,6 +56,7 @@ export class ParametresComponent implements OnInit {
     { cle: 'lieux', label: 'Lieux', icone: 'bi-building' },
     { cle: 'pedagogie', label: 'Pédagogie', icone: 'bi-mortarboard' },
     { cle: 'coachs', label: 'Coachs', icone: 'bi-person-badge' },
+    { cle: 'paiement', label: 'Paiement', icone: 'bi-wallet2' },
   ];
   onglet: OngletParametres = 'lieux';
   readonly coachs = viewChild<ParamCoachsComponent>('coachs');

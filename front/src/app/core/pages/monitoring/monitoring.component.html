@@ -96,6 +96,58 @@
       }
     </div>
   }
+  <!-- Paiements à valider (offres, phase 1) -->
+  <section class="card devis" aria-labelledby="t-paiements">
+    <div class="devis-tete">
+      <button type="button" class="devis-tete" (click)="commandesOuvertes = !commandesOuvertes" [attr.aria-expanded]="commandesOuvertes" aria-controls="paiements-liste">
+        <h2 id="t-paiements"><i class="bi bi-wallet2" aria-hidden="true"></i> Paiements à valider</h2>
+        @if (aValider.length) { <span class="badge badge-warning">{{ aValider.length }} à vérifier</span> } @else { <span class="muted">Aucun paiement en attente</span> }
+        <i class="bi" [class.bi-chevron-down]="!commandesOuvertes" [class.bi-chevron-up]="commandesOuvertes" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm activer" (click)="ouvrirActivation()"><i class="bi bi-patch-check" aria-hidden="true"></i> Activer une offre…</button>
+    </div>
+    @if (commandesOuvertes) {
+      <div id="paiements-liste">
+        @if (!commandes.length) {
+          <p class="muted mb-0">Les paiements déclarés par vos clients (Pass Projet) apparaîtront ici. Vérifiez-les dans Wave Business ou les SMS Orange Money, puis validez.</p>
+        } @else {
+          <div class="table-responsive">
+            <table class="table mb-0">
+              <thead><tr><th scope="col">Déclaré le</th><th scope="col">Client</th><th scope="col">Montant</th><th scope="col">Moyen</th><th scope="col">Numéro</th><th scope="col">Transaction</th><th scope="col">Référence</th><th scope="col">État</th></tr></thead>
+              <tbody>
+                @for (c of aValider.concat(autresCommandes); track c.id) {
+                  <tr [class.attenue]="c.statut !== 'declaree'">
+                    <td>{{ c.declareeLe ? dateHeure(c.declareeLe) : '—' }}</td>
+                    <td><strong>{{ c.client || c.email }}</strong><small class="muted d-block">{{ c.organisation }}</small></td>
+                    <td>{{ c.montant.toLocaleString('fr-FR') }} F</td>
+                    <td>{{ c.moyenLibelle }}</td>
+                    <td>{{ c.telephone || '—' }}</td>
+                    <td>{{ c.transaction || '—' }}</td>
+                    <td><strong>{{ c.reference }}</strong></td>
+                    <td>
+                      @switch (c.statut) {
+                        @case ('declaree') {
+                          <span class="d-flex gap-1">
+                            <button type="button" class="btn btn-primary btn-sm" (click)="validerCommande(c)" [disabled]="traitement">Valider</button>
+                            <button type="button" class="btn btn-secondary btn-sm" (click)="aRefuser = c; motifRefus = ''">Refuser</button>
+                          </span>
+                        }
+                        @case ('payee') { <span class="badge badge-success">Validé</span> }
+                        @case ('refusee') { <span class="badge badge-danger" [title]="c.motif || ''">Refusé</span> }
+                        @case ('en_attente') { <span class="badge badge-neutral">Non déclaré</span> }
+                        @default { <span class="badge badge-neutral">{{ c.statut }}</span> }
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+  </section>
+
   <!-- Demandes de devis (page publique) -->
   <section class="card devis" aria-labelledby="t-devis">
     <button type="button" class="devis-tete" (click)="devisOuverts = !devisOuverts" [attr.aria-expanded]="devisOuverts" aria-controls="devis-liste">
@@ -153,5 +205,44 @@
   <div dialog-actions>
     <button type="button" class="btn btn-secondary" (click)="copier()"><i class="bi bi-clipboard" aria-hidden="true"></i> Copier le détail</button>
     <button type="button" class="btn btn-primary" (click)="detail = undefined">Fermer</button>
+  </div>
+</app-dialog>
+
+<!-- Refuser un paiement -->
+<app-dialog [open]="!!aRefuser" [title]="'Refuser ' + (aRefuser?.reference ?? '') + ' ?'" icon="bi-x-circle" tone="danger" (closed)="aRefuser = undefined">
+  <p>Le client verra le motif et pourra déclarer à nouveau son paiement.</p>
+  <label class="form-label" for="motif-refus">Motif</label>
+  <input id="motif-refus" class="form-control" [(ngModel)]="motifRefus" placeholder="Ex. Aucun paiement reçu de ce numéro" maxlength="255" />
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="aRefuser = undefined">Annuler</button>
+    <button type="button" class="btn btn-danger" (click)="refuserCommande()" [disabled]="traitement">Refuser</button>
+  </div>
+</app-dialog>
+
+<!-- Activer une offre -->
+<app-dialog [open]="activation" title="Activer une offre" icon="bi-patch-check" (closed)="activation = false">
+  <p class="muted">Licence Établissement après devis, ou Pass Projet offert. L’offre s’ajoute à celles de l’organisation.</p>
+  <label class="form-label" for="act-ecole">Organisation</label>
+  <select id="act-ecole" class="form-select mb-3" [(ngModel)]="offre.ecole">
+    <option [ngValue]="0">Choisir…</option>
+    @for (e of ecoles; track e.id) { <option [ngValue]="e.id">{{ e.libelle }}</option> }
+  </select>
+  <label class="form-label" for="act-offre">Offre</label>
+  <select id="act-offre" class="form-select mb-3" [(ngModel)]="offre.offre" (ngModelChange)="offre.quota = $event === 'pass' ? 400 : 1000; offre.projets = $event === 'pass' ? 1 : null">
+    <option value="etablissement">Établissement (projets illimités)</option>
+    <option value="pass">Pass Projet</option>
+  </select>
+  <div class="d-flex gap-2 mb-3">
+    <label class="flex-fill"><span class="form-label">Début</span><input type="date" class="form-control" [(ngModel)]="offre.debut" /></label>
+    <label class="flex-fill"><span class="form-label">Fin</span><input type="date" class="form-control" [(ngModel)]="offre.fin" /></label>
+  </div>
+  <div class="d-flex gap-2">
+    <label class="flex-fill"><span class="form-label">Membres maximum</span><input type="number" min="1" class="form-control" [(ngModel)]="offre.quota" placeholder="Sans limite" /></label>
+    <label class="flex-fill"><span class="form-label">Projets (vide = illimité)</span><input type="number" min="0" class="form-control" [(ngModel)]="offre.projets" placeholder="Illimité" /></label>
+  </div>
+  @if (erreurActivation) { <p class="field-error" role="alert">{{ erreurActivation }}</p> }
+  <div dialog-actions>
+    <button type="button" class="btn btn-secondary" (click)="activation = false">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="activerOffre()" [disabled]="traitement">Activer</button>
   </div>
 </app-dialog>

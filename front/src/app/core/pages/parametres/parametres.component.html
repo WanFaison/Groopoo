@@ -37,7 +37,7 @@
         <button type="button" class="btn btn-secondary btn-sm" (click)="impLieux.toggle()" [attr.aria-expanded]="impLieux.open">
           <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Importer Excel
         </button>
-      } @else {
+      } @else if (onglet === 'coachs') {
         <button type="button" class="btn btn-secondary btn-sm" (click)="impCoach.downloadTemplate()" [disabled]="impCoach.templateLoading">
           <i class="bi bi-download" aria-hidden="true"></i> Télécharger le modèle
         </button>
@@ -101,6 +101,9 @@
     }
     @case ('coachs') {
       <app-param-coachs #coachs />
+    }
+    @case ('paiement') {
+      <app-param-paiement />
     }
   }
 </main>

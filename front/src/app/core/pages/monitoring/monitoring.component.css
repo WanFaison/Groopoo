@@ -85,3 +85,7 @@ tr.attenue td { opacity: .6; }
   .table-card tbody tr { cursor: pointer; }
   .m-user { display: inline; }
 }
+
+.devis > .devis-tete { justify-content: space-between; }
+.devis > .devis-tete > .devis-tete { flex: 1; width: auto; }
+.activer { flex: none; }

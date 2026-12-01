@@ -10,6 +10,9 @@ import { NotifyService } from '../../services/notify.service';
 import { dateHeure } from '../../models/jour-pointage';
 import { DialogComponent } from '../../ui/dialog/dialog.component';
 import { DemandeDevisRecue, PublicService } from '../../services/public.service';
+import { AbonnementService, Commande } from '../../services/abonnement.service';
+import { EcoleServiceImpl } from '../../services/impl/ecole.service.impl';
+import { EcoleModel } from '../../models/ecole.model';
 
 /** Messages techniques de l'API traduits pour l'affichage. */
 const MESSAGES: Record<string, string> = {
@@ -37,6 +40,8 @@ export class MonitoringComponent implements OnInit {
   private auth = inject(AuthServiceImpl);
   private router = inject(Router);
   private publicApi = inject(PublicService);
+  private offres = inject(AbonnementService);
+  private ecolesApi = inject(EcoleServiceImpl);
   private recherche$ = new Subject<void>();
 
   readonly periodes = PERIODES;
@@ -52,6 +57,21 @@ export class MonitoringComponent implements OnInit {
   devis: DemandeDevisRecue[] = [];
   devisOuverts = false;
   get devisATraiter(): number { return this.devis.filter(d => !d.traitee).length; }
+
+  /** Paiements de Pass Projet déclarés par les clients (phase 1 : vérification manuelle). */
+  commandes: Commande[] = [];
+  commandesOuvertes = true;
+  aRefuser?: Commande;
+  motifRefus = '';
+  traitement = false;
+  get aValider(): Commande[] { return this.commandes.filter(c => c.statut === 'declaree'); }
+  get autresCommandes(): Commande[] { return this.commandes.filter(c => c.statut !== 'declaree').slice(0, 20); }
+
+  /** « Activer une offre… » : licence Établissement après devis, ou Pass offert. */
+  activation = false;
+  ecoles: EcoleModel[] = [];
+  offre = { ecole: 0, offre: 'etablissement' as 'pass' | 'etablissement', debut: '', fin: '', quota: 1000 as number | null, projets: null as number | null };
+  erreurActivation = '';
   readonly dateHeure = dateHeure;
   /** Fuseau du navigateur : toutes les heures sont affichées dans celui-ci. */
   readonly fuseauLocal = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -70,6 +90,49 @@ export class MonitoringComponent implements OnInit {
     this.monitoring.actions().subscribe({ next: r => this.actions = r.results ?? [], error: () => this.actions = [] });
     this.refresh();
     this.chargerDevis();
+    this.chargerCommandes();
+  }
+
+  chargerCommandes(): void {
+    this.offres.commandes().subscribe({ next: r => this.commandes = r.results ?? [], error: () => this.commandes = [] });
+  }
+
+  validerCommande(c: Commande): void {
+    if (this.traitement) return;
+    this.traitement = true;
+    this.offres.valider(c.id).subscribe({
+      next: r => { this.traitement = false; this.notify.success(`${c.reference} : ${r.message}`); this.chargerCommandes(); },
+      error: e => { this.traitement = false; this.notify.error(e, 'Validation impossible.'); },
+    });
+  }
+
+  refuserCommande(): void {
+    const c = this.aRefuser;
+    if (!c || this.traitement) return;
+    this.traitement = true;
+    this.offres.refuser(c.id, this.motifRefus).subscribe({
+      next: () => { this.traitement = false; this.aRefuser = undefined; this.notify.success(`${c.reference} refusée : le client peut déclarer à nouveau.`); this.chargerCommandes(); },
+      error: e => { this.traitement = false; this.notify.error(e, 'Refus impossible.'); },
+    });
+  }
+
+  ouvrirActivation(): void {
+    const auj = new Date(); const fin = new Date(auj); fin.setFullYear(fin.getFullYear() + 1); fin.setDate(fin.getDate() - 1);
+    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    this.offre = { ecole: 0, offre: 'etablissement', debut: iso(auj), fin: iso(fin), quota: 1000, projets: null };
+    this.erreurActivation = '';
+    this.activation = true;
+    if (!this.ecoles.length) this.ecolesApi.findAll().subscribe({ next: r => this.ecoles = r.results ?? [], error: () => {} });
+  }
+
+  activerOffre(): void {
+    if (!this.offre.ecole) { this.erreurActivation = 'Choisissez l’organisation.'; return; }
+    if (this.traitement) return;
+    this.traitement = true;
+    this.offres.activer({ ...this.offre, ecole: +this.offre.ecole, quota: this.offre.quota || null, projets: this.offre.projets ?? null }).subscribe({
+      next: r => { this.traitement = false; this.activation = false; this.notify.success(r.message || 'Offre activée.'); },
+      error: e => { this.traitement = false; this.erreurActivation = NotifyService.message(e, 'Activation impossible.'); },
+    });
   }
 
   chargerDevis(): void {

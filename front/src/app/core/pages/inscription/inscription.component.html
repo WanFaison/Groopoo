@@ -1,0 +1,187 @@
+<div class="insc">
+  <!-- Panneau gauche -->
+  <aside class="recit" aria-label="Groopoo">
+    <a routerLink="/" class="logo" aria-label="Groopoo — page d’accueil"><img src="assets/images/Groopoo-logo-blanc.png" alt="Groopoo" width="140" /></a>
+    <h1>Des groupes justes,<br />un suivi jusqu’au jury.</h1>
+    <ul class="atouts">
+      <li><i class="bi bi-check2-circle" aria-hidden="true"></i> Inscription gratuite, sans engagement</li>
+      <li><i class="bi bi-phone" aria-hidden="true"></i> Paiement unique par Wave ou Orange Money</li>
+      <li><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Aucun prélèvement automatique</li>
+      <li><i class="bi bi-shield-lock" aria-hidden="true"></i> Vos données ne sont visibles que par votre équipe</li>
+    </ul>
+    <span class="mos">Un service de MEGA OCTET SOLUTION</span>
+  </aside>
+
+  <main class="volet">
+    <ol class="indicateur" aria-label="Étapes">
+      @for (e of ['Compte', 'Offre', 'Paiement', 'Confirmation']; track e; let i = $index) {
+        <li [class.fait]="numeroEtape > i + 1" [class.cur]="numeroEtape === i + 1" [attr.aria-current]="numeroEtape === i + 1 ? 'step' : null">
+          <span class="idot">@if (numeroEtape > i + 1) { <i class="bi bi-check2" aria-hidden="true"></i> } @else { {{ i + 1 }} }</span><span>{{ e }}</span>
+        </li>
+      }
+    </ol>
+
+    @switch (etape) {
+      <!-- 1. Compte -->
+      @case ('compte') {
+        <form class="carte" (ngSubmit)="creerCompte()" novalidate>
+          <h2>Créer votre compte</h2>
+          <p class="muted">Gratuit. Vous choisirez votre offre à l’étape suivante.</p>
+          <label class="champ"><span>Nom et prénom</span>
+            <input class="form-control" name="nom" [(ngModel)]="compte.nom" placeholder="Ex. Awa Diop" autocomplete="name" /></label>
+          <label class="champ"><span>Adresse e-mail</span>
+            <input class="form-control" name="email" type="email" [(ngModel)]="compte.email" placeholder="prenom.nom@exemple.sn" autocomplete="email" [attr.aria-invalid]="emailIncomplet || null" />
+            @if (emailIncomplet) { <small class="err">Cette adresse e-mail semble incomplète.</small> }</label>
+          <label class="champ"><span>Mot de passe</span>
+            <input class="form-control" name="mdp" type="password" [(ngModel)]="compte.motDePasse" placeholder="Au moins 10 caractères" autocomplete="new-password" />
+            @if (mdpCourt) { <small class="err">Encore quelques caractères : 10 au minimum.</small> }
+            @else if (compte.motDePasse.length >= min) { <small class="okk"><i class="bi bi-check2" aria-hidden="true"></i> Longueur suffisante.</small> }</label>
+          <label class="champ"><span>École ou organisation</span>
+            <input class="form-control" name="org" [(ngModel)]="compte.organisation" placeholder="Ex. Lycée Seydou Nourou Tall" autocomplete="organization" /></label>
+          <label class="case"><input type="checkbox" name="cgu" [(ngModel)]="compte.cgu" />
+            <span>J’accepte les <button type="button" class="lien" (click)="texte = 'cgu'">conditions d’utilisation</button> et la
+              <button type="button" class="lien" (click)="texte = 'confidentialite'">politique de confidentialité</button>.</span></label>
+          @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+          <button type="submit" class="btn btn-primary grand" [disabled]="envoi" [attr.aria-disabled]="!!raisonCompte || null" [title]="raisonCompte">
+            {{ envoi ? 'Création du compte…' : 'Continuer' }}
+          </button>
+          @if (raisonCompte && !erreur) { <small class="muted">{{ raisonCompte }}</small> }
+          <p class="centre muted">Déjà un compte ? <a routerLink="/authentification/login">Se connecter</a></p>
+        </form>
+      }
+
+      <!-- 2. Offre -->
+      @case ('offre') {
+        <section class="carte">
+          <h2>Choisissez votre offre</h2>
+          <p class="muted">Votre compte est prêt{{ prenom ? ', ' + prenom : '' }}. Vous pouvez commencer gratuitement et passer au Pass Projet plus tard.</p>
+          <div class="offres">
+            <article class="offre vedette">
+              <span class="pill p-hl">Recommandé</span>
+              <h3>Pass Projet</h3>
+              <p class="prix"><strong>{{ montant }} FCFA</strong> <span class="muted">paiement unique</span></p>
+              <ul><li>Jusqu’à 400 membres, valable 60 jours</li><li>Critères sur mesure, import Excel</li><li>Rotation sans répétition</li><li>Coachs, journées, notes, jury</li></ul>
+              <button type="button" class="btn btn-primary" (click)="choisirPass()">Payer et activer</button>
+            </article>
+            <article class="offre">
+              <h3>Découverte</h3>
+              <p class="prix"><strong>0 FCFA</strong> <span class="muted">gratuit</span></p>
+              <ul><li>Outil gratuit : 30 membres, 2 répartitions</li><li>Rien n’est enregistré</li></ul>
+              <button type="button" class="btn btn-secondary" (click)="choisirGratuit()">Continuer gratuitement</button>
+            </article>
+            <article class="offre">
+              <h3>Établissement</h3>
+              <p class="prix"><strong>sur devis</strong> <span class="muted">par an</span></p>
+              <ul><li>Projets illimités, plusieurs sites</li><li>Facture au nom de l’établissement</li></ul>
+              <button type="button" class="btn btn-secondary" (click)="choisirDevis()">Demander un devis</button>
+            </article>
+          </div>
+        </section>
+      }
+
+      <!-- 3. Paiement -->
+      @case ('paiement') {
+        <section class="carte">
+          <h2>Paiement</h2>
+          <div class="recap"><span><strong>Pass Projet</strong><small class="muted d-block">400 membres · 60 jours · paiement unique</small></span><strong>{{ montant }} FCFA</strong></div>
+          @if (commande?.statut === 'refusee') {
+            <div class="banniere b-warn" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+              <span><strong>Paiement non retrouvé.</strong> {{ commande?.motif }} Vérifiez les informations puis déclarez à nouveau votre paiement.</span></div>
+          }
+          <div class="moyens" role="radiogroup" aria-label="Moyen de paiement">
+            <button type="button" role="radio" class="moyen" [class.on]="moyen === 'wave'" [attr.aria-checked]="moyen === 'wave'" (click)="choisirMoyen('wave')"
+                    [disabled]="!!commande && commande.statut !== 'en_attente'"><strong>Wave</strong><small>Validation dans l’application</small></button>
+            <button type="button" role="radio" class="moyen" [class.on]="moyen === 'orange'" [attr.aria-checked]="moyen === 'orange'" (click)="choisirMoyen('orange')"
+                    [disabled]="!!commande && commande.statut !== 'en_attente'"><strong>Orange Money</strong><small>Validation par code secret</small></button>
+          </div>
+
+          @if (!commande) {
+            <button type="button" class="btn btn-primary grand" (click)="preparerPaiement()" [disabled]="envoi">{{ envoi ? 'Préparation…' : 'Continuer vers le paiement' }}</button>
+          } @else {
+            <div class="instructions">
+              <p class="etape-t"><span class="num">1</span> Payez <strong>{{ montant }} FCFA</strong> avec {{ moyen === 'wave' ? 'Wave' : 'Orange Money' }}</p>
+              @if (!moyenDisponible) {
+                <p class="muted">Ce moyen de paiement sera bientôt disponible. Choisissez l’autre moyen ou revenez un peu plus tard.</p>
+              } @else {
+                @if (lienMoyen) { <a class="btn btn-primary" [href]="lienMoyen" target="_blank" rel="noopener">Ouvrir Wave</a> }
+                @if (numeroMoyen) { <p>Numéro marchand : <strong>{{ numeroMoyen }}</strong></p> }
+                @if (codeMoyen) { <p>Code marchand Orange Money : <strong>{{ codeMoyen }}</strong></p> }
+                @if (infos?.paiement_consignes) { <p class="muted">{{ infos?.paiement_consignes }}</p> }
+              }
+              <p>Référence à indiquer : <strong class="ref">{{ commande.reference }}</strong></p>
+              <p class="etape-t"><span class="num">2</span> Déclarez votre paiement</p>
+              <label class="champ"><span>Numéro qui a payé</span>
+                <span class="tel"><span class="pref">+221</span><input class="form-control" inputmode="numeric" [(ngModel)]="telephone" placeholder="77 123 45 67" aria-label="Numéro qui a payé" /></span>
+                @if (telephone && !telOk) { <small class="err">Le numéro doit compter 9 chiffres.</small> }</label>
+              <label class="champ"><span>Numéro de transaction (SMS {{ moyen === 'wave' ? 'Wave' : 'Orange Money' }})</span>
+                <input class="form-control" [(ngModel)]="transaction" placeholder="Ex. TX8F2K…" maxlength="60" /></label>
+            </div>
+            <div class="banniere b-info"><i class="bi bi-shield-lock" aria-hidden="true"></i>
+              <span><strong>Ne communiquez jamais votre code secret.</strong> La validation se fait uniquement sur votre téléphone, jamais sur Groopoo.</span></div>
+            @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+            <button type="button" class="btn btn-primary grand" (click)="declarer()" [disabled]="envoi || !!raisonDeclaration" [title]="raisonDeclaration">
+              {{ envoi ? 'Envoi…' : 'J’ai payé' }}
+            </button>
+          }
+          @if (erreur && !commande) { <p class="field-error" role="alert">{{ erreur }}</p> }
+          <button type="button" class="btn btn-ghost" (click)="etape = 'offre'">Changer d’offre</button>
+        </section>
+      }
+
+      <!-- 4. Confirmation -->
+      @case ('confirmation') {
+        <section class="carte centre-txt">
+          <span class="rond attente" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
+          <h2>Paiement déclaré</h2>
+          <p>Nous vérifions votre paiement de <strong>{{ montant }} FCFA</strong> (référence <strong>{{ commande?.reference }}</strong>).
+            Votre Pass Projet sera activé dès la vérification, en général sous quelques heures.</p>
+          <span class="pill p-warn">En attente de vérification</span>
+          <div class="actions">
+            <button type="button" class="btn btn-secondary" (click)="actualiser()">Actualiser</button>
+            <button type="button" class="btn btn-primary" (click)="accederGroopoo()">Accéder à Groopoo</button>
+          </div>
+          @if (etat?.actif) { <p class="okk"><i class="bi bi-check2-circle" aria-hidden="true"></i> Pass Projet activé : vous pouvez créer votre projet.</p> }
+        </section>
+      }
+
+      @case ('gratuit') {
+        <section class="carte centre-txt">
+          <span class="rond ok" aria-hidden="true"><i class="bi bi-check2"></i></span>
+          <h2>Compte créé</h2>
+          <p>Vous êtes sur l’offre Découverte. Passez au Pass Projet à tout moment depuis votre Accueil.</p>
+          <button type="button" class="btn btn-primary" (click)="accederGroopoo()">Accéder à Groopoo</button>
+        </section>
+      }
+
+      @case ('devis') {
+        <form class="carte" (ngSubmit)="envoyerDevis()">
+          <h2>Demander un devis</h2>
+          <label class="champ"><span>Établissement</span><input class="form-control" name="etab" [(ngModel)]="devis.etablissement" placeholder="Nom de l’établissement" /></label>
+          <label class="champ"><span>Nombre de membres par an</span><input class="form-control" name="membres" type="number" inputmode="numeric" min="1" [(ngModel)]="devis.membres" placeholder="Ex. 1 200" /></label>
+          <label class="champ"><span>Téléphone ou WhatsApp</span><input class="form-control" name="contact" [(ngModel)]="devis.contact" placeholder="+221 …" /></label>
+          @if (erreur) { <p class="field-error" role="alert">{{ erreur }}</p> }
+          <button type="submit" class="btn btn-primary grand" [disabled]="envoi">Envoyer la demande</button>
+          <button type="button" class="btn btn-ghost" (click)="etape = 'offre'">Retour aux offres</button>
+        </form>
+      }
+
+      @case ('devis-ok') {
+        <section class="carte centre-txt">
+          <span class="rond ok" aria-hidden="true"><i class="bi bi-send-check"></i></span>
+          <h2>Demande envoyée</h2>
+          <p>Nous revenons vers vous sous 48 h. En attendant, votre compte est sur l’offre Découverte.</p>
+          <button type="button" class="btn btn-primary" (click)="accederGroopoo()">Accéder à Groopoo</button>
+        </section>
+      }
+    }
+  </main>
+</div>
+
+<app-dialog [open]="texte === 'cgu'" title="Conditions d’utilisation" icon="bi-file-text" (closed)="texte = null">
+  <p class="muted">[Texte des conditions d’utilisation à rédiger : objet du service, offres et paiement, durée du Pass Projet, résiliation, responsabilités.]</p>
+  <div dialog-actions><button type="button" class="btn btn-primary" (click)="texte = null">Fermer</button></div>
+</app-dialog>
+<app-dialog [open]="texte === 'confidentialite'" title="Politique de confidentialité" icon="bi-shield-lock" (closed)="texte = null">
+  <p class="muted">[Texte à rédiger : données collectées, finalités, durée de conservation, droits d’accès et de suppression, contact.]</p>
+  <div dialog-actions><button type="button" class="btn btn-primary" (click)="texte = null">Fermer</button></div>
+</app-dialog>

@@ -13,6 +13,15 @@
     }
   </header>
 
+  <!-- Offre de l'organisation cliente -->
+  @if (bandeau; as b) {
+    <div class="bandeau-offre" [class]="'bandeau-offre ' + b.ton" role="status">
+      <i class="bi" [class.bi-patch-check]="b.ton === 'success'" [class.bi-info-circle]="b.ton === 'info'" [class.bi-exclamation-triangle]="b.ton === 'warning'" aria-hidden="true"></i>
+      <span>{{ b.texte }}</span>
+      @if (b.action) { <button type="button" class="btn btn-primary btn-sm" (click)="ouvrirOffre()">{{ b.action }}</button> }
+    </div>
+  }
+
   <!-- Mobile : deux indicateurs -->
   <section class="m-cartes" aria-label="Indicateurs">
     <a class="card m-carte" routerLink="/app/projets"><span>Projets actifs</span><strong>{{ nbActifs }}</strong></a>

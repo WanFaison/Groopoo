@@ -118,6 +118,7 @@ export const routes: Routes = [
             { path: "parametres/lieux", component: ParametresComponent, canActivate: [AuthGuard], data: { onglet: 'lieux', ...fil(ACCUEIL, PARAMETRES, { label: 'Lieux' }) } },
             { path: "parametres/pedagogie", component: ParametresComponent, canActivate: [AuthGuard], data: { onglet: 'pedagogie', ...fil(ACCUEIL, PARAMETRES, { label: 'Pédagogie' }) } },
             { path: "parametres/coachs", component: ParametresComponent, canActivate: [AuthGuard], data: { onglet: 'coachs', ...fil(ACCUEIL, PARAMETRES, { label: 'Coachs' }) } },
+            { path: "parametres/paiement", component: ParametresComponent, canActivate: [AuthGuard], data: { onglet: 'paiement', ...fil(ACCUEIL, PARAMETRES, { label: 'Paiement' }) } },
             { path: "donnees", redirectTo: () => '/app/parametres/' + (['pedagogie', 'lieux', 'lieux', 'lieux', 'coachs', 'pedagogie'][Number(localStorage.getItem('stateMenu')) || 0] ?? 'lieux') },
             // Utilisateurs & rôles (§4.16) ; les anciennes adresses y mènent.
             { path: "utilisateurs", component: UtilisateursComponent, canActivate: [AuthGuard], data: fil(ACCUEIL, { label: 'Utilisateurs' }) },

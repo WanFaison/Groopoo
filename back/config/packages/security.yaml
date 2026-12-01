@@ -51,8 +51,10 @@ security:
         # Page publique : demande de devis sans compte (limitée par adresse IP).
         - { path: ^/api/public/devis$, roles: PUBLIC_ACCESS, methods: [POST] }
         - { path: ^/api/public/mot-de-passe-oublie$, roles: PUBLIC_ACCESS, methods: [POST] }
+        - { path: ^/api/public/inscription$, roles: PUBLIC_ACCESS, methods: [POST] }
+        - { path: ^/api/public/paiement-infos$, roles: PUBLIC_ACCESS, methods: [GET] }
         - { path: ^/api/, roles: PUBLIC_ACCESS, methods: [OPTIONS] }
-        - { path: ^/api/(lister-users|add-user|reset-user-password|import-users|users-import-template|user-modif|add-annee|annee-modif|add-ecole|ecole-modif|add-theme|theme-modif|remove-empty-groups|permissions-catalogue|user-permissions|import-referentiel|coach-update|user-details|user-update|role-permissions|monitoring/logs|monitoring/stats|monitoring/devis|monitoring/devis-traitee)$, roles: ROLE_ADMIN }
+        - { path: ^/api/(lister-users|add-user|reset-user-password|import-users|users-import-template|user-modif|add-annee|annee-modif|add-ecole|ecole-modif|add-theme|theme-modif|remove-empty-groups|permissions-catalogue|user-permissions|import-referentiel|coach-update|user-details|user-update|role-permissions|monitoring/logs|monitoring/stats|monitoring/devis|monitoring/devis-traitee|monitoring/commandes|monitoring/commande-valider|monitoring/commande-refuser|monitoring/abonnement-activer|reglages-paiement)$, roles: ROLE_ADMIN }
         # Les écritures sont contrôlées par App\EventSubscriber\PermissionSubscriber
         # (permissions octroyées par l'administrateur, sinon responsables uniquement).
         - { path: ^/api/, roles: IS_AUTHENTICATED_FULLY }

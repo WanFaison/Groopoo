@@ -18,7 +18,12 @@ final class ProjetVerrouilleSubscriber implements EventSubscriberInterface
 {
     private const PERMIS = ['api_liste_modif', 'api_liste_delete', 'api_final_jury', 'api_etudiant_export', 'api_liste_transfer'];
 
-    public function __construct(private ProjetDeRequete $projets, private Connection $connection) {}
+    public function __construct(
+        private ProjetDeRequete $projets,
+        private Connection $connection,
+        private ?\App\Service\AbonnementService $abonnements = null,
+        private ?\App\Repository\EcoleRepository $ecoles = null,
+    ) {}
 
     public static function getSubscribedEvents(): array
     {
@@ -44,6 +49,17 @@ final class ProjetVerrouilleSubscriber implements EventSubscriberInterface
         }
         if ($verrouille) {
             throw new HttpException(423, 'Ce projet est verrouillé : plus aucune modification n’est possible. Un administrateur peut le déverrouiller.');
+        }
+        // Organisation cliente dont le Pass est échu : projets en lecture seule (exports toujours possibles).
+        if ($this->abonnements && $this->ecoles) {
+            try {
+                $ecole = $this->ecoles->find((int) $this->connection->fetchOne('SELECT ecole_id FROM liste WHERE id = ?', [$liste]));
+            } catch (\Throwable) {
+                $ecole = null;
+            }
+            if ($ecole && $this->abonnements->lectureSeule($ecole)) {
+                throw new HttpException(423, 'Votre offre est échue : le projet est en lecture seule. Renouvelez votre Pass Projet pour le modifier à nouveau.');
+            }
         }
     }
 }

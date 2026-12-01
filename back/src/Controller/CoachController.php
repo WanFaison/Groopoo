@@ -306,6 +306,10 @@ class CoachController extends AbstractController
             $seenCoaches[$coachId] = true; $seenRooms[$roomId] = true;
             $assignments[] = ['coach'=>$coach, 'room'=>$room];
         }
+        if (($data['sallesSeulement'] ?? false) === true) {
+            $n = $this->coachService->changerSalles($liste, $assignments);
+            return RestResponse::requestResponse($n ? $n.' coach(s) changé(s) de salle. Groupes et jurys inchangés.' : 'Aucune salle à changer.', $n, JsonResponse::HTTP_OK);
+        }
         $this->coachService->assignCoachRooms($liste, $assignments, ($data['aleatoire'] ?? false) === true);
         return RestResponse::requestResponse('Coachs, salles et jurys mis à jour.', 0, JsonResponse::HTTP_OK);
     }

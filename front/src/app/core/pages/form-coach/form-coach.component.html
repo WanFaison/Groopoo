@@ -241,11 +241,21 @@
 
 <app-coach-salle-actions #actions [liste]="liste" (changed)="apresChangement()" />
 
-<app-dialog [open]="confirmationOuverte" title="Valider la répartition ?" icon="bi-diagram-3" (closed)="confirmationOuverte = false">
+<app-dialog [open]="confirmationOuverte" [title]="sallesChangees ? 'Changer les salles ?' : 'Valider la répartition ?'" icon="bi-diagram-3" (closed)="confirmationOuverte = false">
+  @if (sallesChangees) {
+    <p>Seules les salles ont changé ({{ sallesChangees }} coach{{ sallesChangees > 1 ? 's' : '' }}). Chaque coach garde ses groupes et ses jurys : ses groupes passent simplement dans sa nouvelle salle.</p>
+    <p class="small muted mb-0">« Tout répartir de nouveau » redistribue au contraire tous les groupes entre les coachs et recalcule les jurys.</p>
+  } @else {
   <p>Groopoo répartit les groupes entre les {{ selectedCoachCount }} coachs sélectionnés ({{ ordre === 'aleatoire' ? 'au hasard' : 'dans l’ordre des groupes' }})
     et génère leurs jurys. Les jurys existants seront recalculés.</p>
+  }
   <div dialog-actions>
     <button type="button" class="btn btn-secondary" (click)="confirmationOuverte = false">Annuler</button>
-    <button type="button" class="btn btn-primary" (click)="confirmerRepartition()" [disabled]="saving">Valider la répartition</button>
+    @if (sallesChangees) {
+      <button type="button" class="btn btn-secondary" (click)="confirmerRepartition()" [disabled]="saving">Tout répartir de nouveau</button>
+      <button type="button" class="btn btn-primary" (click)="changerSalles()" [disabled]="saving">Changer les salles</button>
+    } @else {
+      <button type="button" class="btn btn-primary" (click)="confirmerRepartition()" [disabled]="saving">Valider la répartition</button>
+    }
   </div>
 </app-dialog>

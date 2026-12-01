@@ -44,6 +44,8 @@ export class FormCoachComponent implements OnInit {
   vue: VueCoachs = 'tous';
   /** Groupes actuellement confiés à chaque coach dans ce projet. */
   groupesParCoach = new Map<number, number>();
+  /** Salle enregistrée de chaque coach déjà réparti (une seule salle par coach). */
+  sallesEnregistrees = new Map<number, number | null>();
   /** Ordre de répartition des groupes à la validation. */
   ordre: 'aleatoire' | 'ordre' = (typeof window !== 'undefined' && localStorage.getItem('ordreRepartition') === 'ordre') ? 'ordre' : 'aleatoire';
   confirmationOuverte = false;
@@ -73,6 +75,7 @@ export class FormCoachComponent implements OnInit {
               this.loadAvailability();
               // Le brouillon n'est repris que si les affectations enregistrées n'ont pas changé depuis
               // (ex. « Changer de coach » sur la page Groupes) : sinon il afficherait un état périmé.
+              this.memoriserSalles(response.active.results);
               const cleBase = `coachForm:base:${this.liste}`;
               const base = JSON.stringify(response.active.results.map(c => [c.id, (c.salles ?? []).map(x => x.id).sort((a, b) => a - b)]).sort((a, b) => (a[0] as number) - (b[0] as number)));
               const perime = draft !== null && localStorage.getItem(cleBase) !== base;
@@ -332,7 +335,7 @@ export class FormCoachComponent implements OnInit {
 
   chargerGroupesParCoach(): void {
     this.coachService.findCoachsListe(this.liste).subscribe({
-      next: r => this.groupesParCoach = new Map((r.results ?? []).map(c => [c.id, c.nbGroupes ?? 0])),
+      next: r => { this.groupesParCoach = new Map((r.results ?? []).map(c => [c.id, c.nbGroupes ?? 0])); this.memoriserSalles((r.results ?? []).filter(c => (c.nbGroupes ?? 0) > 0)); },
       error: () => { /* colonne Groupes vide : sans gravité */ },
     });
   }
@@ -375,11 +378,35 @@ export class FormCoachComponent implements OnInit {
     return '';
   }
 
+  private memoriserSalles(coachs: { id: number; salles?: { id: number }[] }[]): void {
+    this.sallesEnregistrees = new Map(coachs.map(c => [c.id, c.salles?.length === 1 ? c.salles[0].id : null]));
+  }
+
+  /** Mêmes coachs que la répartition enregistrée, seules des salles changent : pas besoin de tout redistribuer. */
+  get sallesChangees(): number {
+    const coches = this.selectedCoaches;
+    if (!coches.length || coches.length !== this.sallesEnregistrees.size || coches.some(c => !this.sallesEnregistrees.has(c.id))) return 0;
+    return coches.filter(c => c.salleId !== this.sallesEnregistrees.get(c.id)).length;
+  }
+
+  /** Change seulement les salles : chaque coach garde ses groupes et ses jurys. */
+  changerSalles(): void {
+    if (this.saving || this.readOnly || !this.checkValidForm()) return;
+    this.confirmationOuverte = false;
+    this.saving = true; this.msg = '';
+    this.coachService.assignCoaches({ liste: this.liste, sallesSeulement: true, coachs: this.selectedCoaches.map(c => ({ id: c.id, salleId: c.salleId })) })
+      .pipe(finalize(() => this.saving = false)).subscribe({
+        next: r => { clearAssignmentDraft(this.liste); this.notify.success(r.message || 'Salles mises à jour.'); this.apresChangement(); },
+        error: e => this.msg = e.error?.error || e.error?.message || 'Enregistrement impossible. Vos choix ont été conservés.',
+      });
+  }
+
   saveOrdre(): void { localStorage.setItem('ordreRepartition', this.ordre); }
 
   /** « Valider la répartition » : contrôle de la norme, puis fenêtre de confirmation. */
   async valider(): Promise<void> {
     if (this.raisonValider) { this.msg = this.raisonValider; return; }
+    if (this.sallesChangees) { this.confirmationOuverte = true; return; }
     const n = this.norme;
     if ((n.etat === 'trop' || n.etat === 'pas-assez' || n.etat === 'impossible') && !(await this.notify.confirm(`Hors de la norme de groupes par ${this.uniteLabel}`,
       `Chaque ${this.uniteLabel} aurait ${n.parCoachMin === n.parCoachMax ? n.parCoachMin : n.parCoachMin + ' à ' + n.parCoachMax} groupes (norme : ${this.minParCoach} à ${this.maxParCoach}). Répartir quand même ?`,

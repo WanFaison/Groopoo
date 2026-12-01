@@ -144,6 +144,40 @@ class CoachService{
     }
 
     /**
+     * Change seulement la salle des coachs déjà répartis : chacun garde ses groupes et ses jurys,
+     * ses groupes passent dans la nouvelle salle. Les coachs cochés doivent être exactement
+     * ceux qui encadrent déjà des groupes de la liste.
+     *
+     * @param array<array{coach: User, room: Salle}> $assignments
+     * @return int nombre de coachs qui ont changé de salle
+     */
+    public function changerSalles(Liste $liste, array $assignments): int
+    {
+        $parCoach = [];
+        foreach ($this->groupeRepository->findAllByListe($liste) as $groupe) {
+            if ($groupe->getCoach()) $parCoach[$groupe->getCoach()->getId()][] = $groupe;
+        }
+        $coches = array_map(static fn ($a) => $a['coach']->getId(), $assignments);
+        sort($coches); $actuels = array_keys($parCoach); sort($actuels);
+        if ($coches !== $actuels) {
+            throw new \InvalidArgumentException('Les coachs cochés ne sont pas ceux de la répartition enregistrée : validez une nouvelle répartition complète.');
+        }
+        $changes = 0;
+        foreach ($assignments as $a) {
+            $coach = $a['coach']; $room = $a['room']; $bouge = false;
+            foreach ($parCoach[$coach->getId()] as $groupe) {
+                if ($groupe->getSalle() === $room) continue;
+                $groupe->getSalle()?->removeGroupe($groupe);
+                $groupe->setSalle($room); $room->addGroupe($groupe);
+                $this->entityManager->persist($groupe); $bouge = true;
+            }
+            if ($bouge) $changes++;
+        }
+        $this->entityManager->flush();
+        return $changes;
+    }
+
+    /**
      * Remplace le coach d'une salle : tous les groupes de $ancien dans la liste passent à $nouveau,
      * qui reprend la même salle, et $nouveau remplace $ancien dans les jurys de la liste.
      * $nouveau doit être un coach de l'école sans groupe dans cette liste (sinon il aurait deux salles).

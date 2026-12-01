@@ -25,6 +25,10 @@ describe('User Excel import', () => {
   it('lets a school manager leave the organisation empty (his own is used)', () => {
     expect(parseUserWorkbook(workbook([headers,student('a@example.test','Coach','')]), {orgFacultative: true})[0].organisations).toBe('');
   });
+  it('reads the « Organisations (facultatif) » column of the school manager template', () => {
+    const rows = [['Nom','Prénom','Email','Profil','Organisations (facultatif)'],['DIOP','Awa','awa@example.test','Coach','5']];
+    expect(parseUserWorkbook(workbook(rows), {orgFacultative: true})[0].organisations).toBe('5');
+  });
   it('detects duplicate emails ignoring case and reports the actual row', () => {
     expect(()=>parseUserWorkbook(workbook([headers,student(),[],student('JANE@example.test')]))).toThrowError(/Ligne 4.*double/);
   });

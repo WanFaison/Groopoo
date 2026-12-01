@@ -248,15 +248,15 @@ export class UtilisateursComponent implements OnInit {
   /** Modèle du responsable : coachs et visiteurs de ses organisations (préparé ici, sans appel au serveur). */
   private modeleResponsable(): XLSX.WorkBook {
     const book = XLSX.utils.book_new();
-    const data = XLSX.utils.aoa_to_sheet([['Nom', 'Prénom', 'Email', 'Profil', 'Organisations (facultatif)', 'Téléphone (facultatif)'], ['DIOP', 'Awa', 'awa.diop@exemple.sn', 'Coach', '', '']]);
+    const data = XLSX.utils.aoa_to_sheet([['Nom', 'Prénom', 'Email', 'Profil', 'Organisations (facultatif)', 'Téléphone (facultatif)']]);
     data['!cols'] = [{ wch: 18 }, { wch: 20 }, { wch: 30 }, { wch: 12 }, { wch: 26 }, { wch: 22 }];
     XLSX.utils.book_append_sheet(book, data, 'Utilisateurs');
-    const orgs = XLSX.utils.aoa_to_sheet([['N°', 'Organisation'], ...this.ecoles.map(e => [e.id, e.libelle])]);
+    const orgs = XLSX.utils.aoa_to_sheet([['N°', 'Organisation'], ...this.ecoles.map(e => [e.id, (e.libelle ?? '').trim()])]);
     orgs['!cols'] = [{ wch: 8 }, { wch: 40 }];
     XLSX.utils.book_append_sheet(book, orgs, 'Organisations');
     const aide = XLSX.utils.aoa_to_sheet([
       ['Importer des coachs et des visiteurs'], [''],
-      ['Une ligne par compte, sur la feuille « Utilisateurs ». Remplacez la ligne d’exemple.'],
+      ['Une ligne par compte, sur la feuille « Utilisateurs ». Exemple : DIOP | Awa | awa.diop@exemple.sn | Coach'],
       ['Profil : Coach ou Visiteur.'],
       ['Organisations : laissez vide pour votre organisation. Si vous en gérez plusieurs, indiquez le N° de la feuille « Organisations » (plusieurs : 6;7).'],
       ['Chaque compte reçoit un identifiant et un mot de passe initial, à télécharger après l’import.'],

@@ -147,15 +147,15 @@ export class ExcelImportComponent {
 
   private coachTemplate(schools: { id: number; libelle: string }[]): XLSX.WorkBook {
     const book = XLSX.utils.book_new();
-    const data = XLSX.utils.aoa_to_sheet([['Nom', 'Prénom', 'Email', 'Organisations', 'Téléphone (facultatif)']]);
+    const data = XLSX.utils.aoa_to_sheet([['Nom', 'Prénom', 'Email', this.estResponsable ? 'Organisations (facultatif)' : 'Organisations', 'Téléphone (facultatif)']]);
     data['!cols'] = [{ wch: 20 }, { wch: 24 }, { wch: 32 }, { wch: 16 }, { wch: 22 }];
     XLSX.utils.book_append_sheet(book, data, 'Coachs');
-    const ref = XLSX.utils.aoa_to_sheet([['N°', 'Organisation'], ...schools.map(s => [s.id, s.libelle])]);
+    const ref = XLSX.utils.aoa_to_sheet([['N°', 'Organisation'], ...schools.map(s => [s.id, (s.libelle ?? '').trim()])]);
     ref['!cols'] = [{ wch: 8 }, { wch: 40 }];
     XLSX.utils.book_append_sheet(book, ref, 'Organisations');
     const help = XLSX.utils.aoa_to_sheet([
       ['Importer des coachs'], [''],
-      ['Seule la première feuille (« Coachs ») est lue. Une ligne par coach.'],
+      ['Seule la première feuille (« Coachs ») est lue. Une ligne par coach. Exemple : DIOP | Awa | awa.diop@exemple.sn'],
       [this.estResponsable ? 'Organisations : laissez vide pour votre organisation, ou indiquez le N° de la feuille « Organisations » (plusieurs : 6;7).' : 'Organisations : N° de la feuille « Organisations » (ou son nom exact). Plusieurs : séparez par un point-virgule, ex. 6;7.'],
       ['Chaque coach reçoit un identifiant et un mot de passe initial, à télécharger après l’import.'],
       ['Les emails déjà utilisés bloquent l’import : aucun compte n’est créé tant que le fichier contient une erreur.'],

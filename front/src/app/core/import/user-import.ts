@@ -18,7 +18,7 @@ export function parseUserWorkbook(book: XLSX.WorkBook, options: {onlyCoach?: boo
   const sheet = book.Sheets[name];
   if (!sheet) throw new Error('Le fichier ne contient aucune feuille.');
   const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, {header: 1, raw: false, defval: ''});
-  const aliases: Record<string,string> = {adresseemail:'email', mail:'email', role:'profil', organisation:'organisations', ecoles:'organisations', ecole:'organisations', telephonefacultatif:'telephone', tel:'telephone'};
+  const aliases: Record<string,string> = {adresseemail:'email', mail:'email', role:'profil', organisation:'organisations', organisationsfacultatif:'organisations', organisationfacultatif:'organisations', ecoles:'organisations', ecole:'organisations', telephonefacultatif:'telephone', tel:'telephone'};
   let columns: string[] | undefined;
   const results: ImportedUser[] = []; const emails = new Set<string>();
   rows.forEach((row, index) => {

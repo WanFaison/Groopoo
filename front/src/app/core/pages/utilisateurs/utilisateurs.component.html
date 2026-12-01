@@ -5,7 +5,7 @@
       <p>{{ estAdmin ? 'Comptes de connexion et droits par rôle.' : 'Les comptes coach et visiteur de votre organisation : créez-les, transmettez les identifiants.' }}</p>
     </div>
     <div class="p-actions">
-      <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirImport()" [hidden]="!estAdmin"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Importer Excel</button>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="ouvrirImport()"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Importer Excel</button>
       <button type="button" class="btn btn-primary btn-main" (click)="ajouter()" title="Créer un compte : un identifiant et un mot de passe initial sont générés">
         <i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter un utilisateur
       </button>
@@ -221,7 +221,8 @@
 </app-dialog>
 
 <!-- Import Excel -->
-<app-dialog [open]="fenetre === 'import'" title="Importer des utilisateurs" icon="bi-file-earmark-spreadsheet" (closed)="fermer()">
+<app-dialog [open]="fenetre === 'import'" [title]="estAdmin ? 'Importer des utilisateurs' : 'Importer des coachs et visiteurs'" icon="bi-file-earmark-spreadsheet" (closed)="fermer()">
+  @if (!estAdmin) { <p class="small mb-2">Coachs et visiteurs de votre organisation. Laissez « Organisations » vide pour les rattacher à la vôtre.</p> }
   <p class="small muted">Téléchargez le modèle, remplissez-le puis choisissez le fichier. Rien n’est créé avant la validation du fichier complet ; chaque compte reçoit un identifiant et un mot de passe initial.</p>
   <div class="import-actions">
     <button type="button" class="btn btn-secondary btn-sm" (click)="telechargerModele()"><i class="bi bi-download" aria-hidden="true"></i> Télécharger le modèle</button>

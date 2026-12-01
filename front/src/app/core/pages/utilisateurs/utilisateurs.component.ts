@@ -238,10 +238,33 @@ export class UtilisateursComponent implements OnInit {
   ouvrirImport(): void { this.importLignes = []; this.importFichier = ''; this.erreur = ''; this.fenetre = 'import'; }
 
   telechargerModele(): void {
+    if (!this.estAdmin) { XLSX.writeFile(this.modeleResponsable(), 'Groopoo_modele_coachs.xlsx'); return; }
     this.users.getImportTemplate().subscribe({
       next: f => this.telecharger(f, 'Groopoo_modele_utilisateurs.xlsx'),
       error: e => this.notify.error(e, 'Impossible de télécharger le modèle.'),
     });
+  }
+
+  /** Modèle du responsable : coachs et visiteurs de ses organisations (préparé ici, sans appel au serveur). */
+  private modeleResponsable(): XLSX.WorkBook {
+    const book = XLSX.utils.book_new();
+    const data = XLSX.utils.aoa_to_sheet([['Nom', 'Prénom', 'Email', 'Profil', 'Organisations (facultatif)', 'Téléphone (facultatif)'], ['DIOP', 'Awa', 'awa.diop@exemple.sn', 'Coach', '', '']]);
+    data['!cols'] = [{ wch: 18 }, { wch: 20 }, { wch: 30 }, { wch: 12 }, { wch: 26 }, { wch: 22 }];
+    XLSX.utils.book_append_sheet(book, data, 'Utilisateurs');
+    const orgs = XLSX.utils.aoa_to_sheet([['N°', 'Organisation'], ...this.ecoles.map(e => [e.id, e.libelle])]);
+    orgs['!cols'] = [{ wch: 8 }, { wch: 40 }];
+    XLSX.utils.book_append_sheet(book, orgs, 'Organisations');
+    const aide = XLSX.utils.aoa_to_sheet([
+      ['Importer des coachs et des visiteurs'], [''],
+      ['Une ligne par compte, sur la feuille « Utilisateurs ». Remplacez la ligne d’exemple.'],
+      ['Profil : Coach ou Visiteur.'],
+      ['Organisations : laissez vide pour votre organisation. Si vous en gérez plusieurs, indiquez le N° de la feuille « Organisations » (plusieurs : 6;7).'],
+      ['Chaque compte reçoit un identifiant et un mot de passe initial, à télécharger après l’import.'],
+      ['Une seule erreur bloque tout le fichier : aucun compte n’est créé tant qu’il reste une erreur. 200 comptes maximum.'],
+    ]);
+    aide['!cols'] = [{ wch: 110 }];
+    XLSX.utils.book_append_sheet(book, aide, 'Instructions');
+    return book;
   }
 
   lireFichier(ev: Event): void {
@@ -253,7 +276,7 @@ export class UtilisateursComponent implements OnInit {
     this.importLecture = true;
     const reader = new FileReader();
     reader.onload = () => {
-      try { this.importLignes = parseUserWorkbook(XLSX.read(reader.result, { type: 'array' })); this.importFichier = file.name; }
+      try { this.importLignes = parseUserWorkbook(XLSX.read(reader.result, { type: 'array' }), { orgFacultative: !this.estAdmin }); this.importFichier = file.name; }
       catch (e) { this.erreur = e instanceof Error ? e.message : 'Fichier Excel illisible.'; }
       finally { this.importLecture = false; input.value = ''; }
     };

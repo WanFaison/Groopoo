@@ -12,7 +12,8 @@ export function userProfileLabel(value: string): string {
  * onlyCoach : import depuis Base de données > Coachs. La colonne Profil devient facultative (Coach par défaut)
  * et tout autre profil est refusé.
  */
-export function parseUserWorkbook(book: XLSX.WorkBook, options: {onlyCoach?: boolean} = {}): ImportedUser[] {
+/** orgFacultative : import d'un responsable d'école, le serveur rattache à son organisation les lignes sans organisation. */
+export function parseUserWorkbook(book: XLSX.WorkBook, options: {onlyCoach?: boolean; orgFacultative?: boolean} = {}): ImportedUser[] {
   const name = book.SheetNames.find(name => normalize(name) === 'utilisateurs') || book.SheetNames[0];
   const sheet = book.Sheets[name];
   if (!sheet) throw new Error('Le fichier ne contient aucune feuille.');
@@ -44,7 +45,7 @@ export function parseUserWorkbook(book: XLSX.WorkBook, options: {onlyCoach?: boo
     if (!profil) throw new Error(`Ligne ${line} : choisissez Responsable d’école, Coach ou Visiteur.`);
     if (options.onlyCoach && profil !== 'COACH') throw new Error(`Ligne ${line} : seuls des coachs peuvent être importés ici. Utilisez Utilisateurs > Importer Excel pour les autres profils.`);
     const organisations = values['organisations'] || '';
-    if (profil !== 'VISITEUR' && !organisations) throw new Error(`Ligne ${line} : une organisation est obligatoire pour ce profil.`);
+    if (profil !== 'VISITEUR' && !organisations && !options.orgFacultative) throw new Error(`Ligne ${line} : une organisation est obligatoire pour ce profil.`);
     const telephone = values['telephone'] || '';
     if (telephone.length > 20) throw new Error(`Ligne ${line} : téléphone trop long (20 caractères maximum).`);
     emails.add(email);

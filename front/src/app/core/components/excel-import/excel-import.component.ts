@@ -7,6 +7,7 @@ import { REFERENTIELS, ReferentielKind, ReferentielRow, parseReferentielWorkbook
 import { EcoleServiceImpl } from '../../services/impl/ecole.service.impl';
 import { ReferentielServiceImpl } from '../../services/impl/referentiel.service.impl';
 import { UserServiceImpl } from '../../services/impl/user.service.impl';
+import { AuthServiceImpl } from '../../services/impl/auth.service.impl';
 
 export type ExcelImportKind = ReferentielKind | 'coach';
 
@@ -35,7 +36,10 @@ export class ExcelImportComponent {
   error = '';
   success = '';
 
-  constructor(private referentielService: ReferentielServiceImpl, private userService: UserServiceImpl, private ecoleService: EcoleServiceImpl) {}
+  constructor(private referentielService: ReferentielServiceImpl, private userService: UserServiceImpl, private ecoleService: EcoleServiceImpl, private auth: AuthServiceImpl) {}
+
+  /** Responsable d'école : sans organisation indiquée, le coach est rattaché à la sienne. */
+  private get estResponsable(): boolean { return this.auth.getUser()?.role === 'ROLE_ECOLE_ADMIN'; }
 
   get isCoach(): boolean { return this.kind === 'coach'; }
   get title(): string { return this.isCoach ? 'coachs' : REFERENTIELS[this.kind as ReferentielKind].title; }
@@ -83,7 +87,7 @@ export class ExcelImportComponent {
     reader.onload = () => {
       try {
         const book = XLSX.read(reader.result, { type: 'array' });
-        if (this.isCoach) this.users = parseUserWorkbook(book, { onlyCoach: true });
+        if (this.isCoach) this.users = parseUserWorkbook(book, { onlyCoach: true, orgFacultative: this.estResponsable });
         else this.rows = parseReferentielWorkbook(this.kind as ReferentielKind, book);
         this.fileName = file.name;
       } catch (error) {
@@ -152,7 +156,7 @@ export class ExcelImportComponent {
     const help = XLSX.utils.aoa_to_sheet([
       ['Importer des coachs'], [''],
       ['Seule la première feuille (« Coachs ») est lue. Une ligne par coach.'],
-      ['Organisations : N° de la feuille « Organisations » (ou son nom exact). Plusieurs : séparez par un point-virgule, ex. 6;7.'],
+      [this.estResponsable ? 'Organisations : laissez vide pour votre organisation, ou indiquez le N° de la feuille « Organisations » (plusieurs : 6;7).' : 'Organisations : N° de la feuille « Organisations » (ou son nom exact). Plusieurs : séparez par un point-virgule, ex. 6;7.'],
       ['Chaque coach reçoit un identifiant et un mot de passe initial, à télécharger après l’import.'],
       ['Les emails déjà utilisés bloquent l’import : aucun compte n’est créé tant que le fichier contient une erreur.'],
       ['200 coachs maximum par fichier. Comptez environ 1 seconde par coach.'],

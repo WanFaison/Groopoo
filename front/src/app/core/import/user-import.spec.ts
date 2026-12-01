@@ -22,6 +22,9 @@ describe('User Excel import', () => {
   it('requires organisations for coaches and school managers', () => {
     for (const role of ['Coach','Responsable d’école']) expect(()=>parseUserWorkbook(workbook([headers,student('a@example.test',role,'')]))).toThrowError(/organisation est obligatoire/);
   });
+  it('lets a school manager leave the organisation empty (his own is used)', () => {
+    expect(parseUserWorkbook(workbook([headers,student('a@example.test','Coach','')]), {orgFacultative: true})[0].organisations).toBe('');
+  });
   it('detects duplicate emails ignoring case and reports the actual row', () => {
     expect(()=>parseUserWorkbook(workbook([headers,student(),[],student('JANE@example.test')]))).toThrowError(/Ligne 4.*double/);
   });

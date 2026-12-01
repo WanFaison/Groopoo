@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthServiceImpl } from '../../services/impl/auth.service.impl';
+import { AbonnementService } from '../../services/abonnement.service';
 import { MembresComponent } from '../membres/membres.component';
 import { SelectlistComponent } from '../selectlist/selectlist.component';
 import { FootComponent } from '../../components/foot/foot.component';
@@ -22,6 +23,10 @@ export class NouveauProjetComponent implements OnInit {
   private auth = inject(AuthServiceImpl);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private offres = inject(AbonnementService);
+
+  /** Organisation cliente sans offre active : explication à la place du formulaire. */
+  offreBloquee: { titre: string; texte: string; action?: string } | null = null;
 
   mode: ModeCreation = 'generer';
   peutGenerer = false;
@@ -42,7 +47,25 @@ export class NouveauProjetComponent implements OnInit {
       return;
     }
     this.mode = demande;
+    if (user?.role === 'ROLE_ECOLE_ADMIN') {
+      this.offres.monAbonnement().subscribe({
+        next: r => {
+          const a = r.results;
+          if (!a?.cliente) return;
+          if (a.commande?.statut === 'declaree') {
+            this.offreBloquee = { titre: 'Paiement en cours de vérification', texte: `Votre paiement ${a.commande.reference} est en cours de vérification. Vous pourrez créer votre projet dès l’activation de votre Pass Projet.` };
+          } else if (!a.actif) {
+            this.offreBloquee = { titre: 'Activez un Pass Projet', texte: `Le Pass Projet (${a.pass.montant.toLocaleString('fr-FR')} FCFA, 60 jours, jusqu’à ${a.pass.membres} membres) permet de créer votre projet.`, action: 'Activer un Pass Projet' };
+          } else if (a.actif.projetsRestants === 0) {
+            this.offreBloquee = { titre: 'Votre Pass a déjà servi', texte: 'Votre Pass Projet a déjà servi à créer un projet. Activez un nouveau Pass pour en créer un autre.', action: 'Activer un nouveau Pass' };
+          }
+        },
+        error: () => {},
+      });
+    }
   }
+
+  activerPass(): void { void this.router.navigate(['/inscription'], { queryParams: { offre: 'pass' } }); }
 
   choisir(mode: ModeCreation): void {
     if (mode === this.mode) return;

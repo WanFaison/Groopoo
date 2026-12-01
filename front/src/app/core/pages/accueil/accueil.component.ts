@@ -139,7 +139,7 @@ export class AccueilComponent implements OnInit {
 
   ngOnInit(): void {
     this.user = this.auth.getUser();
-    this.prenom = this.user?.username ?? '';
+    this.prenom = this.user?.prenom?.trim() || this.user?.username || '';
     if (this.user?.id && this.isAdmin) {
       this.users.findDetails(this.user.id).pipe(catchError(() => of(null))).subscribe(r => {
         const p = r?.results?.prenom?.trim();
@@ -174,7 +174,9 @@ export class AccueilComponent implements OnInit {
 
   get isAdmin(): boolean { return this.user?.role === 'ROLE_ADMIN'; }
   can(p: string): boolean { return this.auth.can(p, this.user); }
-  get peutCreer(): boolean { return this.can('LISTES_GENERER') || this.can('LISTES_IMPORTER'); }
+  get peutCreer(): boolean { return (this.can('LISTES_GENERER') || this.can('LISTES_IMPORTER')) && !this.sansOffreActive; }
+  /** Organisation cliente sans offre active : « Nouveau projet » est remplacé par l'action du bandeau. */
+  get sansOffreActive(): boolean { return !!this.abonnement?.cliente && !this.abonnement.actif; }
   get peutPlanifier(): boolean { return this.can('JOURNEES_AJOUTER') && this.enCours.some(p => !p.projet.isComplet); }
   get projetsPlanifiables(): ListeModel[] { return this.enCours.filter(p => !p.projet.isComplet).map(p => p.projet); }
 

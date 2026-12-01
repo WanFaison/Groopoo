@@ -6,6 +6,16 @@
     </div>
   </header>
 
+  @if (offreBloquee) {
+    <!-- Organisation cliente sans offre active : rien à remplir avant d'avoir un Pass. -->
+    <div class="empty-state bloque">
+      <div class="empty-state-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></div>
+      <p class="empty-state-title">{{ offreBloquee.titre }}</p>
+      <p class="empty-state-desc">{{ offreBloquee.texte }}</p>
+      @if (offreBloquee.action) { <button type="button" class="btn btn-primary" (click)="activerPass()">{{ offreBloquee.action }}</button> }
+    </div>
+  } @else {
+
   @if (peutGenerer && peutImporter) {
     <fieldset class="start">
       <legend>1. Comment voulez-vous démarrer ?</legend>
@@ -34,6 +44,7 @@
     <app-membres />
   } @else {
     <app-selectlist />
+  }
   }
 </main>
 <app-foot />

@@ -57,6 +57,8 @@ class ApiLoginController extends AbstractController
             'role'=>$dto->getRoles()[0],
             'ecole'=>$dto->getEcole(),
             'ecoleT'=>$dto->getEcoleT(),
+            'prenom'=>$user->getPrenom(),
+            'nom'=>$user->getNom(),
             'permissions'=>$permissions->codesOf($user),
         ];
         // Return a response, typically with a JWT or session token in real applications

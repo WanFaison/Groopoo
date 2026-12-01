@@ -48,9 +48,9 @@ final class InscriptionService
             throw new \InvalidArgumentException('Un compte existe déjà avec cette adresse e-mail : connectez-vous.');
         }
 
-        // « Awa Diop » → prénom Awa, nom Diop.
-        $parts = explode(' ', $nomComplet, 2);
-        [$prenom, $nom] = count($parts) === 2 ? $parts : [$nomComplet, $nomComplet];
+        // Le nom de famille est le dernier mot : « El Hadji Amadou TALL » → prénom « El Hadji Amadou », nom « TALL ».
+        $pos = mb_strrpos($nomComplet, ' ');
+        [$prenom, $nom] = $pos === false ? [$nomComplet, $nomComplet] : [mb_substr($nomComplet, 0, $pos), mb_substr($nomComplet, $pos + 1)];
 
         $libelle = $organisation;
         for ($i = 2; $this->ecoles->findOneBy(['libelle' => $libelle]); $i++) {

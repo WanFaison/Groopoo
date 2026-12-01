@@ -22,6 +22,8 @@ export type UserDetails = {
 export type LogUser ={
     id: number,
     username: string,
+    prenom?: string | null,
+    nom?: string | null,
     role: any,
     ecole: any,
     ecoleT: any,

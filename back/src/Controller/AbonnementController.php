@@ -67,7 +67,7 @@ class AbonnementController extends AbstractController
         return new JsonResponse([
             'message' => 'Compte créé.', 'status' => 201, 'token' => $jwt->create($user),
             'user' => ['id' => $dto->getId(), 'username' => $dto->getUsername(), 'role' => $dto->getRoles()[0], 'ecole' => $dto->getEcole(),
-                'ecoleT' => $dto->getEcoleT(), 'permissions' => $permissions->codesOf($user)],
+                'ecoleT' => $dto->getEcoleT(), 'prenom' => $user->getPrenom(), 'nom' => $user->getNom(), 'permissions' => $permissions->codesOf($user)],
         ], JsonResponse::HTTP_CREATED);
     }
 

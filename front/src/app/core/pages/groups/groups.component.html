@@ -322,7 +322,7 @@
     <select id="nouveau-coach" class="form-select" [(ngModel)]="newCoach" (ngModelChange)="choisirCoach()" [disabled]="enCours">
       <option [ngValue]="0">Choisir un coach…</option>
       @for (c of coachsDispo; track c.id) {
-        <option [ngValue]="c.id">{{ c.nom }} {{ c.prenom }} — {{ sallesDe(c).length ? sallesDe(c)[0].libelle : 'sans salle' }}</option>
+        <option [ngValue]="c.id">{{ c.nom }} {{ c.prenom }} — {{ sallesDe(c).length ? sallesDe(c)[0].libelle : (groupe?.salle ? 'prend la salle ' + groupe?.salle : 'pas encore de salle') }}</option>
       }
     </select>
     @if (sallesDe(coachChoisi).length > 1) {

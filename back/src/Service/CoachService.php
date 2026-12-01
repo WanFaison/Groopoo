@@ -68,7 +68,12 @@ class CoachService{
             if ($room && !$room->isArchived()) $rooms[$room->getId()] = $room;
         }
         if (!$rooms) {
-            throw new \InvalidArgumentException('Ce coach n’a pas encore de salle dans cette liste. Affectez-lui une salle dans Coachs & Jurys avant de transférer le groupe.');
+            // Coach sans groupe dans ce projet : il prend la salle du groupe qu'on lui confie.
+            $salleGroupe = $group->getSalle();
+            if (!$salleGroupe || $salleGroupe->isArchived()) {
+                throw new \InvalidArgumentException('Ni ce coach ni ce groupe n’ont de salle. Choisissez une salle pour ce coach à l’étape 2. Coachs & salles.');
+            }
+            $rooms[$salleGroupe->getId()] = $salleGroupe;
         }
         if ($roomId !== null && !isset($rooms[$roomId])) {
             throw new \InvalidArgumentException('Cette salle n’est pas affectée à ce coach dans cette liste.');

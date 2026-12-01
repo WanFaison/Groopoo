@@ -51,7 +51,23 @@ final class CoachRoomChangeTest extends TestCase
             self::assertTrue($oldCoach->getGroupes()->contains($group));
         }
     }
-    public function invalidRooms(): array { return [[[]], [[2,3]]]; }
+    public function invalidRooms(): array { return [[[2,3]]]; }
+
+    public function testCoachWithoutRoomTakesTheGroupRoom(): void
+    {
+        $list = new Liste(); $oldCoach = new User(); $coach = new User(); $room = (new Salle())->setId('4');
+        $group = (new Groupe())->setListe($list); $oldCoach->addGroupe($group); $room->addGroupe($group);
+        self::assertSame($room, $this->service($coach, $list, [])->changeGroupCoach($group, $coach));
+        self::assertSame($coach, $group->getCoach()); self::assertSame($room, $group->getSalle());
+    }
+
+    public function testNoRoomAnywhereIsRefused(): void
+    {
+        $list = new Liste(); $oldCoach = new User(); $coach = new User();
+        $group = (new Groupe())->setListe($list); $oldCoach->addGroupe($group);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->service($coach, $list, [])->changeGroupCoach($group, $coach);
+    }
 
     public function testSeveralGroupsWithTheSameRoomAreNotAmbiguous(): void
     {

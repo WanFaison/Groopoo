@@ -23,7 +23,7 @@
   </div>
 
   @if (loading) { <p role="status" class="muted">Chargement des salles et des affectations…</p> }
-  @if (!loading && !rooms.length) {
+  @if (!loading && !rooms.length && !msg) {
     <div class="alert alert-info">Aucune salle dans cette organisation. Ajoutez-en dans <a routerLink="/app/parametres/lieux">Paramètres › Lieux</a>.</div>
   }
   @if (msg.length > 1) {

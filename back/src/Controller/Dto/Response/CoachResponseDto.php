@@ -19,8 +19,8 @@ class CoachResponseDto
     private string $tel;
     private string $email;
     private string $etat = '';
-    private string $ecole;
-    private int $ecoleId;
+    private string $ecole = '';
+    private int $ecoleId = 0;
 
     public function getId(): ?int
     {
@@ -119,15 +119,16 @@ class CoachResponseDto
         $dto = new CoachResponseDto;
 
         $dto->setId($coach->getId())
-            ->setNom($coach->getNom())
-            ->setPrenom($coach->getPrenom())
-            ->setTel($coach->getTelephone())
-            ->setEmail($coach->getEmail());
-            //->setEtat($coach->getEtat()->value);
+            ->setNom((string) $coach->getNom())
+            ->setPrenom((string) $coach->getPrenom())
+            // Téléphone facultatif (comptes créés par import ou par le responsable).
+            ->setTel((string) $coach->getTelephone())
+            ->setEmail((string) $coach->getEmail());
 
-        $ecole = $coach->getEcoles()->toArray();
-        $dto->setEcole($ecole[0]->getLibelle())
-            ->setEcoleId($ecole[0]->getId());
+        $ecole = $coach->getEcoles()->first();
+        if ($ecole) {
+            $dto->setEcole((string) $ecole->getLibelle())->setEcoleId((int) $ecole->getId());
+        }
 
         return $dto;
     }

@@ -296,7 +296,10 @@
     }
   }
   <div dialog-actions>
-    @if (resultat?.compte?.motDePasse) { <button type="button" class="btn btn-secondary" (click)="copierIdentifiants()"><i class="bi bi-clipboard" aria-hidden="true"></i> Copier les identifiants</button> }
+    @if (resultat?.compte?.motDePasse) {
+      <button type="button" class="btn btn-secondary" (click)="copierIdentifiants()"><i class="bi bi-clipboard" aria-hidden="true"></i> Copier</button>
+      <button type="button" class="btn btn-secondary" (click)="telechargerIdentifiants()"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Télécharger (Excel)</button>
+    }
     <button type="button" class="btn btn-primary" (click)="resultat = undefined">Fermer</button>
   </div>
 </app-dialog>

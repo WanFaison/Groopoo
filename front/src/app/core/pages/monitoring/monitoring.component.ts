@@ -13,6 +13,7 @@ import { ActivationDevis, ActivationDevisResultat, DemandeDevisRecue, PublicServ
 import { AbonnementService, Commande } from '../../services/abonnement.service';
 import { EcoleServiceImpl } from '../../services/impl/ecole.service.impl';
 import { EcoleModel } from '../../models/ecole.model';
+import * as XLSX from 'xlsx';
 
 /** Messages techniques de l'API traduits pour l'affichage. */
 const MESSAGES: Record<string, string> = {
@@ -174,6 +175,20 @@ export class MonitoringComponent implements OnInit {
     if (!c?.motDePasse) return;
     void navigator.clipboard?.writeText(`Groopoo — ${window.location.origin}/login\nIdentifiant : ${c.username}\nMot de passe initial : ${c.motDePasse}`)
       .then(() => this.notify.success('Identifiants copiés.'));
+  }
+
+  /** Fichier Excel des identifiants du responsable, à transmettre à l'établissement. */
+  telechargerIdentifiants(): void {
+    const r = this.resultat; const c = r?.compte;
+    if (!r || !c?.motDePasse) return;
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ['Organisation', 'Profil', 'Email', 'Identifiant', 'Mot de passe initial', 'Adresse de connexion'],
+      [r.organisation.libelle, 'Responsable d’école', c.email, c.username, c.motDePasse, `${window.location.origin}/login`],
+    ]);
+    sheet['!cols'] = [{ wch: 32 }, { wch: 20 }, { wch: 32 }, { wch: 20 }, { wch: 24 }, { wch: 40 }];
+    const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, sheet, 'Identifiants');
+    const nom = r.organisation.libelle.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'organisation';
+    XLSX.writeFile(book, `Groopoo_identifiants_${nom}.xlsx`);
   }
 
   basculerTraitee(d: DemandeDevisRecue): void {
